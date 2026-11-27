@@ -99,6 +99,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Browsers hide custom response headers unless exposed: the web app reads
+    # why a staff action was refused (paused, still being reviewed...).
+    expose_headers=["X-Qyka-Reason"],
 )
 
 

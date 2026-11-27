@@ -12,16 +12,17 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import User
+from app.auth.models import RoleGrant, User
 from app.core.config import settings
 from app.platform_settings import service as platform
-from app.core.enums import AdminLevel, OrderStatus, RiderStatus, TransactionStatus, UserRole, UserStatus
+from app.core.enums import AdminLevel, GrantStatus, OrderStatus, RiderStatus, TransactionStatus, UserRole, UserStatus
 from app.core.security import hash_password, verify_password
 from app.float.models import FloatLedger
 from app.hubs.models import Hub
 from app.jit import service as jit_service
 from app.jit.models import SpendingAuthorization, VendorTransfer
 from app.markets.models import Agent, Market
+from app.core import roles
 from app.orders import service as orders_service
 from app.wallet import service as wallet_service
 from app.wallet.models import Wallet, WalletLedger
@@ -36,23 +37,38 @@ async def bootstrap_admin(db: AsyncSession, email: str | None, password: str | N
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
     if user is None:
-        db.add(
-            User(
-                email=email,
-                password_hash=hash_password(password),
-                role=UserRole.ADMIN,
-                admin_level=AdminLevel.OWNER,
-                status=UserStatus.ACTIVE,
-                is_email_verified=True,
-                basket_cap_kobo=await platform.default_basket_cap_kobo(db),
-            )
+        user = User(
+            email=email,
+            password_hash=hash_password(password),
+            active_role=UserRole.ADMIN,
+            admin_level=AdminLevel.OWNER,
+            status=UserStatus.ACTIVE,
+            is_email_verified=True,
+            basket_cap_kobo=await platform.default_basket_cap_kobo(db),
         )
+        db.add(user)
+        await db.flush()
+        await roles.grant(db, user=user, role=UserRole.ADMIN)
     else:
-        user.role = UserRole.ADMIN
+        # The owner's own account may already exist as a plain customer
+        # (they signed up with this email once): admins stand alone, so every
+        # other role is ended before the admin grant is made.
+        for other in await roles.held_roles(db, user.id) - {UserRole.ADMIN}:
+            await roles.revoke(db, user=user, role=other)
+        await roles.grant(db, user=user, role=UserRole.ADMIN)
         user.admin_level = AdminLevel.OWNER
         user.password_hash = hash_password(password)
         user.must_change_password = False
     await db.commit()
+
+
+def admin_accounts():
+    """Every account holding an active admin grant."""
+    return (
+        select(User)
+        .join(RoleGrant, RoleGrant.user_id == User.id)
+        .where(RoleGrant.role == UserRole.ADMIN, RoleGrant.status == GrantStatus.ACTIVE)
+    )
 
 
 def _is_bootstrap_admin(user: User) -> bool:
@@ -78,7 +94,7 @@ def _admin_out(user: User) -> dict:
 
 async def list_admins(db: AsyncSession) -> list[dict]:
     result = await db.execute(
-        select(User).where(User.role == UserRole.ADMIN).order_by(User.created_at)
+        admin_accounts().order_by(User.created_at)
     )
     return [_admin_out(u) for u in result.scalars().all()]
 
@@ -98,7 +114,7 @@ async def create_admin(
     if existing is not None:
         detail = (
             "That email is already an admin"
-            if existing.role is UserRole.ADMIN
+            if await roles.has_active(db, existing, UserRole.ADMIN)
             else "That email already belongs to a non-admin account"
         )
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
@@ -107,7 +123,7 @@ async def create_admin(
         full_name=(full_name or "").strip() or None,
         password_hash=hash_password(temporary_password),
         must_change_password=True,
-        role=UserRole.ADMIN,
+        active_role=UserRole.ADMIN,
         admin_level=level,
         status=UserStatus.ACTIVE,
         is_email_verified=True,
@@ -115,12 +131,13 @@ async def create_admin(
     )
     db.add(user)
     await db.flush()
+    await roles.grant(db, user=user, role=UserRole.ADMIN)
     await db.refresh(user)
     return _admin_out(user)
 
 
 async def _owner_count(db: AsyncSession) -> int:
-    admins = (await db.execute(select(User).where(User.role == UserRole.ADMIN))).scalars().all()
+    admins = (await db.execute(admin_accounts())).scalars().all()
     return sum(1 for a in admins if a.admin_level is AdminLevel.OWNER)
 
 
@@ -131,7 +148,7 @@ async def set_admin_level(
     level (nobody should be able to quietly demote themselves out of
     accountability, or promote themselves), and the last owner can't go."""
     user = await _get_user(db, user_id)
-    if user.role is not UserRole.ADMIN:
+    if not await roles.has_active(db, user, UserRole.ADMIN):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Admin not found")
     if user.id == actor.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't change your own level")
@@ -150,7 +167,7 @@ async def remove_admin(db: AsyncSession, *, user_id: uuid.UUID, actor: User) -> 
     """Revoke admin access: back to a plain customer with no password, so
     POST /admin/login stops working for them immediately."""
     user = await _get_user(db, user_id)
-    if user.role is not UserRole.ADMIN:
+    if not await roles.has_active(db, user, UserRole.ADMIN):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Admin not found")
     if user.id == actor.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't remove your own admin access")
@@ -162,7 +179,8 @@ async def remove_admin(db: AsyncSession, *, user_id: uuid.UUID, actor: User) -> 
         )
     if user.admin_level is AdminLevel.OWNER and await _owner_count(db) <= 1:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must always be at least one owner")
-    user.role = UserRole.CUSTOMER
+    await roles.revoke(db, user=user, role=UserRole.ADMIN)
+    await roles.grant(db, user=user, role=UserRole.CUSTOMER)
     user.admin_level = None
     user.password_hash = None
     user.must_change_password = False
@@ -172,7 +190,7 @@ async def remove_admin(db: AsyncSession, *, user_id: uuid.UUID, actor: User) -> 
 async def change_admin_password(
     db: AsyncSession, *, user: User, current_password: str, new_password: str
 ) -> None:
-    if user.role is not UserRole.ADMIN or not user.password_hash:
+    if not await roles.has_active(db, user, UserRole.ADMIN) or not user.password_hash:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permissions")
     if not verify_password(current_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
@@ -190,7 +208,7 @@ async def authenticate_admin(db: AsyncSession, *, email: str, password: str) -> 
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
     invalid = HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
-    if user is None or user.role is not UserRole.ADMIN or not user.password_hash:
+    if user is None or not user.password_hash or not await roles.has_active(db, user, UserRole.ADMIN):
         raise invalid
     if not verify_password(password, user.password_hash):
         raise invalid
@@ -210,7 +228,12 @@ async def _get_user(db: AsyncSession, user_id: uuid.UUID) -> User:
 
 
 async def promote_to_agent(
-    db: AsyncSession, *, user_id: uuid.UUID, market_id: uuid.UUID
+    db: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    market_id: uuid.UUID,
+    by: User | None = None,
+    application_id: uuid.UUID | None = None,
 ) -> User:
     user = await _get_user(db, user_id)
 
@@ -218,7 +241,9 @@ async def promote_to_agent(
     if market_result.scalar_one_or_none() is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Market not found")
 
-    user.role = UserRole.AGENT
+    # The grant decides what they may do (and refuses someone who is already a
+    # rider or runs a hub); the Agent row is just the working profile.
+    await roles.grant(db, user=user, role=UserRole.AGENT, by=by, application_id=application_id)
 
     agent_result = await db.execute(select(Agent).where(Agent.user_id == user_id))
     agent = agent_result.scalar_one_or_none()
@@ -227,6 +252,7 @@ async def promote_to_agent(
     else:
         agent.assigned_market_id = market_id
         agent.is_available = True
+        agent.on_duty = True  # their agent app is open now (grant made it active)
 
     await db.flush()
     return user
@@ -312,21 +338,17 @@ async def link_rider_account(db: AsyncSession, *, rider_id: uuid.UUID) -> dict:
         user = User(
             phone=rider.phone,
             full_name=rider.full_name,
-            role=UserRole.RIDER,
+            active_role=UserRole.RIDER,
             status=UserStatus.ACTIVE,
             basket_cap_kobo=await platform.default_basket_cap_kobo(db),
-            has_customer_side=False,
         )
         db.add(user)
         await db.flush()
-    elif user.role is UserRole.CUSTOMER:
-        user.role = UserRole.RIDER
+        await roles.grant(db, user=user, role=UserRole.RIDER)  # rider-only: no customer side
+    else:
+        await roles.grant(db, user=user, role=UserRole.RIDER)  # refuses an admin / other staff role
         if not user.full_name:
             user.full_name = rider.full_name
-    elif user.role is not UserRole.RIDER:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"That number already belongs to a {user.role.value} account"
-        )
     taken = (await db.execute(select(Rider).where(Rider.user_id == user.id))).scalar_one_or_none()
     if taken is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That account is already linked to another rider")
@@ -517,7 +539,12 @@ async def get_user_detail(db: AsyncSession, *, user_id: uuid.UUID) -> dict:
         "full_name": user.full_name,
         "email": user.email,
         "phone": user.phone,
-        "role": user.role.value,
+        "role": user.active_role.value,
+        "roles": [
+            {"role": g.role.value, "status": g.status.value}
+            for g in await roles.grants_for(db, user.id)
+            if g.status is not GrantStatus.REVOKED
+        ],
         "status": user.status.value,
         "is_email_verified": user.is_email_verified,
         "is_phone_verified": user.is_phone_verified,
@@ -562,7 +589,7 @@ async def suspend_user(db: AsyncSession, *, user_id: uuid.UUID, admin_id: uuid.U
     user = result.scalar_one_or_none()
     if user is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
-    if user.role is UserRole.ADMIN:
+    if await roles.has_active(db, user, UserRole.ADMIN):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Remove the admin instead of suspending them")
     user.status = UserStatus.SUSPENDED
     await db.flush()

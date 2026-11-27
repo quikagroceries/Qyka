@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
+from app.core import roles
 from app.core.enums import OrderStatus, RiderStatus, UserRole, UserStatus
 from app.core.phone import normalize_phone
 from app.delivery import service as delivery_service
@@ -64,21 +65,15 @@ async def _staff_account(db: AsyncSession, *, phone: str, full_name: str, role: 
     user = (await db.execute(select(User).where(User.phone == phone))).scalar_one_or_none()
     if user is None:
         user = User(
-            phone=phone, full_name=full_name, role=role, status=UserStatus.ACTIVE,
+            phone=phone, full_name=full_name, active_role=role, status=UserStatus.ACTIVE,
             is_phone_verified=False,
             basket_cap_kobo=await platform.default_basket_cap_kobo(db),
-            has_customer_side=False,
         )
         db.add(user)
         await db.flush()
+        await roles.grant(db, user=user, role=role)  # staff-only: no customer side until they register
         return user
-    if user.role is UserRole.ADMIN:
-        raise HTTPException(status.HTTP_409_CONFLICT, "That number belongs to an admin account")
-    if user.role not in (UserRole.CUSTOMER, role):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"That number already belongs to a {user.role.value} account"
-        )
-    user.role = role
+    await roles.grant(db, user=user, role=role)  # refuses an admin or someone in another staff role
     if not user.full_name:
         user.full_name = full_name
     return user
@@ -129,8 +124,8 @@ async def replace_shopkeeper(
         raise HTTPException(status.HTTP_409_CONFLICT, "That's already this hub's shopkeeper")
     if (await db.execute(select(Hub).where(Hub.user_id == new.id))).scalar_one_or_none() is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "That person already runs another hub")
-    old.role = UserRole.CUSTOMER
-    old.has_customer_side = True
+    await roles.revoke(db, user=old, role=UserRole.SHOPKEEPER)
+    await roles.grant(db, user=old, role=UserRole.CUSTOMER)
     hub.user_id = new.id
     await db.flush()
     return hub
@@ -254,7 +249,9 @@ async def end_staff_role(db: AsyncSession, *, user_id: uuid.UUID, note: str) -> 
     customer again (history intact). Refused while they still hold work."""
     _need_note(note)
     user = await _user(db, user_id)
-    if user.role is UserRole.AGENT:
+    # Suspended still counts: an admin may end a paused role too.
+    staff = next(iter(await roles.held_roles(db, user.id) & roles.STAFF_ROLES), None)
+    if staff is UserRole.AGENT:
         busy = (await db.execute(
             select(Order.id).where(Order.agent_id == user.id, Order.status.in_(_AGENT_ACTIVE)).limit(1)
         )).first()
@@ -264,7 +261,7 @@ async def end_staff_role(db: AsyncSession, *, user_id: uuid.UUID, note: str) -> 
         if agent is not None:
             agent.is_available = False
             agent.on_duty = False
-    elif user.role is UserRole.RIDER:
+    elif staff is UserRole.RIDER:
         busy = (await db.execute(
             select(Order.id).where(
                 Order.rider_id == user.id,
@@ -276,7 +273,7 @@ async def end_staff_role(db: AsyncSession, *, user_id: uuid.UUID, note: str) -> 
         rider = (await db.execute(select(Rider).where(Rider.user_id == user.id))).scalar_one_or_none()
         if rider is not None:
             rider.status = RiderStatus.SUSPENDED
-    elif user.role is UserRole.SHOPKEEPER:
+    elif staff is UserRole.SHOPKEEPER:
         hub = (await db.execute(select(Hub).where(Hub.user_id == user.id))).scalar_one_or_none()
         if hub is not None:
             in_hub = (await db.execute(
@@ -287,8 +284,9 @@ async def end_staff_role(db: AsyncSession, *, user_id: uuid.UUID, note: str) -> 
             hub.is_active = False
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, "They have no agent, rider or shopkeeper role to end")
-    user.role = UserRole.CUSTOMER
-    user.has_customer_side = True
+    await roles.revoke(db, user=user, role=staff)
+    # They go back to a plain customer account (history intact).
+    await roles.grant(db, user=user, role=UserRole.CUSTOMER)
     await db.flush()
     return user
 
@@ -300,7 +298,7 @@ async def edit_user(
     """Fix a person's details: a mistyped name, a changed number, a new
     spending cap. Their phone is how they sign in, so it stays unique."""
     user = await _user(db, user_id)
-    if user.role is UserRole.ADMIN:
+    if await roles.has_active(db, user, UserRole.ADMIN):
         raise HTTPException(status.HTTP_409_CONFLICT, "Admins are managed on the Admins page")
     if full_name is not None:
         user.full_name = full_name.strip() or None
@@ -372,6 +370,13 @@ async def set_agent_duty(db: AsyncSession, *, user_id: uuid.UUID, on_duty: bool)
         if busy is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "They have an order in progress - take them off duty once it's done")
     agent.on_duty = on_duty
+    # Their open app follows: on duty is the agent view; off duty is the
+    # customer view (if they have one - an agent-only account just stays put).
+    user = await _user(db, user_id)
+    if on_duty:
+        user.active_role = UserRole.AGENT
+    elif UserRole.CUSTOMER in await roles.active_roles(db, user.id):
+        user.active_role = UserRole.CUSTOMER
     await db.flush()
     return agent
 

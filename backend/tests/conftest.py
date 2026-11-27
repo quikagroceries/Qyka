@@ -34,6 +34,45 @@ def _market_clock_mid_morning(monkeypatch):
     monkeypatch.setattr("app.markets.hours.utc_now", lambda: pinned)
 
 
+async def set_role(s, user, role, *, customer: bool = True):
+    """Test shorthand for the old `user.role = X`: replace the user's grants
+    with exactly the role (plus a customer side, like a normal sign-up,
+    unless `customer=False`) and open that app.
+
+    This bypasses core.roles policy on purpose - tests use it to put a
+    throwaway account into whatever role the scenario needs (including
+    "reuse the customer as an admin"). Tests OF the grant rules call
+    core.roles directly instead.
+    """
+    from sqlalchemy import delete
+
+    from app.auth.models import RoleGrant
+    from app.core.enums import UserRole
+
+    await s.execute(delete(RoleGrant).where(RoleGrant.user_id == user.id))
+    user.active_role = role
+    if customer:
+        # Includes admin: many tests reuse one signed-in account as both the
+        # admin and the customer placing orders. (Real admins stand alone -
+        # core.roles.can_grant enforces that; this helper bypasses it.)
+        s.add(RoleGrant(user_id=user.id, role=UserRole.CUSTOMER))
+    if role is not UserRole.CUSTOMER:
+        s.add(RoleGrant(user_id=user.id, role=role))
+    await s.flush()
+
+
+async def add_user(s, role, *, customer: bool = True, **fields):
+    """Create a user directly (no sign-in) already holding `role` - the
+    grant-based version of `User(role=...)`. See set_role."""
+    from app.auth.models import User
+
+    user = User(active_role=role, **fields)
+    s.add(user)
+    await s.flush()
+    await set_role(s, user, role, customer=customer)
+    return user
+
+
 def set_clock_utc(monkeypatch, hour: int, minute: int = 0):
     """Pin the market-hours clock to HH:MM UTC today (Lagos is UTC+1)."""
     from datetime import datetime, timezone
@@ -117,7 +156,7 @@ async def make_hub(client, db_session_factory, market_id, phone="+2348055500001"
     token = r.json()["access_token"]
     async with db_session_factory() as s:
         user = (await s.execute(select(User).where(User.phone == phone))).scalar_one()
-        user.role = UserRole.SHOPKEEPER
+        await set_role(s, user, UserRole.SHOPKEEPER)
         hub = Hub(market_id=market_id, user_id=user.id, name="Test Hub")
         s.add(hub)
         await s.commit()
@@ -152,7 +191,7 @@ async def make_rider(client, db_session_factory, market_id=None, phone="+2348066
     token = r.json()["access_token"]
     async with db_session_factory() as s:
         user = (await s.execute(select(User).where(User.phone == phone))).scalar_one()
-        user.role = UserRole.RIDER
+        await set_role(s, user, UserRole.RIDER)
         s.add(Rider(user_id=user.id, full_name="Test Rider", phone=phone, market_id=market_id))
         await s.commit()
     return {"Authorization": f"Bearer {token}"}

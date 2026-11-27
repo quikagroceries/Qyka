@@ -3,6 +3,7 @@
 import uuid
 
 import pytest
+from app.admin import service as admin_service
 from sqlalchemy import select
 
 from app.admin.audit import AdminAuditLog
@@ -13,14 +14,17 @@ from app.main import app
 from tests.test_admin import _ADMIN_PASSWORD, _login_admin
 
 
+from tests.conftest import add_user
+
+
 async def _owner(client, db_session_factory, email="owner@qyka.com"):
     return {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, email)}"}
 
 
 async def _support(client, db_session_factory, email="support@qyka.com"):
     async with db_session_factory() as s:
-        s.add(User(email=email, password_hash=hash_password(_ADMIN_PASSWORD), role=UserRole.ADMIN,
-                   admin_level=AdminLevel.SUPPORT, status=UserStatus.ACTIVE, is_email_verified=True))
+        await add_user(s, UserRole.ADMIN, customer=False, email=email, password_hash=hash_password(_ADMIN_PASSWORD),
+                       admin_level=AdminLevel.SUPPORT, status=UserStatus.ACTIVE, is_email_verified=True)
         await s.commit()
     r = await client.post("/admin/login", json={"email": email, "password": _ADMIN_PASSWORD})
     return {"Authorization": f"Bearer {r.json()['access_token']}"}
@@ -28,7 +32,7 @@ async def _support(client, db_session_factory, email="support@qyka.com"):
 
 async def _customer(db_session_factory, phone="+2348090000011"):
     async with db_session_factory() as s:
-        u = User(phone=phone, role=UserRole.CUSTOMER, status=UserStatus.ACTIVE)
+        u = await add_user(s, UserRole.CUSTOMER, phone=phone, status=UserStatus.ACTIVE)
         s.add(u)
         await s.commit()
         return str(u.id)
@@ -183,7 +187,7 @@ async def test_admin_levels_are_managed_safely(client, db_session_factory):
     assert (await client.patch(f"/admin/admins/{owner2_id}", headers=owner_h, json={"level": "support"})).status_code == 200
     # Only one owner left (me): nobody may remove or demote them.
     async with db_session_factory() as s:
-        all_owners = [u for u in (await s.execute(select(User).where(User.role == UserRole.ADMIN))).scalars() if u.admin_level is AdminLevel.OWNER]
+        all_owners = [u for u in (await s.execute(admin_service.admin_accounts())).scalars() if u.admin_level is AdminLevel.OWNER]
     assert len(all_owners) == 1
     r = await client.patch(f"/admin/admins/{owner2_id}", headers=owner_h, json={"level": "owner"})
     assert r.status_code == 200

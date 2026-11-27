@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, String, Text, func
+from sqlalchemy import DateTime, Enum, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,8 +18,8 @@ class AgentApplication(Base):
     approval finds or creates the account for that phone).
 
     Nobody is promoted unilaterally by an admin — they apply, and an admin
-    approves or rejects. Agent approval reuses admin.service.promote_to_agent
-    so the actual role/Agent-record change happens in exactly one place.
+    approves, asks for changes, or rejects. Approval turns into a role grant
+    (core/roles.py) plus the role's profile row, in exactly one place per role.
     """
 
     __tablename__ = "agent_applications"
@@ -53,3 +53,18 @@ class AgentApplication(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # --- The full registration form (agents and riders) ----------------------
+    # The whole form - NIN, address, guarantors, bank details - as one
+    # Fernet-encrypted JSON blob (core/crypto.py), so a database dump alone
+    # reveals nothing. Photos are referenced by kyc_uploads id, never by link.
+    # NULL for applications made before full forms existed (those only have
+    # the plaintext summary columns above) and for public-page applications.
+    form_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    form_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # When the applicant sent it in (draft -> pending).
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    # An admin's reason: what to fix (changes requested) or why not (rejected).
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)

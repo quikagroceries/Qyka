@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.admin import service as admin_service
 from app.agent_applications.models import AgentApplication
 from app.auth.models import User
+from app.core import roles
 from app.core.config import settings
 from app.platform_settings import service as platform
 from app.core.enums import ApplicationKind, ApplicationStatus, UserRole, UserStatus
@@ -28,7 +29,9 @@ async def apply(
     db: AsyncSession, *, user: User, market_id: uuid.UUID, note: str | None
 ) -> AgentApplication:
     """In-app agent application from a signed-in customer's Settings."""
-    if user.role is not UserRole.CUSTOMER:
+    if UserRole.CUSTOMER not in await roles.active_roles(db, user.id) or (
+        await roles.held_roles(db, user.id) & (roles.STAFF_ROLES | {UserRole.ADMIN})
+    ):
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Only customers can apply to become an agent"
         )
@@ -120,12 +123,14 @@ async def apply_public(
         await _require_market(db, market_id)
 
     user = (await db.execute(select(User).where(User.phone == phone))).scalar_one_or_none()
-    if user is not None and user.role is UserRole.ADMIN:
-        raise HTTPException(status.HTTP_409_CONFLICT, "This number can't be used to apply")
-    if user is not None and user.role is _ROLE_FOR_KIND[kind]:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"This number is already {_ROLE_LABEL[kind]}"
-        )
+    if user is not None:
+        held = await roles.held_roles(db, user.id)
+        if UserRole.ADMIN in held:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This number can't be used to apply")
+        if _ROLE_FOR_KIND[kind] in held:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, f"This number is already {_ROLE_LABEL[kind]}"
+            )
     if kind is ApplicationKind.RIDER:
         rider = (await db.execute(select(Rider).where(Rider.phone == phone))).scalar_one_or_none()
         if rider is not None:
@@ -208,28 +213,21 @@ async def _account_for(db: AsyncSession, application: AgentApplication) -> User:
     else:
         user = (await db.execute(select(User).where(User.phone == application.phone))).scalar_one_or_none()
     if user is None:
+        # Applied as an agent, never registered as a customer: no customer
+        # grant until they register (POST /auth/me/register-customer). The
+        # role grant itself is made by the caller (approve).
         user = User(
             phone=application.phone,
             full_name=application.full_name,
-            role=UserRole.CUSTOMER,
+            active_role=UserRole.CUSTOMER,
             status=UserStatus.ACTIVE,
             basket_cap_kobo=await platform.default_basket_cap_kobo(db),
-            # Applied as an agent, never registered as a customer: agent-only
-            # until they do (POST /auth/me/register-customer).
-            has_customer_side=False,
         )
         db.add(user)
         await db.flush()
-    if user.role is UserRole.ADMIN:
-        raise HTTPException(status.HTTP_409_CONFLICT, "That number belongs to an admin account")
-    # One staff role per account: an agent can't also be a rider or run a
-    # hub, because the role is what routes them to their app.
-    target = _ROLE_FOR_KIND[application.kind]
-    if user.role not in (UserRole.CUSTOMER, target):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            f"That number already belongs to {_ROLE_LABEL[ApplicationKind(user.role.value)]}",
-        )
+    # One staff role per account (and admins stand alone): can_grant refuses
+    # an admin, or someone already in another staff role.
+    await roles.can_grant(db, user, _ROLE_FOR_KIND[application.kind])
     if not user.full_name and application.full_name:
         user.full_name = application.full_name
     application.user_id = user.id
@@ -248,13 +246,14 @@ async def approve(
     user = await _account_for(db, application)
     if application.kind is ApplicationKind.AGENT:
         await admin_service.promote_to_agent(
-            db, user_id=user.id, market_id=application.market_id
+            db, user_id=user.id, market_id=application.market_id,
+            by=admin, application_id=application.id,
         )
     elif application.kind is ApplicationKind.RIDER:
         existing = await db.execute(select(Rider).where(Rider.phone == application.phone))
         if existing.scalar_one_or_none() is not None:
             raise HTTPException(status.HTTP_409_CONFLICT, "This number is already a rider")
-        user.role = UserRole.RIDER
+        await roles.grant(db, user=user, role=UserRole.RIDER, by=admin, application_id=application.id)
         db.add(Rider(
             user_id=user.id,
             full_name=application.full_name or application.phone,
@@ -270,7 +269,7 @@ async def approve(
         )).scalar_one_or_none()
         if market is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Market not found")
-        user.role = UserRole.SHOPKEEPER
+        await roles.grant(db, user=user, role=UserRole.SHOPKEEPER, by=admin, application_id=application.id)
         db.add(Hub(
             market_id=market.id,
             user_id=user.id,

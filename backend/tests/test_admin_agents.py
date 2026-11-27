@@ -13,12 +13,15 @@ from tests.test_admin_audit import _entries, _support
 from tests.test_admin_ops import _market, _owner, _sign_in
 
 
+from tests.conftest import set_role
+
+
 async def _agent(client, db_session_factory, market_id, phone="+2348077700001"):
     """A signed-in agent in `market_id`; returns (headers, user_id)."""
     headers = await _sign_in(client, phone)
     async with db_session_factory() as s:
         user = (await s.execute(select(User).where(User.phone == phone))).scalar_one()
-        user.role = UserRole.AGENT
+        await set_role(s, user, UserRole.AGENT)
         user.full_name = "Chidi Eze"
         s.add(Agent(user_id=user.id, assigned_market_id=market_id, is_available=True))
         await s.commit()

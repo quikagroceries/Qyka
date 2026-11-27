@@ -17,12 +17,15 @@ from tests.test_admin import _login, _login_admin
 CLOSED = "This market is closed. It opens at 08:00."
 
 
+from tests.conftest import add_user
+
+
 async def _market_with_free_agent(db_session_factory):
     """A market (default 08:00-20:00 Lagos) with an on-duty agent, so an
     order placed while it's open would immediately get an agent proposed."""
     async with db_session_factory() as s:
         market = Market(name="Bodija", city="Ibadan", state="Oyo")
-        agent_user = User(phone="+2348050000001", full_name="Ade", role=UserRole.AGENT, status=UserStatus.ACTIVE)
+        agent_user = await add_user(s, UserRole.AGENT, phone="+2348050000001", full_name="Ade", status=UserStatus.ACTIVE)
         s.add_all([market, agent_user])
         await s.flush()
         s.add(Agent(user_id=agent_user.id, assigned_market_id=market.id, is_available=True, on_duty=True))

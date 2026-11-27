@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import OtpCode, User
+from app.core import roles
 from app.core.config import settings
 from app.platform_settings import service as platform
 from app.core.enums import UserRole, UserStatus
@@ -209,7 +210,7 @@ async def login_or_create_with_google(db: AsyncSession, claims: dict) -> User:
     user = User(
         email=email,
         full_name=name,
-        role=UserRole.CUSTOMER,
+        active_role=UserRole.CUSTOMER,
         is_email_verified=True,
         status=UserStatus.ACTIVE,
         basket_cap_kobo=await platform.default_basket_cap_kobo(db),
@@ -217,6 +218,7 @@ async def login_or_create_with_google(db: AsyncSession, claims: dict) -> User:
     )
     db.add(user)
     await db.flush()
+    await roles.grant(db, user=user, role=UserRole.CUSTOMER)
     return user
 
 
@@ -236,7 +238,7 @@ async def get_or_create_user(
             phone=identifier if id_type == "phone" else None,
             email=identifier if id_type == "email" else None,
             full_name=full_name,
-            role=role or UserRole.CUSTOMER,
+            active_role=UserRole.CUSTOMER,
             is_phone_verified=id_type == "phone",
             is_email_verified=id_type == "email",
             status=UserStatus.ACTIVE,
@@ -244,6 +246,13 @@ async def get_or_create_user(
         )
         db.add(user)
         await db.flush()
+        # Every new account is a customer first. `role` is the non-production
+        # test shortcut (routes.verify_otp ignores it in production): it adds
+        # a staff role ON TOP, through the same grant call a real approval
+        # uses, so test accounts get genuine grants.
+        await roles.grant(db, user=user, role=UserRole.CUSTOMER)
+        if role is not None and role is not UserRole.CUSTOMER:
+            await roles.grant(db, user=user, role=role)
     else:
         if id_type == "phone":
             user.is_phone_verified = True
@@ -301,3 +310,41 @@ async def link_email(db: AsyncSession, user: User, email: str, code: str) -> Use
     user.is_email_verified = True
     await db.flush()
     return user
+
+
+async def user_out(db: AsyncSession, user: User):
+    """The signed-in person as the API shows them: their profile plus every
+    role they hold and where any applications stand. Built here (not by
+    reading the ORM row) because roles and applications live in other tables."""
+    from app.agent_applications.models import AgentApplication
+    from app.auth.schemas import ApplicationSummary, RoleOut, UserOut
+    from app.core.enums import GrantStatus, OPEN_APPLICATION_STATUSES
+
+    grants = [g for g in await roles.grants_for(db, user.id) if g.status is not GrantStatus.REVOKED]
+    apps = (
+        await db.execute(
+            select(AgentApplication)
+            .where(AgentApplication.user_id == user.id)
+            .order_by(AgentApplication.created_at.desc())
+        )
+    ).scalars().all()
+    open_kinds = {a.kind for a in apps if a.status in OPEN_APPLICATION_STATUSES}
+    shown: list = []
+    closed_kinds: set = set()
+    for a in apps:  # newest first
+        if a.status in OPEN_APPLICATION_STATUSES:
+            shown.append(a)
+        elif a.kind not in open_kinds and a.kind not in closed_kinds:
+            closed_kinds.add(a.kind)  # only the latest closed one per kind
+            shown.append(a)
+    out = UserOut.model_validate(user)
+    out.roles = [RoleOut(role=g.role, status=g.status) for g in grants]
+    out.has_customer_side = any(g.role is UserRole.CUSTOMER and g.status is GrantStatus.ACTIVE for g in grants)
+    out.applications = [
+        ApplicationSummary(
+            id=a.id, kind=a.kind, status=a.status, review_note=a.review_note,
+            submitted_at=a.submitted_at, reviewed_at=a.reviewed_at,
+        )
+        for a in shown
+    ]
+    return out

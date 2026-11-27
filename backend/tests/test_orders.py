@@ -11,6 +11,9 @@ PHONE_AGENT = "+2348020000002"
 PHONE_CUST_B = "+2348010000009"
 
 
+from tests.conftest import set_role
+
+
 async def _login(client, phone, role=None):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -42,11 +45,11 @@ async def test_full_order_lifecycle(client, db_session_factory, seed_float, monk
         agent_user = (
             await s.execute(select(User).where(User.phone == PHONE_AGENT))
         ).scalar_one()
-        agent_user.role = UserRole.AGENT
+        await set_role(s, agent_user, UserRole.AGENT)
         cust_user = (
             await s.execute(select(User).where(User.phone == PHONE_CUST))
         ).scalar_one()
-        cust_user.role = UserRole.ADMIN  # reuse customer as admin for assign step
+        await set_role(s, cust_user, UserRole.ADMIN)  # reuse customer as admin for assign step
         cust_user.admin_level = AdminLevel.OWNER
         await s.commit()
         agent_user_id = agent_user.id
@@ -222,11 +225,11 @@ async def test_itemized_prices_drive_estimate_deposit_and_cap(client, db_session
         agent_user = (
             await s.execute(select(User).where(User.phone == PHONE_AGENT))
         ).scalar_one()
-        agent_user.role = UserRole.AGENT
+        await set_role(s, agent_user, UserRole.AGENT)
         cust_user = (
             await s.execute(select(User).where(User.phone == PHONE_CUST))
         ).scalar_one()
-        cust_user.role = UserRole.ADMIN  # reuse customer as admin for assign step
+        await set_role(s, cust_user, UserRole.ADMIN)  # reuse customer as admin for assign step
         cust_user.admin_level = AdminLevel.OWNER
         await s.commit()
         agent_user_id = agent_user.id

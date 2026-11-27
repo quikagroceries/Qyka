@@ -2,6 +2,7 @@
 managing people - each audited, each refusing states it would corrupt."""
 
 import uuid
+from app.core import roles
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -16,6 +17,9 @@ from tests.conftest import make_hub, make_rider, out_for_delivery, through_hub
 from tests.test_admin_audit import _entries, _support
 from tests.test_admin import _login_admin
 from tests.test_hub_custody import _paid_order
+
+
+from tests.conftest import add_user
 
 
 async def _owner(client, db_session_factory, email="ops-owner@qyka.com"):
@@ -59,7 +63,7 @@ async def test_admin_creates_a_hub_and_its_shopkeeper(client, db_session_factory
         "full_name": "Baba Dayo", "phone": "+2348035550002", "market_id": str(market_id), "hub_name": "Main Gate"})
     assert r.json()["name"] == "Main Gate"
     async with db_session_factory() as s:
-        s.add(User(phone="+2348035550003", role=UserRole.AGENT, status=UserStatus.ACTIVE))
+        await add_user(s, UserRole.AGENT, phone="+2348035550003", status=UserStatus.ACTIVE)
         await s.commit()
     assert (await client.post("/admin/hubs", headers=h, json={
         "full_name": "An Agent", "phone": "+2348035550003", "market_id": str(market_id)})).status_code == 409
@@ -70,7 +74,7 @@ async def test_admin_creates_a_hub_and_its_shopkeeper(client, db_session_factory
 
     # An existing customer can be made a shopkeeper and keeps their account.
     async with db_session_factory() as s:
-        s.add(User(phone="+2348035550005", full_name="Existing Customer", role=UserRole.CUSTOMER, status=UserStatus.ACTIVE))
+        await add_user(s, UserRole.CUSTOMER, phone="+2348035550005", full_name="Existing Customer", status=UserStatus.ACTIVE)
         await s.commit()
     assert (await client.post("/admin/hubs", headers=h, json={
         "full_name": "Ignored Name", "phone": "+2348035550005", "market_id": str(market_id)})).status_code == 201
@@ -114,7 +118,7 @@ async def test_reassigning_an_agent_mid_shopping(client, db_session_factory, mon
         # (the helper makes the first agent a user only; give them the agent record too)
         first = (await s.execute(select(User).where(User.phone == "+2348020000102"))).scalar_one()
         s.add(Agent(user_id=first.id, assigned_market_id=market_id, is_available=False))
-        spare = User(phone="+2348037770001", full_name="Spare Agent", role=UserRole.AGENT, status=UserStatus.ACTIVE)
+        spare = await add_user(s, UserRole.AGENT, phone="+2348037770001", full_name="Spare Agent", status=UserStatus.ACTIVE)
         s.add(spare)
         await s.flush()
         s.add(Agent(user_id=spare.id, assigned_market_id=market_id, is_available=True))
@@ -194,7 +198,7 @@ async def test_moving_ending_and_editing_people(client, db_session_factory, monk
 
     # Idle agent: moves, then stood down to an ordinary customer.
     async with db_session_factory() as s:
-        spare = User(phone="+2348038880001", full_name="Idle Agent", role=UserRole.AGENT, status=UserStatus.ACTIVE, has_customer_side=False)
+        spare = await add_user(s, UserRole.AGENT, customer=False, phone="+2348038880001", full_name="Idle Agent", status=UserStatus.ACTIVE)
         s.add(spare)
         await s.flush()
         s.add(Agent(user_id=spare.id, assigned_market_id=market_id))
@@ -208,7 +212,8 @@ async def test_moving_ending_and_editing_people(client, db_session_factory, monk
     async with db_session_factory() as s:
         a = (await s.execute(select(Agent).where(Agent.user_id == uuid.UUID(spare_id)))).scalar_one()
         assert a.is_available is False and a.on_duty is False
-        assert (await s.execute(select(User).where(User.id == uuid.UUID(spare_id)))).scalar_one().has_customer_side is True
+        spare = (await s.execute(select(User).where(User.id == uuid.UUID(spare_id)))).scalar_one()
+        assert await roles.has_active(s, spare, UserRole.CUSTOMER)
     assert (await client.post(f"/admin/users/{spare_id}/end-role", headers=h, json={"note": "again again"})).status_code == 409   # nothing to end
 
     # A shopkeeper with orders at the hub can't be removed; a rider holding a job can't either.

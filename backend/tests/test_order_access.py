@@ -14,11 +14,14 @@ from tests.test_admin import _login, _login_admin
 AGENT_PHONE = "08053330001"
 
 
+from tests.conftest import add_user
+
+
 async def _proposed_order(client, db_session_factory):
     """A customer's order with an agent PROPOSED (not yet accepted)."""
     async with db_session_factory() as s:
         market = Market(name="Oja Oba", city="Ibadan", state="Oyo")
-        agent = User(phone="+2348053330001", full_name="Ade", role=UserRole.AGENT, status=UserStatus.ACTIVE)
+        agent = await add_user(s, UserRole.AGENT, phone="+2348053330001", full_name="Ade", status=UserStatus.ACTIVE)
         s.add_all([market, agent])
         await s.flush()
         s.add(Agent(user_id=agent.id, assigned_market_id=market.id, is_available=True, on_duty=True))

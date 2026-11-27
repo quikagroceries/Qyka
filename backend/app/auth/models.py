@@ -1,12 +1,12 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Enum, Float, Integer, String, Text, false, func, true
+from sqlalchemy import Boolean, DateTime, Enum, Float, Integer, String, Text, UniqueConstraint, false, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
-from app.core.enums import AdminLevel, UserRole, UserStatus
+from app.core.enums import AdminLevel, GrantStatus, UserRole, UserStatus
 from app.notifications.policy import PREFERENCE_FIELDS
 
 
@@ -42,8 +42,13 @@ class User(Base):
     default_delivery_landmark: Mapped[str | None] = mapped_column(Text, nullable=True)
     default_delivery_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     default_delivery_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
-    role: Mapped[UserRole] = mapped_column(
-        Enum(UserRole), default=UserRole.CUSTOMER
+    # Which app opens for this person - NOT what they're allowed to do. A
+    # person's permissions are their RoleGrant rows (core/roles.py); nothing
+    # may authorize anything from this column. It's the same enum the old
+    # `role` column used (renamed in the migration), so for an agent
+    # "active_role == agent" also means "on duty".
+    active_role: Mapped[UserRole] = mapped_column(
+        "role", Enum(UserRole), default=UserRole.CUSTOMER
     )
     status: Mapped[UserStatus] = mapped_column(
         Enum(UserStatus), default=UserStatus.ACTIVE
@@ -65,14 +70,6 @@ class User(Base):
     # and complete an order.
     must_prepay: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    # Whether this person registered as a customer. Every normal sign-up
-    # does (so True by default), but an agent approved straight from the
-    # public For Agents page gets an agent-only account (False): no shopping
-    # side and no agent/customer switch until they register as a customer
-    # themselves (POST /auth/me/register-customer). See
-    # core/security.py::get_customer_user.
-    has_customer_side: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
-
     # Notification preferences (Settings toggles), one per category - see
     # notifications/policy.py for which kinds fall under which. All on by
     # default. Critical kinds (payment_due, out_for_delivery) ignore these.
@@ -89,6 +86,41 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class RoleGrant(Base):
+    """One role one person is allowed to act in: customer, agent, rider,
+    shopkeeper or admin. This table - not users.active_role, not the sign-in
+    token - is what every permission check reads (core/roles.py,
+    core/security.py::require_role).
+
+    There is no "pending" grant: a person who has applied but isn't approved
+    yet simply has no grant, and the application row is the pending state.
+    """
+
+    __tablename__ = "role_grants"
+    __table_args__ = (UniqueConstraint("user_id", "role", name="uq_role_grants_user_role"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    role: Mapped[UserRole] = mapped_column(Enum(UserRole))
+    status: Mapped[GrantStatus] = mapped_column(
+        Enum(GrantStatus), default=GrantStatus.ACTIVE, server_default="ACTIVE"
+    )
+    # The application that produced it (null for customers, admins, and
+    # staff set up directly by an admin).
+    application_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    # The admin who granted it; null for self-registration (customer) and
+    # for grants backfilled from the old single-role column.
+    granted_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    granted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    suspended_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    suspension_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class OtpCode(Base):

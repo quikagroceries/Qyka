@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core import roles
 from app.core.config import settings
 from app.core.enums import MarketStatus, OrderStatus, UserRole
 from app.orders import fee_settings, fees
@@ -72,7 +73,7 @@ async def load_order_for_viewer(
     order - or even to confirm it exists.
     """
     order = await _load(db, order_id)
-    if user.role is UserRole.ADMIN or user.id == order.customer_id:
+    if user.id == order.customer_id or await roles.has_active(db, user, UserRole.ADMIN):
         return order
     if allow_agent and order.agent_id is not None and user.id == order.agent_id:
         return order

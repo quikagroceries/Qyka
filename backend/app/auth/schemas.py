@@ -1,9 +1,10 @@
 import uuid
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
-from app.core.enums import AdminLevel, UserRole, UserStatus
+from app.core.enums import AdminLevel, ApplicationKind, ApplicationStatus, GrantStatus, UserRole, UserStatus
 from app.core.media import require_our_image_url
 
 OtpChannel = Literal["sms", "whatsapp", "voice", "email"]
@@ -40,9 +41,14 @@ class VerifyOtpIn(BaseModel):
     identifier: str = Field(..., examples=["+2348012345678", "ada@example.com"])
     code: str = Field(..., min_length=6, max_length=6, examples=["123456"])
     full_name: str | None = Field(default=None, examples=["Ada Obi"])
-    # Only honored outside production (see routes.verify_otp) — lets you spin
-    # up an agent/admin test account without hand-editing the DB.
+    # Only honored outside production (see routes.verify_otp) — lets tests
+    # spin up an agent/rider test account without hand-editing the DB. The
+    # mobile app never sends it: new accounts are always customers.
     role: UserRole | None = Field(default=None, examples=["agent"])
+
+
+class SetActiveRoleIn(BaseModel):
+    role: UserRole
 
 
 class TokenOut(BaseModel):
@@ -83,8 +89,7 @@ class UpdateProfileIn(BaseModel):
 
 
 class RegisterCustomerIn(BaseModel):
-    """An agent-only account registering as a customer (see
-    auth.models.User.has_customer_side)."""
+    """An agent-only account (no active customer grant) registering as a customer."""
 
     full_name: str | None = Field(default=None, min_length=1, max_length=120)
     default_delivery_address: str | None = Field(default=None, max_length=500, examples=["12 Allen Avenue, Ikeja"])
@@ -115,8 +120,27 @@ class NotificationPreferencesIn(BaseModel):
     offers: bool | None = None
 
 
+class RoleOut(BaseModel):
+    """One role the person holds, and whether it's usable right now."""
+
+    role: UserRole
+    status: GrantStatus
+
+
+class ApplicationSummary(BaseModel):
+    """Where an agent/rider application stands - enough for the app to show
+    the right card. The form itself is never in here (see /agent-applications)."""
+
+    id: uuid.UUID
+    kind: ApplicationKind
+    status: ApplicationStatus
+    review_note: str | None = None
+    submitted_at: datetime | None = None
+    reviewed_at: datetime | None = None
+
+
 class UserOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     id: uuid.UUID
     phone: str | None
@@ -127,7 +151,14 @@ class UserOut(BaseModel):
     default_delivery_landmark: str | None = None
     default_delivery_latitude: float | None = None
     default_delivery_longitude: float | None = None
-    role: UserRole
+    # Which app opens. Deprecated name for `active_role`, kept so the web app
+    # keeps working; reads the same value.
+    role: UserRole = Field(validation_alias=AliasChoices("role", "active_role"))
+    active_role: UserRole
+    # Every role the person holds (active or suspended) - what they may do.
+    roles: list[RoleOut] = []
+    # Open applications, plus the latest closed one per kind.
+    applications: list[ApplicationSummary] = []
     status: UserStatus
     is_phone_verified: bool
     is_email_verified: bool
@@ -144,8 +175,9 @@ class UserOut(BaseModel):
     must_change_password: bool = False
     # Admins only: "owner" or "support" (see core.enums.AdminLevel).
     admin_level: AdminLevel | None = None
-    # False only for agent-only accounts (see auth.models.User) - the
-    # frontend hides the shopping side and the mode switch until it's True.
+    # Whether they hold an active customer role - the frontend hides the
+    # shopping side and the mode switch until it's True. Deprecated: read
+    # `roles` instead.
     has_customer_side: bool = True
     # Grouped from the per-toggle columns by User.notification_preferences.
     notification_preferences: NotificationPreferences = NotificationPreferences()

@@ -12,6 +12,9 @@ PHONE_CUST = "+2348010000001"
 PHONE_AGENT = "+2348020000002"
 
 
+from tests.conftest import set_role
+
+
 async def _login(client, phone):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -28,9 +31,9 @@ async def _setup(client, db_session_factory):
     agent_token = await _login(client, PHONE_AGENT)
     async with db_session_factory() as s:
         agent = (await s.execute(select(User).where(User.phone == PHONE_AGENT))).scalar_one()
-        agent.role = UserRole.AGENT
+        await set_role(s, agent, UserRole.AGENT)
         cust = (await s.execute(select(User).where(User.phone == PHONE_CUST))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         await s.commit()
         agent_id, cust_id = agent.id, cust.id

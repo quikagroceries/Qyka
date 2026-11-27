@@ -15,9 +15,9 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import User
+from app.auth.models import RoleGrant, User
 from app.core.config import settings
-from app.core.enums import UserStatus
+from app.core.enums import ApplicationKind, ApplicationStatus, GrantStatus, UserStatus
 from app.core.database import get_db
 from app.core.enums import UserRole
 
@@ -38,14 +38,24 @@ def verify_password(password: str, password_hash: str) -> bool:
     return _pwd_context.verify(password, password_hash)
 
 
-def create_access_token(user_id: uuid.UUID, role: UserRole) -> str:
+def create_access_token(user: User) -> str:
+    """A signed-in token proves WHO someone is, nothing more: no role claim,
+    so a role being granted, suspended or revoked takes effect on the very
+    next request instead of when the token expires (permissions are read from
+    role_grants on every call - see require_role).
+
+    The one thing it does look at is how long the token lasts. Admins are
+    exclusive (can_grant never mixes admin with another role), so for them
+    active_role is always admin - and a wrong guess here could only shorten
+    or lengthen a lifetime, never grant access.
+    """
     minutes = (
         settings.admin_token_expire_minutes
-        if role == UserRole.ADMIN
+        if user.active_role is UserRole.ADMIN
         else settings.access_token_expire_minutes
     )
     expire = datetime.now(timezone.utc) + timedelta(minutes=minutes)
-    payload = {"sub": str(user_id), "role": role.value, "exp": expire}
+    payload = {"sub": str(user.id), "exp": expire}
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
@@ -103,11 +113,20 @@ async def get_current_user_optional(
     return result.scalar_one_or_none()
 
 
-async def get_customer_user(user: User = Depends(get_current_user)) -> User:
+async def get_customer_user(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> User:
     """get_current_user, for the customer-side entry points (placing an
-    order, funding the wallet): refuses an agent-only account that hasn't
-    registered as a customer (see auth.models.User.has_customer_side)."""
-    if not user.has_customer_side:
+    order, funding the wallet): refuses someone who has no active customer
+    grant - an agent or rider who never registered as a customer."""
+    result = await db.execute(
+        select(RoleGrant.id).where(
+            RoleGrant.user_id == user.id,
+            RoleGrant.role == UserRole.CUSTOMER,
+            RoleGrant.status == GrantStatus.ACTIVE,
+        )
+    )
+    if result.first() is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Register as a customer to shop",
@@ -115,15 +134,66 @@ async def get_customer_user(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def require_role(*roles: UserRole):
-    """Dependency factory: gate an endpoint to specific roles."""
+# What a refused request tells the app, besides the words: a machine-readable
+# reason in this header, so the app can show the right locked state.
+REASON_HEADER = "X-Qyka-Reason"
 
-    async def checker(user: User = Depends(get_current_user)) -> User:
-        if user.role not in roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
+_KIND_FOR_ROLE = {
+    UserRole.AGENT: ApplicationKind.AGENT,
+    UserRole.RIDER: ApplicationKind.RIDER,
+    UserRole.SHOPKEEPER: ApplicationKind.SHOPKEEPER,
+}
+
+
+def _forbidden(detail: str, reason: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN, detail=detail, headers={REASON_HEADER: reason}
+    )
+
+
+async def _explain_refusal(
+    db: AsyncSession, user: User, grants: list[RoleGrant], roles: tuple[UserRole, ...]
+) -> HTTPException:
+    """Why someone without an active grant was turned away: paused, still
+    being reviewed, or simply not that kind of user."""
+    from app.agent_applications.models import AgentApplication
+
+    for g in grants:
+        if g.role in roles and g.status is GrantStatus.SUSPENDED:
+            word = g.role.value
+            return _forbidden(f"Your {word} account is paused. Contact support.", "role_suspended")
+    kinds = [_KIND_FOR_ROLE[r] for r in roles if r in _KIND_FOR_ROLE]
+    if kinds:
+        result = await db.execute(
+            select(AgentApplication.status).where(
+                AgentApplication.user_id == user.id,
+                AgentApplication.kind.in_(kinds),
+                AgentApplication.status.in_(
+                    (ApplicationStatus.PENDING, ApplicationStatus.DRAFT, ApplicationStatus.CHANGES_REQUESTED)
+                ),
             )
+        )
+        open_statuses = set(result.scalars().all())
+        if ApplicationStatus.PENDING in open_statuses:
+            return _forbidden("Your application is still being reviewed", "application_pending")
+        if open_statuses:
+            return _forbidden("Finish your registration to unlock this", "registration_incomplete")
+    return _forbidden("Insufficient permissions", "forbidden")
+
+
+def require_role(*roles: UserRole):
+    """Dependency factory: gate an endpoint to people holding an ACTIVE grant
+    for at least one of `roles`. The grant is read fresh from the database on
+    every request, so suspending a role cuts it off immediately."""
+
+    async def checker(
+        user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    ) -> User:
+        result = await db.execute(select(RoleGrant).where(RoleGrant.user_id == user.id))
+        grants = list(result.scalars().all())
+        active = {g.role for g in grants if g.status is GrantStatus.ACTIVE}
+        if not active.intersection(roles):
+            raise await _explain_refusal(db, user, grants, roles)
         # An admin on a temporary password can sign in, but can't use a
         # single admin endpoint until they set their own (POST
         # /admin/me/password, which depends on get_current_user instead).

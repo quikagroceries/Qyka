@@ -14,6 +14,9 @@ CUST_PHONE = "+2348090000002"
 _ADMIN_PASSWORD = "test-admin-password"
 
 
+from tests.conftest import add_user
+
+
 async def _login(client, phone, role=None):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -28,15 +31,10 @@ async def _login_admin(client, db_session_factory, email):
     """Admins sign in with email+password only, never phone/OTP - seed the
     account directly, the same way bootstrap_admin would in a real deploy."""
     async with db_session_factory() as s:
-        s.add(
-            User(
-                email=email,
-                password_hash=hash_password(_ADMIN_PASSWORD),
-                role=UserRole.ADMIN,
-                admin_level=AdminLevel.OWNER,
-                status=UserStatus.ACTIVE,
-                is_email_verified=True,
-            )
+        await add_user(
+            s, UserRole.ADMIN, customer=False, email=email,
+            password_hash=hash_password(_ADMIN_PASSWORD), admin_level=AdminLevel.OWNER,
+            status=UserStatus.ACTIVE, is_email_verified=True,
         )
         await s.commit()
     r = await client.post("/admin/login", json={"email": email, "password": _ADMIN_PASSWORD})

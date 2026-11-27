@@ -1,7 +1,8 @@
 """Import all models here so Alembic autogenerate sees every table."""
 
 from app.agent_applications.models import AgentApplication  # noqa: F401
-from app.auth.models import OtpCode, User  # noqa: F401
+from app.auth.models import OtpCode, RoleGrant, User  # noqa: F401
+from app.kyc.models import KycUpload  # noqa: F401
 from app.chat.models import ChatRead, Message  # noqa: F401
 from app.float.models import FloatLedger, PoolLock  # noqa: F401
 from app.markets.models import Agent, Market  # noqa: F401
@@ -14,7 +15,8 @@ from app.jit.models import (  # noqa: F401
 )
 from app.ratings.models import AgentRating  # noqa: F401
 from app.locations.models import LocationSearch  # noqa: F401
-from app.riders.models import Rider  # noqa: F401from app.hubs.models import Hub  # noqa: F401
+from app.riders.models import Rider  # noqa: F401
+from app.hubs.models import Hub  # noqa: F401
 from app.orders.fee_settings import FeeSetting  # noqa: F401
 from app.admin.audit import AdminAuditLog  # noqa: F401
 from app.platform_settings.models import PlatformSetting  # noqa: F401

@@ -23,6 +23,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
+from app.core import roles
 from app.core.config import settings
 from app.core.enums import OrderStatus, UserRole
 from app.delivery.earnings import PAID_OUT
@@ -46,10 +47,11 @@ def _bad(detail: str, code: int = status.HTTP_400_BAD_REQUEST) -> HTTPException:
 
 async def earned(db: AsyncSession, user: User) -> Decimal:
     """Everything this person has been paid for so far (customer-confirmed orders)."""
-    if user.role is UserRole.AGENT:
+    role = await roles.staff_role(db, user)
+    if role is UserRole.AGENT:
         where = (Order.agent_id == user.id, Order.status.in_((OrderStatus.DELIVERED, OrderStatus.CLOSED)))
         col = Order.agent_share
-    elif user.role is UserRole.RIDER:
+    elif role is UserRole.RIDER:
         where = (Order.rider_id == user.id, Order.status.in_(PAID_OUT))
         col = Order.rider_fee
     else:
@@ -195,7 +197,7 @@ async def request(db: AsyncSession, user: User, *, amount: Decimal) -> Payout:
         hold = "Large withdrawal"
 
     p = Payout(
-        user_id=user.id, role=user.role.value, amount=amount,
+        user_id=user.id, role=(await roles.staff_role(db, user)).value, amount=amount,
         status=PENDING_REVIEW if hold else PROCESSING,
         reference=f"po_{uuid.uuid4().hex}", hold_reason=hold,
         bank_code=acct.bank_code, bank_name=acct.bank_name,

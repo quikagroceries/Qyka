@@ -12,6 +12,7 @@ from app.auth.schemas import (
     RegisterCustomerIn,
     RequestOtpIn,
     RequestOtpOut,
+    SetActiveRoleIn,
     TokenOut,
     UpdateProfileIn,
     UserOut,
@@ -20,6 +21,7 @@ from app.auth.schemas import (
 from app.core.config import settings
 from app.platform_settings import service as platform
 from app.core.database import get_db
+from app.core import roles
 from app.core.enums import UserRole, UserStatus
 from app.core.security import create_access_token, get_current_user
 from app.notifications.policy import PREFERENCE_FIELDS
@@ -116,9 +118,9 @@ async def verify_otp(
     # Blocking ADMIN as a *requested* role above isn't enough - an account
     # that already is an admin would otherwise get an admin token here with
     # no password at all.
-    if user.role is UserRole.ADMIN:
+    if await roles.has_active(db, user, UserRole.ADMIN):
         raise _admin_use_admin_login()
-    token = create_access_token(user.id, user.role)
+    token = create_access_token(user)
     return TokenOut(access_token=token)
 
 
@@ -132,15 +134,29 @@ async def google_auth(
     claims = await service.verify_google_id_token(body.credential)
     user = await service.login_or_create_with_google(db, claims)
     # A Google account on an admin's email would otherwise skip the password.
-    if user.role is UserRole.ADMIN:
+    if await roles.has_active(db, user, UserRole.ADMIN):
         raise _admin_use_admin_login()
-    token = create_access_token(user.id, user.role)
+    token = create_access_token(user)
     return GoogleAuthOut(access_token=token)
 
 
 @router.get("/me", response_model=UserOut)
-async def me(current_user: User = Depends(get_current_user)) -> User:
-    return current_user
+async def me(
+    db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)
+) -> UserOut:
+    return await service.user_out(db, current_user)
+
+
+@router.put("/me/active-role", response_model=UserOut)
+async def set_active_role(
+    body: SetActiveRoleIn,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserOut:
+    """Switch which app is open (customer view, agent view...). Needs an
+    active grant for that role; for an agent this is the on-duty switch."""
+    user = await roles.set_active_role(db, user=current_user, role=body.role)
+    return await service.user_out(db, user)
 
 
 @router.patch("/me", response_model=UserOut)
@@ -148,7 +164,7 @@ async def update_me(
     body: UpdateProfileIn,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> User:
+) -> UserOut:
     user = await service.update_profile(
         db,
         current_user,
@@ -163,7 +179,7 @@ async def update_me(
         user.default_delivery_latitude = body.default_delivery_latitude
         user.default_delivery_longitude = body.default_delivery_longitude
         await db.flush()
-    return user
+    return await service.user_out(db, user)
 
 
 @router.get("/me/notification-preferences", response_model=NotificationPreferences)
@@ -190,19 +206,20 @@ async def register_customer(
     body: RegisterCustomerIn,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> User:
+) -> UserOut:
     """An agent-only account (approved from the public For Agents page)
     registering as a customer on the same number - unlocks the shopping
     side and the agent/customer switch. Everyone else already has one."""
-    if current_user.has_customer_side:
+    if await roles.has_active(db, current_user, UserRole.CUSTOMER):
         raise HTTPException(status.HTTP_409_CONFLICT, "You're already registered as a customer")
     if body.full_name and body.full_name.strip():
         current_user.full_name = body.full_name.strip()
     if body.default_delivery_address and body.default_delivery_address.strip():
         current_user.default_delivery_address = body.default_delivery_address.strip()
-    current_user.has_customer_side = True
-    await db.flush()
-    return current_user
+    # make_active=False: an agent registering as a customer stays in whichever
+    # app they're in; they switch to the customer view themselves.
+    await roles.grant(db, user=current_user, role=UserRole.CUSTOMER, make_active=False)
+    return await service.user_out(db, current_user)
 
 
 @router.post("/link-email", response_model=UserOut)
@@ -210,11 +227,12 @@ async def link_email(
     body: LinkEmailIn,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> User:
+) -> UserOut:
     """Attach a verified email to the signed-in account. The frontend must
     call POST /auth/request-otp with identifier=email first to get a code
     sent, then this verifies it the same way sign-in/sign-up does."""
     email, id_type = service.normalize_identifier(body.email)
     if id_type != "email":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "That doesn't look like a valid email")
-    return await service.link_email(db, current_user, email, body.code)
+    user = await service.link_email(db, current_user, email, body.code)
+    return await service.user_out(db, user)

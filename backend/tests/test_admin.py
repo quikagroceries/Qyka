@@ -15,6 +15,9 @@ TARGET_PHONE = "+2348040000002"
 _ADMIN_PASSWORD = "test-admin-password"
 
 
+from tests.conftest import add_user, set_role
+
+
 async def _login(client, phone, role=None):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -29,15 +32,10 @@ async def _login_admin(client, db_session_factory, email):
     """Admins sign in with email+password only, never phone/OTP - seed the
     account directly, the same way bootstrap_admin would in a real deploy."""
     async with db_session_factory() as s:
-        s.add(
-            User(
-                email=email,
-                password_hash=hash_password(_ADMIN_PASSWORD),
-                role=UserRole.ADMIN,
-                admin_level=AdminLevel.OWNER,
-                status=UserStatus.ACTIVE,
-                is_email_verified=True,
-            )
+        await add_user(
+            s, UserRole.ADMIN, customer=False, email=email,
+            password_hash=hash_password(_ADMIN_PASSWORD), admin_level=AdminLevel.OWNER,
+            status=UserStatus.ACTIVE, is_email_verified=True,
         )
         await s.commit()
     r = await client.post("/admin/login", json={"email": email, "password": _ADMIN_PASSWORD})
@@ -225,7 +223,7 @@ async def test_admin_sees_forfeited_deposits_as_losses(client, db_session_factor
 
     async with db_session_factory() as s:
         agent = (await s.execute(select(User).where(User.phone == "+2348070000003"))).scalar_one()
-        agent.role = UserRole.AGENT
+        await set_role(s, agent, UserRole.AGENT)
         await s.commit()
         agent_id = agent.id
         market_id = uuid.uuid4()
@@ -298,7 +296,7 @@ async def test_admin_lists_agents_with_earnings(client, db_session_factory):
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348080000003"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Agents Test Market", city="Lagos", state="Lagos")
         s.add(market)
         await s.flush()
@@ -402,7 +400,7 @@ async def test_admin_analytics_reflects_recorded_data(client, db_session_factory
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348080000009"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Analytics Test Market", city="Lagos", state="Lagos")
         s.add(market)
         await s.flush()
@@ -538,7 +536,7 @@ async def test_admin_removes_admin_but_not_self_or_bootstrap_owner(client, db_se
 @pytest.mark.asyncio
 async def test_existing_admin_cannot_sign_in_with_otp(client, db_session_factory):
     async with db_session_factory() as s:
-        s.add(User(phone="+2348040000099", role=UserRole.ADMIN, admin_level=AdminLevel.OWNER, status=UserStatus.ACTIVE))
+        await add_user(s, UserRole.ADMIN, phone="+2348040000099", admin_level=AdminLevel.OWNER, status=UserStatus.ACTIVE)
         await s.commit()
     r = await client.post("/auth/request-otp", json={"identifier": "+2348040000099"})
     r = await client.post("/auth/verify-otp", json={"identifier": "+2348040000099", "code": r.json()["dev_otp"]})
@@ -678,8 +676,12 @@ async def test_admin_sees_failed_vendor_transfers_and_can_acknowledge_one(client
     admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'admin-vt@qyka.com')}"}
     agent_h = {"Authorization": f"Bearer {await _login(client, '+2348070000003')}"}
     async with db_session_factory() as s:
+        # This scenario places the order as the admin account too, so it
+        # needs a customer side (real admins stand alone; set_role bypasses that).
+        admin_u = (await s.execute(select(User).where(User.email == "admin-vt@qyka.com"))).scalar_one()
+        await set_role(s, admin_u, UserRole.ADMIN)
         agent_u = (await s.execute(select(User).where(User.phone == "+2348070000003"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="VT Market", city="Lagos", state="Lagos")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent_u.id, assigned_market_id=market.id, is_available=True))
@@ -738,7 +740,7 @@ async def test_admin_can_raise_a_customers_spending_cap(client, db_session_facto
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348070000007"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Cap Market", city="Lagos", state="Lagos")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent_u.id, assigned_market_id=market.id, is_available=True))
@@ -783,7 +785,7 @@ async def test_admin_can_cancel_a_paid_order_and_refund_the_wallet(client, db_se
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348070000005"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Cancel Market", city="Lagos", state="Lagos")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent_u.id, assigned_market_id=market.id, is_available=True))

@@ -46,10 +46,11 @@ from app.admin.schemas import (
     WalletAdjustIn,
 )
 from app.admin.guards import AuditedRoute, require_admin
-from app.auth.models import User
+from app.auth.models import RoleGrant, User
 from app.auth.schemas import TokenOut
+from app.core import roles
 from app.core.database import get_db
-from app.core.enums import OrderStatus, UserRole, UserStatus
+from app.core.enums import GrantStatus, OrderStatus, UserRole, UserStatus
 from app.core.security import create_access_token, get_current_user, require_role
 from app.float import service as float_service
 from app.orders import fee_settings, fees as order_fees
@@ -75,14 +76,14 @@ async def admin_login(
         # addresses can't fill the log. Committed here because the request
         # is about to fail and roll back.
         known = (await db.execute(
-            select(User).where(User.email == email, User.role == UserRole.ADMIN)
+            admin_service.admin_accounts().where(User.email == email)
         )).scalar_one_or_none()
         if known is not None:
             await audit.record(db, admin=None, email=email, action="admin.login_failed", request=request)
             await db.commit()
         raise
     await audit.record(db, admin=user, action="admin.login", request=request)
-    token = create_access_token(user.id, user.role)
+    token = create_access_token(user)
     return TokenOut(access_token=token)
 
 
@@ -311,7 +312,14 @@ async def list_users(
     limit = max(1, min(limit, 200))
     filters = []
     if role is not None:
-        filters.append(User.role == role)
+        # "has an active grant of that role" - one person can hold several.
+        filters.append(
+            User.id.in_(
+                select(RoleGrant.user_id).where(
+                    RoleGrant.role == role, RoleGrant.status == GrantStatus.ACTIVE
+                )
+            )
+        )
     if q and q.strip():
         like = f"%{q.strip().lower()}%"
         filters.append(
@@ -324,18 +332,33 @@ async def list_users(
     total = (await db.execute(select(func.count()).select_from(User).where(*filters))).scalar_one()
     by_role = {
         r.value: n
-        for r, n in (await db.execute(select(User.role, func.count()).group_by(User.role))).all()
+        for r, n in (await db.execute(
+            select(RoleGrant.role, func.count())
+            .where(RoleGrant.status == GrantStatus.ACTIVE)
+            .group_by(RoleGrant.role)
+        )).all()
     }
     result = await db.execute(
         select(User).where(*filters).order_by(User.created_at.desc()).limit(limit).offset(offset)
     )
+    page = list(result.scalars().all())
+    roles_by_user: dict = {}
+    if page:
+        grant_rows = await db.execute(
+            select(RoleGrant).where(
+                RoleGrant.user_id.in_([u.id for u in page]), RoleGrant.status != GrantStatus.REVOKED
+            )
+        )
+        for g in grant_rows.scalars().all():
+            roles_by_user.setdefault(g.user_id, []).append({"role": g.role.value, "status": g.status.value})
     users = [
         {
             "id": str(u.id),
             "full_name": u.full_name,
             "email": u.email,
             "phone": u.phone,
-            "role": u.role.value,
+            "role": u.active_role.value,
+            "roles": roles_by_user.get(u.id, []),
             "status": u.status.value,
             "is_email_verified": u.is_email_verified,
             "is_phone_verified": u.is_phone_verified,
@@ -343,7 +366,7 @@ async def list_users(
             "must_prepay": u.must_prepay,
             "created_at": u.created_at.isoformat() if u.created_at else None,
         }
-        for u in result.scalars().all()
+        for u in page
     ]
     return {"total": total, "by_role": by_role, "users": users}
 
@@ -950,7 +973,7 @@ async def end_staff_role(
     ordinary customer again; nothing of theirs is deleted."""
     user = await ops.end_staff_role(db, user_id=user_id, note=body.note)
     audit.note(request, note=body.note)
-    return {"id": str(user.id), "role": user.role.value}
+    return {"id": str(user.id), "role": user.active_role.value}
 
 
 @router.patch("/users/{user_id}")
