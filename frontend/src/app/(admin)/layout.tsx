@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import RequireAuth from "@/components/auth/RequireAuth";
-import AppShell from "@/components/layout/AppShell";
+import AdminShell from "@/components/admin/shell/AdminShell";
 import AuthShell from "@/components/auth/AuthShell";
 import ChangePasswordForm from "@/components/admin/ChangePasswordForm";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { ADMIN_NAV } from "@/lib/nav";
 
 function activeKeyFromPath(pathname) {
+  if (pathname.startsWith("/admin/applications")) return "applications";
   if (pathname.startsWith("/admin/orders")) return "orders";
   if (pathname.startsWith("/admin/markets")) return "markets";
   if (pathname.startsWith("/admin/agents")) return "agents";
@@ -83,18 +84,16 @@ export default function AdminLayout({ children }: any) {
       {user?.must_change_password ? (
         <FirstPasswordGate onDone={() => api.me().then(setUser)} onLogout={handleLogout} />
       ) : (
-        <AppShell
+        <AdminShell
           // Support staff run operations; money rules, other admins and the
           // audit log are owner-only (the server enforces it too).
           navItems={ADMIN_NAV.filter((i: any) => !i.ownerOnly || user?.admin_level === "owner")}
           activeKey={activeKeyFromPath(pathname)}
           user={user}
           onLogout={handleLogout}
-          fullWidth
-          contentClassName="bg-canvas"
         >
           {children}
-        </AppShell>
+        </AdminShell>
       )}
     </RequireAuth>
   );

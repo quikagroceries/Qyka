@@ -1,44 +1,49 @@
 import type { ReactNode } from "react";
-import Icon from "@/components/ui/Icon";
+import Link from "next/link";
 
 /**
- * The one page header for every admin screen. Same family as the customer
- * hero (rounded card, hairline border, peach icon well) but deliberately
- * quieter - no illustration, no glow, tight padding - because admins scan
- * data all day and the header shouldn't compete with it.
+ * The one page header for every admin screen: a breadcrumb line, the title, an optional one-line description, and
+ * the page's primary actions on the right. `children` is a summary strip (StatTiles) under a hairline.
+ * `icon` is accepted for the older call sites but no longer drawn: admins scan data, they don't need decoration.
  */
 export default function AdminPageHeader({
-  icon,
   section,
   title,
   description,
   actions,
+  back,
   children,
 }: {
-  icon: string;
-  section: string;
-  title: string;
+  icon?: string;
+  section?: string;
+  title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** A detail page's way back, shown in the breadcrumb: where it goes and what it's called. */
+  back?: { href: string; label: string };
   /** e.g. a StatTile row summarising the page */
   children?: ReactNode;
 }) {
   return (
-    <header className="mb-6 rounded-3xl border border-line bg-surface p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-4">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-orange/20 text-brand-orange-dark">
-            <Icon name={icon} className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[0.7rem] font-bold uppercase tracking-[0.12em] text-faint">Admin · {section}</p>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">{title}</h1>
-            {description && <p className="mt-1 max-w-2xl text-sm text-muted sm:text-base">{description}</p>}
-          </div>
+    <header className="mb-6">
+      <nav className="mb-2 flex items-center gap-1.5 text-xs text-faint" aria-label="Breadcrumb">
+        <span>Admin</span>
+        {section && (<><span aria-hidden>/</span><span>{section}</span></>)}
+        {back && (
+          <>
+            <span aria-hidden>/</span>
+            <Link href={back.href} className="font-medium text-muted hover:text-ink hover:underline">{back.label}</Link>
+          </>
+        )}
+      </nav>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-semibold leading-tight tracking-tight text-ink">{title}</h1>
+          {description && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
         </div>
-        {actions && <div className="shrink-0">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {children && <div className="mt-5 border-t border-dashed border-line pt-5">{children}</div>}
+      {children && <div className="mt-5">{children}</div>}
     </header>
   );
 }

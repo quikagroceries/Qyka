@@ -1,14 +1,13 @@
 'use client';
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import StatTile from "@/components/ui/StatTile";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { usePageSearch } from "@/components/layout/PageSearchContext";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
-import { useEffect, useState } from "react";
+import ApplicationsBanner from "@/components/admin/ApplicationsBanner";
+import { Notice, Panel, Pill, Table } from "@/components/admin/kit";
 import { api } from "@/lib/api";
-import ApplicationsSection from "@/components/admin/ApplicationsSection";
-import AgentPanel from "@/components/admin/AgentPanel";
-import EmptyState from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { usePolling } from "@/lib/usePolling";
 
@@ -16,108 +15,71 @@ import { usePolling } from "@/lib/usePolling";
 const POLL_MS = 20000;
 
 function AdminAgents() {
-  const [pendingCount, setPendingCount] = useState<number | null>(null);
+  const router = useRouter();
   const [agents, setAgents] = useState<any>(null);
   const [markets, setMarkets] = useState<any[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const search = usePageSearch("Search agents…");
 
   async function refresh() {
     try {
-      const [agentList, marketList] = await Promise.all([
-        api.listAgents(),
-        api.getAllMarkets(),
-      ]);
+      const [agentList, marketList] = await Promise.all([api.listAgents(), api.getAllMarkets()]);
       setAgents(agentList);
       setMarkets(marketList);
       setError("");
     } catch (e) {
-      setError("Could not load agents. (" + e.message + ")");
+      setError("Could not load agents. (" + (e as Error).message + ")");
     }
   }
-
   usePolling(refresh, POLL_MS);
 
-  const marketName = (id) => markets.find((m) => m.id === id)?.name || (id ? id.slice(0, 8) + "…" : "—");
+  const marketName = (id: string) => markets.find((m) => m.id === id)?.name || (id ? id.slice(0, 8) + "…" : "—");
+  const visible = (agents || []).filter(
+    (a: any) => !search || [a.full_name, a.phone, marketName(a.assigned_market_id)].some((v) => String(v || "").toLowerCase().includes(search)),
+  );
 
   return (
     <div>
-      <AdminPageHeader icon="user" section="People" title="Agents" description="Approve applicants and see who&apos;s covering each market.">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <StatTile label="Applications waiting" value={pendingCount ?? "—"} />
+      <AdminPageHeader section="People" title="Agents" description="Everyone approved to shop for customers, and who is covering each market.">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile label="Agents" value={agents?.length ?? "—"} />
-          <StatTile label="Not verified" value={agents ? agents.filter((a) => !a.verified).length : "—"} />
-          <StatTile label="Available now" value={agents ? agents.filter((a) => a.on_duty && a.is_available).length : "—"} tone="green" />
-          <StatTile label="Completed runs" value={agents ? agents.reduce((n, a) => n + (a.completed_orders || 0), 0) : "—"} />
+          <StatTile label="Not verified" value={agents ? agents.filter((a: any) => !a.verified).length : "—"} />
+          <StatTile label="Available now" value={agents ? agents.filter((a: any) => a.on_duty && a.is_available).length : "—"} tone="green" />
+          <StatTile label="Completed runs" value={agents ? agents.reduce((n: number, a: any) => n + (a.completed_orders || 0), 0) : "—"} />
         </div>
       </AdminPageHeader>
 
-      {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+      <ApplicationsBanner kind="agent" />
+      {error && <div className="mb-4"><Notice>{error}</Notice></div>}
 
-      <ApplicationsSection
-        kind="agent"
-        markets={markets}
-        icon="flag"
-        title="Applications"
-        subtitle="Open one to see their ID, photos and guarantors before you decide. Approving makes them an agent."
-        canVerify
-        onPendingCount={setPendingCount}
-        onChanged={refresh}
-      />
-
-      <SectionHeader icon="user" title="All agents" subtitle="Tap an agent to verify their ID, switch their duty, suspend, move or stand them down." className="mb-3" />
-      {agents === null ? (
-        <div className="space-y-2">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
-      ) : agents.length === 0 ? (
-        <EmptyState icon="user" title="No agents yet" subtitle="Approved applicants will show up here." />
-      ) : (
-        <div className="overflow-x-auto rounded-3xl border border-line bg-surface shadow-sm">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-line text-xs uppercase tracking-wide text-faint">
-                <th className="px-4 py-3 font-semibold">Agent</th>
-                <th className="px-4 py-3 font-semibold">Market</th>
-                <th className="px-4 py-3 font-semibold">ID</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Completed</th>
-                <th className="px-4 py-3 font-semibold">Earnings</th>
+      <Panel title="All agents" description="Open an agent to verify their ID, change their duty, pause or suspend them." flush>
+        {agents === null ? (
+          <div className="space-y-2 p-5">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
+        ) : visible.length === 0 ? (
+          <p className="px-5 py-14 text-center text-sm text-muted">{agents.length === 0 ? "No agents yet. Approved applicants appear here." : "No agent matches that search."}</p>
+        ) : (
+          <Table head={["Agent", "Market", "ID check", "Availability", "Completed", "Earned"]}>
+            {visible.map((a: any) => (
+              <tr key={a.id} onClick={() => router.push(`/admin/agents/${a.user_id}`)} className="cursor-pointer transition-colors hover:bg-surface-2">
+                <td className="px-5 py-3.5">
+                  <span className="font-semibold text-ink">{a.full_name || a.phone}</span>
+                  {a.account_status === "suspended" && <span className="ml-2"><Pill tone="danger">Suspended</Pill></span>}
+                  {a.full_name && a.phone && <span className="block text-xs text-muted">{a.phone}</span>}
+                </td>
+                <td className="px-5 py-3.5 text-muted">{marketName(a.assigned_market_id)}</td>
+                <td className="px-5 py-3.5"><Pill tone={a.verified ? "success" : "warning"}>{a.verified ? "Verified" : "Not verified"}</Pill></td>
+                <td className="px-5 py-3.5">
+                  <Pill tone={a.on_duty && a.is_available ? "success" : a.on_duty ? "warning" : "neutral"}>
+                    {!a.on_duty ? "Off duty" : a.is_available ? "Available" : "Busy"}
+                  </Pill>
+                </td>
+                <td className="px-5 py-3.5 tabular-nums text-ink">{a.completed_orders}</td>
+                <td className="px-5 py-3.5 font-semibold tabular-nums text-ink">₦{a.earnings_total}</td>
               </tr>
-            </thead>
-            <tbody>
-              {agents.filter((a) => !search || [a.full_name, a.phone, marketName(a.assigned_market_id)].some((v) => String(v || "").toLowerCase().includes(search))).map((a) => (
-                <tr key={a.id} onClick={() => setOpenId(a.user_id)} className="cursor-pointer border-b border-line last:border-0 hover:bg-sunken-2/60">
-                  <td className="px-4 py-3 font-semibold text-ink">
-                    {a.full_name || a.phone}
-                    {a.account_status === "suspended" && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">Suspended</span>}
-                  </td>
-                  <td className="px-4 py-3 text-ink/80">{marketName(a.assigned_market_id)}</td>
-                  <td className="px-4 py-3">
-                    <span className={"rounded-full px-2 py-0.5 text-xs font-bold " + (a.verified ? "bg-brand-green/10 text-brand-green" : "bg-amber-50 text-amber-700")}>
-                      {a.verified ? "Verified" : "Not verified"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={
-                      "rounded-full px-2 py-0.5 text-xs font-bold " +
-                      (a.on_duty && a.is_available
-                        ? "bg-brand-green/10 text-brand-green"
-                        : a.on_duty
-                          ? "bg-amber-50 text-amber-700"
-                          : "bg-sunken text-muted")
-                    }>
-                      {!a.on_duty ? "Off duty" : a.is_available ? "Available" : "Busy"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-ink/80">{a.completed_orders}</td>
-                  <td className="px-4 py-3 font-semibold text-ink">₦{a.earnings_total}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {openId && <AgentPanel userId={openId} onClose={() => setOpenId(null)} onChanged={refresh} />}
+            ))}
+          </Table>
+        )}
+      </Panel>
     </div>
   );
 }

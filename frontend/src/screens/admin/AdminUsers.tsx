@@ -9,7 +9,7 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
-import UserDetailModal from "@/components/admin/UserDetailModal";
+import { useRouter } from "next/navigation";
 
 // Mirrors admin.routes.flagged_users' own criteria exactly, so the reason
 // shown here is never a guess about why someone's in this list.
@@ -29,7 +29,8 @@ function AdminUsers() {
   const [confirmingId, setConfirmingId] = useState<any>(null);
   const [busyId, setBusyId] = useState<any>(null);
   const [error, setError] = useState("");
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const router = useRouter();
+  const openUser = (id: string) => router.push(`/admin/users/${id}`);
   const search = usePageSearch("Search users…");
 
   async function refresh() {
@@ -99,7 +100,7 @@ function AdminUsers() {
                 <Card
                   key={u.id}
                   className="flex cursor-pointer flex-wrap items-center justify-between gap-3 transition hover:border-brand-orange/40"
-                  onClick={() => setDetailId(u.id)}
+                  onClick={() => openUser(u.id)}
                 >
                   <div className="min-w-0">
                     <div className="font-semibold text-ink">{u.full_name || u.email || u.phone}</div>
@@ -127,7 +128,7 @@ function AdminUsers() {
         <div className="space-y-2">
           {users.filter((u) => !search || [u.full_name, u.phone].some((v) => String(v || "").toLowerCase().includes(search))).map((u) => (
             <Card key={u.id} className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 cursor-pointer" onClick={() => setDetailId(u.id)}>
+              <div className="min-w-0 cursor-pointer" onClick={() => openUser(u.id)}>
                 <div className="font-semibold text-ink hover:underline">{u.full_name || u.phone}</div>
                 <div className="text-sm text-muted">{u.phone}</div>
                 <ul className="mt-1 list-inside list-disc text-sm text-amber-700">
@@ -158,7 +159,6 @@ function AdminUsers() {
         </>
       )}
 
-      <UserDetailModal userId={detailId} onClose={() => setDetailId(null)} onChanged={refresh} />
     </div>
   );
 }

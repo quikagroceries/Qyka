@@ -1,10 +1,9 @@
 'use client';
 
 import StatTile from "@/components/ui/StatTile";
-import SectionHeader from "@/components/ui/SectionHeader";
 import { usePageSearch } from "@/components/layout/PageSearchContext";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
-import ApplicationsSection from "@/components/admin/ApplicationsSection";
+import ApplicationsBanner from "@/components/admin/ApplicationsBanner";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import Button from "@/components/ui/Button";
@@ -32,7 +31,6 @@ function joined(iso?: string) {
 }
 
 function AdminRiders() {
-  const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [riders, setRiders] = useState<any>(null);
   const [markets, setMarkets] = useState<any[]>([]);
   const [busyId, setBusyId] = useState<any>(null);
@@ -106,9 +104,8 @@ function AdminRiders() {
 
   return (
     <div>
-      <AdminPageHeader icon="bike" section="People" title="Riders" description="Approve rider applicants and keep track of who&apos;s on the roster.">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile label="Applications waiting" value={pendingCount ?? "—"} />
+      <AdminPageHeader section="People" title="Riders" description="Everyone approved to deliver, their coverage and status.">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatTile label="Riders" value={riders?.length ?? "—"} />
           <StatTile label="Active" value={riders ? riders.filter((r) => r.status === "active").length : "—"} tone="green" />
           <StatTile label="Suspended" value={riders ? riders.filter((r) => r.status === "suspended").length : "—"} />
@@ -117,17 +114,9 @@ function AdminRiders() {
 
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
-      <ApplicationsSection
-        kind="rider"
-        markets={markets}
-        icon="bike"
-        title="Applications"
-        subtitle="Open one to see their ID, vehicle photos and guarantors before you decide. Approving gives them a rider login."
-        onPendingCount={setPendingCount}
-        onChanged={refresh}
-      />
+      <ApplicationsBanner kind="rider" />
 
-      <SectionHeader icon="bike" title="All riders" subtitle="Coverage, vehicle and status. Suspend anyone who shouldn't get work." className="mb-3" />
+      <h2 className="mb-3 text-sm font-semibold text-ink">All riders</h2>
       {riders === null ? (
         <div className="space-y-2">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
       ) : riders.length === 0 ? (
