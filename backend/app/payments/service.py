@@ -23,6 +23,7 @@ from app.core.enums import (
     OrderStatus,
     TransactionStatus,
 )
+from app.core.config import settings
 from app.float import service as float_service
 from app.notifications import service as notif_service
 from app.orders.models import Order
@@ -40,7 +41,7 @@ def _paystack_email(user: User) -> str:
     have one. Real email wins when set; a phone-only account (still
     guaranteed one of the two — see auth/service.py::get_or_create_user)
     falls back to a synthetic address Paystack will accept but never sends to."""
-    return user.email or f"{user.phone.lstrip('+')}@qyka.com"
+    return user.email or f"{user.phone.lstrip('+')}@{settings.paystack_fallback_email_domain}"
 
 
 async def _load_order(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False) -> Order:

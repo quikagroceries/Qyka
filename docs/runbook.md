@@ -10,12 +10,12 @@ Written for the person who owns Qyka, not for a DevOps specialist. Every step sa
 
 | Piece | What it is | Where it runs |
 |---|---|---|
-| **qyka-api** | The server the apps talk to (orders, sign-in, payments...) | Render, Docker, from `backend/` |
+| **qyka** (the API) | The server the phone app talks to (orders, sign-in, payments...). Its address is `https://qyka.onrender.com` | Render, Docker, from `backend/` |
 | **qyka-worker** | The clock: cancels orders whose payment window closed, clears old sign-in codes and sessions. **Without it, unpaid orders never lapse.** | Render Background Worker, same code as the API |
-| **qyka-web** | The website and the admin dashboard | Render, Node, from `frontend/` |
+| **qyka-web** | The **marketing website** and the **admin dashboard** (where you review and approve agents and riders). Customers, agents and riders use the **phone app**, not the website | Render, Node, from `frontend/` |
 | **qyka-db** | The database. Everything is in here | Render Postgres 16 |
 | **qyka-backup** | A nightly encrypted copy of the database, stored *outside* Render | Render Cron Job |
-| **staging copy** | `qyka-staging-api`, `-worker`, `-web`, `-db`: a practice copy on test keys and fake money | Render, deploys from the `staging` branch |
+| **staging copy** | `qyka-staging` (the staging API), `qyka-staging-worker`, `qyka-staging-web`, `qyka-staging-db`: a practice copy on test keys and fake money | Render, deploys from the `staging` branch |
 
 Outside Render: **Paystack** (payments), **Termii** (SMS codes), **Resend** (email), **Cloudinary** (photos), **Sentry** (error reports), **Google** (sign-in, maps), **LiveKit** (calls), and an **uptime monitor** and a **backup bucket** you choose below.
 
@@ -32,7 +32,7 @@ Do these in order. Steps marked **(start now)** take days to be approved, so req
 ### 2.1 Things to request today
 1. **Termii sender ID (start now).** Nigerian networks only deliver SMS from approved sender names, and approval takes days. Request your name in the Termii dashboard (you chose "OE Alert"; a name people recognise, like "Qyka", gets more trust). Without it, sign-in codes may not arrive.
 2. **Paystack live account (start now).** Complete business verification so you can get `sk_live_...` keys. Test keys (`sk_test_...`) never move real money.
-3. **A domain (your decision).** You need two addresses, for example `qyka.com.ng` for the website and `api.qyka.com.ng` for the server. Buy it, then you'll point both at Render in step 2.7. A shared domain matters: it is what lets the website keep people signed in with a secure cookie.
+3. **Your addresses.** The **API** stays on Render's own address, `https://qyka.onrender.com`: no domain needed for it (the phone app doesn't care). The **website** is `quikagroceries.com` today and moves to `qykagroceries.com` soon: both point at `qyka-web` (step 2.7). Because the API and the website are on different sites, no browser cookies are involved anywhere, which is fine: only the phone app signs people in.
 
 ### 2.2 Make the secrets only you can make
 On your own computer (never paste these into chat or commit them):
@@ -49,7 +49,7 @@ Backups go to storage that isn't Render, so a Render problem can't take your dat
 
 ### 2.4 Uptime and heartbeat monitors
 Use any uptime service (Better Stack and UptimeRobot both have free plans). Create:
-1. **An HTTP monitor** on `https://api.<your domain>/health/ready`, every minute, alerting you by SMS or call *and* email.
+1. **An HTTP monitor** on `https://qyka.onrender.com/health/ready`, every minute, alerting you by SMS or call *and* email.
 2. **A heartbeat monitor "worker"** that expects a ping every 2 minutes. Copy its URL: it becomes `JOBS_HEARTBEAT_URL`.
 3. **A heartbeat monitor "backup"** that expects a ping every 26 hours. Its URL becomes `BACKUP_HEARTBEAT_URL`.
 
@@ -62,19 +62,22 @@ Create a Sentry project (Python/FastAPI) and copy its DSN into `SENTRY_DSN`. Per
 1. In GitHub, create a branch called **`staging`** from `main` (staging deploys from it).
 2. Render dashboard → **New → Blueprint** → choose this repository.
 3. Render lists everything in `render.yaml` and **asks for each secret** (the `sync: false` ones). Fill them in from the table in [section 3](#3-every-setting-what-it-is-and-where-it-comes-from). `JWT_SECRET` is generated for you.
-4. Confirm. Render builds the database, API, worker, website and backup job, for production and staging.
-5. Watch the first deploy of each service. The API runs `alembic upgrade head` (the migrations) once, then switches over only when `/health/ready` says ok.
+4. **Before confirming, check you don't already have a service called `qyka` in Render.** The API is named `qyka` so that its address is `https://qyka.onrender.com` (your earlier notes mention that address, so one may exist from before). If it does, rename or delete the old one first; a Render address can belong to only one service, and the blueprint would clash with it. If you'd rather not touch it, rename the API in `render.yaml` (for example `qyka-api`) and use `https://qyka-api.onrender.com` everywhere this guide says `qyka.onrender.com`.
+5. Confirm. Render builds the database, API, worker, website and backup job, for production and staging.
+6. Watch the first deploy of each service. The API runs `alembic upgrade head` (the migrations) once, then switches over only when `/health/ready` says ok.
 
-### 2.7 Point your domain at it
-In each service's **Settings → Custom Domains**, add `api.<domain>` to `qyka-api` and `<domain>` to `qyka-web`, and create the DNS records Render shows you at your domain registrar. Then:
-- set `ALLOWED_ORIGINS` (production group) to `https://<domain>` (no trailing slash, `https://` only) and `NEXT_PUBLIC_API_BASE_URL` (website) to `https://api.<domain>`;
-- do the same with a staging domain/subdomain for the staging copy.
+### 2.7 Point your website domain at it
+In `qyka-web` → **Settings → Custom Domains**, add `quikagroceries.com` (and `www.`) now, and `qykagroceries.com` (and `www.`) when you move; create the DNS records Render shows you at your registrar. The API needs nothing: it stays at `https://qyka.onrender.com`.
+- set `ALLOWED_ORIGINS` (production group) to **every website address**, comma-separated, `https://` only: `https://quikagroceries.com,https://www.quikagroceries.com,https://qykagroceries.com,https://www.qykagroceries.com`. When the move is finished, remove the old pair. (This setting only governs browsers, i.e. the website and admin; the phone app is unaffected.)
+- set the website's `NEXT_PUBLIC_API_BASE_URL` to `https://qyka.onrender.com` and `NEXT_PUBLIC_SITE_URL` to whichever website address is live (switch it at the move; search engines use it).
+- once `qykagroceries.com` is live, make the old address forward to it at your registrar (a permanent redirect), so old links keep working.
+- do the same, with a staging address, for the staging copy (or just use `qyka-staging-web.onrender.com`, which is fine for staging).
 
 ### 2.8 Connect the outside services to the new addresses
-- **Paystack → Settings → API Keys & Webhooks:** set the webhook URL to `https://api.<domain>/payments/webhook` (live) and the staging API's URL (test mode). Paystack signs each call; the server rejects unsigned ones.
-- **Google Cloud → Credentials:** add `https://<domain>` as an authorised JavaScript origin for the sign-in client.
+- **Paystack → Settings → API Keys & Webhooks:** set the webhook URL to `https://qyka.onrender.com/payments/webhook` (live) and the staging API's URL (test mode). Paystack signs each call; the server rejects unsigned ones.
+- **Google Cloud → Credentials:** only if you keep Google sign-in on the website/admin: add your website addresses as authorised origins. The phone app signs in with phone codes.
 - **Resend:** verify your domain, then set `EMAIL_FROM` to an address on it (until then only `onboarding@resend.dev` works).
-- **Mobile app:** put the production API address in `mobile/quika_mobile/eas.json` (`production` and `preview` profiles), replacing the `REPLACE-WITH...` placeholders. You'll also need an Expo/EAS account and your app's bundle identifier before the first store build.
+- **Mobile app:** put the API address in `mobile/quika_mobile/eas.json`: `https://qyka.onrender.com` for the `production` profile and `https://qyka-staging.onrender.com` for `preview` (already filled in). You'll also need an Expo/EAS account and your app's bundle identifier before the first store build.
 
 ### 2.9 First sign-in
 Sign in to the admin dashboard with `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD`, change the password, then check **Admin → Platform → Background jobs** shows each job as recently run (that's the worker working). Also add one real market and one test agent.
@@ -92,7 +95,7 @@ The server **refuses to start** in production, and lists every problem at once, 
 | `DOCS_ENABLED` | Hides the interactive API docs | blueprint | `false` (required) | optional |
 | `JWT_SECRET` | Signs every sign-in | generated by Render | ≥ 32 chars | ≥ 32 chars |
 | `DATABASE_URL` | Where the data is | linked to the database by the blueprint | ✓ | ✓ |
-| `ALLOWED_ORIGINS` | Which website addresses may call the API | your domain | `https://` only, no `localhost`, no `*` | same |
+| `ALLOWED_ORIGINS` | Which website addresses (marketing + admin) may call the API from a browser | the website domains, comma-separated | `https://` only, no `localhost`, no `*` | same |
 | `KYC_ENCRYPTION_KEY` | Locks saved registration forms | step 2.2 | ✓ | a different key |
 | `CLOUDINARY_API_KEY` / `_SECRET` / `_CLOUD_NAME` | Private ID photos (and all uploads) | Cloudinary dashboard → API Keys | ✓ (cloud `k19bfqog`) | ✓ |
 | `PAYSTACK_SECRET_KEY` / `_PUBLIC_KEY` | Taking payments | Paystack dashboard | `sk_live_...` required | `sk_test_...` |
@@ -187,8 +190,8 @@ Start small: one API instance, one worker. To handle more traffic raise the API 
 ## 7b. When something goes wrong
 
 **"The app says it can't reach Qyka."**
-1. Open `https://api.<domain>/health/ready`. `ok` → the server is up (the problem is on the user's side or the app's address). 503 → read the `reason`.
-2. In Render, check `qyka-api` and `qyka-db` aren't mid-deploy or suspended. Open the API's **Logs** and look for red lines (each log line is one JSON object; `request_id` ties a user's report to the line).
+1. Open `https://qyka.onrender.com/health/ready`. `ok` → the server is up (the problem is on the user's side or the app's address). 503 → read the `reason`.
+2. In Render, check `qyka` (the API) and `qyka-db` aren't mid-deploy or suspended. Open the API's **Logs** and look for red lines (each log line is one JSON object; `request_id` ties a user's report to the line).
 3. If a deploy just went out and things broke, roll back (section 5).
 
 **"Sign-in codes aren't arriving."**
@@ -216,15 +219,15 @@ Tick every box. Items that need *you* (not code) are the ones most often forgott
 
 **Accounts and approvals**
 - [ ] Termii sender ID approved, and the account has credit
-- [ ] Paystack live keys issued; webhook set to `https://api.<domain>/payments/webhook`
-- [ ] Domain bought; DNS set; HTTPS works on both the website and the API
+- [ ] Paystack live keys issued; webhook set to `https://qyka.onrender.com/payments/webhook`
+- [ ] The website domain points at `qyka-web` (HTTPS works); `ALLOWED_ORIGINS` lists every website address
 - [ ] Resend domain verified; `EMAIL_FROM` uses it
 - [ ] Google sign-in origin added for the real domain
 - [ ] The Cloudinary and Termii keys that were pasted into chat during development have been **rotated** and the new ones set in Render
 
 **Render**
 - [ ] Production and staging both deploy from the blueprint; staging works end to end
-- [ ] `qyka-api` shows healthy; `/health/ready` returns ok
+- [ ] `qyka` (the API) shows healthy; `/health/ready` returns ok
 - [ ] **Admin → Platform → Background jobs** shows every job with a recent run (the worker is alive)
 - [ ] Database plan confirmed (not the free one); Render's backup retention checked
 
@@ -251,9 +254,9 @@ Tick every box. Items that need *you* (not code) are the ones most often forgott
 
 ## 9. What is not done yet (honest list)
 
-- **Error tracking in the mobile app and the website** is not wired in (the server and worker have it). Adding Sentry to the phone app needs a native rebuild, so do it with the first store build.
+- **Error tracking in the phone app** is not wired in (the server and worker have it). Since the app is now the whole product this is the most valuable one left: adding Sentry needs a native rebuild, so do it with your first EAS build.
 - **The upload to a real bucket is untested by me.** I ran the whole encrypted backup and restore inside the real backup image with the real `age` (key pair, encrypted dump, restore of every table, wrong key refused), and tested dumping, the integrity check, retention (30 daily, 12 monthly) and restoring against real Postgres. What I couldn't test is the last hop, `aws s3 cp` to *your* bucket, because there's no bucket yet. The restore drill in section 6 checks that hop too, and the first nightly run will show in the bucket.
 - **No tool to re-encrypt old application forms** after a key rotation (see section 7).
-- **The website's login cookie** (the secure way to stay signed in) needs the shared domain from step 2.1; until `WEB_REFRESH_COOKIE` is turned on the website keeps its refresh token in the browser's storage.
+- **Customer features on the website** (shop, orders, agent and rider screens) are no longer needed now that the app is the product; they still exist in the code and can be removed whenever you like. Nothing depends on them except the admin dashboard.
 - **Time-based gaps found but not built:** reconciling bank payments whose notification never arrived, releasing a rider's job claim that's never collected, expiring abandoned draft orders, a payment reminder before the window closes, payouts stuck in review, auto-confirming delivery when a customer never does.
 - **`render.yaml` plans and prices** are placeholders marked `TODO(plan)`; check Render's current pricing for each.

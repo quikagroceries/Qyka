@@ -1,11 +1,12 @@
 import { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/site";
 import { fetchMarkets } from "@/lib/markets";
 
 // Rebuilt at most every hour, so new markets show up without a redeploy.
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://quika.ng";
+  const baseUrl = SITE_URL;
 
   const staticRoutes: MetadataRoute.Sitemap = [
     {

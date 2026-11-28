@@ -339,8 +339,6 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
     return (
       <RegistrationDone
         name={f.fullName.trim().split(' ')[0]}
-        fullName={f.fullName}
-        linkCode={`RDR-${(f.nin || '00000000000').slice(-5)}`}
         assignLine={`You'll collect from ${markets.find((m) => m.id === f.hub)?.name ?? 'your hub'} and start delivering.`}
         onExit={onDone}
       />

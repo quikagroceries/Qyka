@@ -15,7 +15,7 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "REPLACE-WITH-THE-STAGING-API-URL, e.g. https://api-staging.your-domain",
+        "EXPO_PUBLIC_API_URL": "https://qyka-staging.onrender.com",
         "EXPO_PUBLIC_STAGING": "1"
       }
     },
@@ -23,7 +23,7 @@
       "channel": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "REPLACE-WITH-THE-PRODUCTION-API-URL, e.g. https://api.your-domain"
+        "EXPO_PUBLIC_API_URL": "https://qyka.onrender.com"
       }
     }
   },

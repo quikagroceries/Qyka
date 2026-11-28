@@ -213,8 +213,6 @@ function AgentForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
     return (
       <RegistrationDone
         name={f.fullName.trim().split(' ')[0]}
-        fullName={f.fullName}
-        linkCode={`AGT-${(f.nin || '00000000000').slice(-5)}`}
         assignLine={`You'll be assigned to ${markets.find((m) => m.id === f.market)?.name ?? 'your market'} and start shopping.`}
         onExit={onDone}
       />

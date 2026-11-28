@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -58,7 +59,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: `${market.name} — Qyka Groceries`,
     description: market.description || undefined,
     alternates: {
-      canonical: `https://qyka.com/markets/${market.slug}`,
+      canonical: `${SITE_URL}/markets/${market.slug}`,
     },
   };
 }

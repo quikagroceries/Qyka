@@ -36,7 +36,7 @@ envVarGroups:
       # ---- you provide these (the runbook says where each comes from) ----
       - key: KYC_ENCRYPTION_KEY        # a Fernet key. LOSING IT MAKES SAVED ID FORMS UNREADABLE: keep a copy
         sync: false
-      - key: ALLOWED_ORIGINS           # https://<your website>, e.g. https://qyka.com.ng
+      - key: ALLOWED_ORIGINS           # the WEBSITE addresses only (marketing site + admin), comma-separated, e.g. https://quikagroceries.com,https://qykagroceries.com. The phone app isn't a browser and isn't affected by this.
         sync: false
       - key: PAYSTACK_SECRET_KEY       # sk_live_...
         sync: false
@@ -123,7 +123,7 @@ databases:
 services:
   # ------------------------------------------------------------------ production
   - type: web
-    name: qyka-api
+    name: qyka                         # the API's Render address is https://qyka.onrender.com (the name sets it)
     runtime: docker
     region: frankfurt
     plan: starter                      # TODO(plan)
@@ -181,7 +181,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: NEXT_PUBLIC_API_BASE_URL  # the API's public address, e.g. https://api.qyka.com.ng
+      - key: NEXT_PUBLIC_API_BASE_URL  # the API's address: https://qyka.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL      # the website's own public address, e.g. https://qykagroceries.com (used for sitemap and search-engine links)
         sync: false
       - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
         value: k19bfqog
@@ -223,7 +225,7 @@ services:
 
   # ------------------------------------------------------------------ staging
   - type: web
-    name: qyka-staging-api
+    name: qyka-staging                 # https://qyka-staging.onrender.com
     runtime: docker
     region: frankfurt
     plan: starter                      # TODO(plan)
@@ -279,7 +281,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address
+      - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address: https://qyka-staging.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL      # the staging site's own address (staging must not claim the real one)
         sync: false
       - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
         value: k19bfqog

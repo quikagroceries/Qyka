@@ -94,6 +94,10 @@ class Settings(BaseSettings):
     paystack_secret_key: str = ""
     paystack_public_key: str = ""
     paystack_base_url: str = "https://api.paystack.co"
+    # Paystack insists on an email for every charge and emails receipts to it. A customer who signed up by phone has
+    # none, so they get <phone>@<this domain>: it MUST be a domain we own, or their payment receipts (phone number,
+    # amount) would go to a stranger's mail server.
+    paystack_fallback_email_domain: str = "qykagroceries.com"
 
     # Risk model defaults
     default_basket_cap_kobo: int = 500_000  # ₦5,000 for new/unverified users
