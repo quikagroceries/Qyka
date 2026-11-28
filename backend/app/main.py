@@ -1,6 +1,8 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin import service as admin_service
@@ -15,6 +17,9 @@ from app.content.routes import router as content_router
 from app.chat.routes import conversations_router, router as chat_router
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, get_db
+from app.core.health import check_ready
+from app.core.logging import configure_logging, request_logging_middleware
+from app.core.monitoring import init_sentry
 from app.platform_settings import service as platform
 from app.delivery.routes import router as delivery_router
 from app.dev.routes import router as dev_router
@@ -31,6 +36,10 @@ from app.kyc.routes import router as kyc_router
 from app.ratings.routes import router as ratings_router
 from app.riders.routes import router as riders_router
 from app.wallet.routes import router as wallet_router
+
+
+configure_logging()
+init_sentry("api")
 
 
 @asynccontextmanager
@@ -106,9 +115,25 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def _request_logging(request, call_next):
+    return await request_logging_middleware(request, call_next)
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
+    """Liveness: the process is up. Cheap, touches nothing."""
     return {"status": "ok", "app": settings.app_name}
+
+
+@app.get("/health/ready")
+async def health_ready(db: AsyncSession = Depends(get_db)) -> JSONResponse:
+    """Readiness (what Render's health check calls): the database answers and, on a
+    deployed server, is migrated to the version this code expects. See core/health.py."""
+    ready, reason, revision = await check_ready(db)
+    if not ready:
+        return JSONResponse(status_code=503, content={"status": "unavailable", "reason": reason})
+    return JSONResponse(content={"status": "ok", "revision": revision, "git": os.environ.get("RENDER_GIT_COMMIT")})
 
 
 @app.get("/pricing")

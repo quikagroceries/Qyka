@@ -15,6 +15,7 @@ import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import type { Role } from '@/lib/types';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 const ROLE_COPY: Record<string, { label: string; headline: string; art: number }> = {
   customer: { label: 'Customer', headline: 'Welcome back', art: require('../../assets/illustrations/person-shopping-list.webp') },
@@ -50,7 +51,7 @@ export default function SignIn() {
     setError('');
     try {
       const sent = await api.requestOtp(target);
-      if (__DEV__ && sent.dev_otp) {
+      if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
       }
@@ -137,14 +138,14 @@ export default function SignIn() {
               <>
                 <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} />
                 {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
-                {__DEV__ && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
+                {DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
                 <Button label="Verify" busy={busy} onPress={verify} />
                 <ResendCode
                   onResend={async () => {
                     const sent = await api.requestOtp(target);
                     setError('');
-                    setCode(__DEV__ && sent.dev_otp ? sent.dev_otp : '');
-                    if (__DEV__ && sent.dev_otp) setDevCode(sent.dev_otp);
+                    setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
+                    if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
                   }}
                 />
               </>

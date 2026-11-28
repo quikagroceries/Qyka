@@ -15,6 +15,7 @@ import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import type { Tokens } from '@/lib/token';
 import { isNgMobile } from '@/lib/validate';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 // Real sign-up: a new account needs a name and a phone number. A one-time code is texted to the phone, and verifying it creates the
 // account. A short confirmation then leads straight into writing a first list (the account is opened when you tap Start my list).
@@ -40,7 +41,7 @@ export default function SignUp() {
     setError('');
     try {
       const sent = await api.requestOtp(target);
-      if (__DEV__ && sent.dev_otp) {
+      if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
       }
@@ -129,14 +130,14 @@ export default function SignUp() {
               <>
                 <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} />
                 {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
-                {__DEV__ && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
+                {DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
                 <Button label="Verify and create account" busy={busy} onPress={verify} />
                 <ResendCode
                   onResend={async () => {
                     const sent = await api.requestOtp(target);
                     setError('');
-                    setCode(__DEV__ && sent.dev_otp ? sent.dev_otp : '');
-                    if (__DEV__ && sent.dev_otp) setDevCode(sent.dev_otp);
+                    setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
+                    if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
                   }}
                 />
               </>

@@ -10,6 +10,7 @@ import SectionHeader from "@/components/ui/SectionHeader";
 import StatTile from "@/components/ui/StatTile";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import { usePolling } from "@/lib/usePolling";
 
 const GROUP_ORDER = ["Emergency", "Pricing", "Safety limits", "Stuck-order alerts", "Sign-in codes"];
 const GROUP_ICON: Record<string, string> = { Emergency: "alert", Pricing: "wallet", "Safety limits": "shield", "Stuck-order alerts": "alert", "Sign-in codes": "phone" };
@@ -58,6 +59,67 @@ function SystemStatus() {
               </span>
             </Card>
           ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+const ago = (iso?: string | null) => {
+  if (!iso) return "never";
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 90) return `${s}s ago`;
+  if (s < 5400) return `${Math.round(s / 60)} min ago`;
+  if (s < 129600) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+};
+const every = (sec: number) => (sec < 120 ? `every ${sec}s` : sec < 7200 ? `every ${Math.round(sec / 60)} min` : sec < 172800 ? `every ${Math.round(sec / 3600)} h` : `every ${Math.round(sec / 86400)} days`);
+
+// The background worker (it cancels orders whose payment window closed, clears old data). If every job here is
+// "Overdue", the worker is down and unpaid orders are not lapsing: see docs/runbook.md.
+function BackgroundJobs() {
+  const [jobs, setJobs] = useState<any[] | null>(null);
+  const [error, setError] = useState("");
+  usePolling(async () => {
+    try {
+      setJobs(await api.getBackgroundJobs());
+      setError("");
+    } catch (e) {
+      setError("Could not load the jobs. " + errMsg(e));
+    }
+  }, 30000);
+  const down = jobs ? jobs.length > 0 && jobs.every((j) => j.overdue) : false;
+  return (
+    <>
+      <SectionHeader
+        icon="check"
+        title="Background jobs"
+        subtitle={down ? "The worker doesn't seem to be running." : "Things that run on a clock: cancelling orders whose payment window closed, clearing old data."}
+        className="mb-3"
+      />
+      {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+      {down && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">No job has run recently. Unpaid orders are not being cancelled. Check the worker on Render.</p>}
+      {!jobs && !error ? (
+        <CardSkeleton />
+      ) : jobs ? (
+        <div className="mb-8 grid gap-2">
+          {jobs.map((j) => {
+            const failed = j.last_run && !j.last_run.ok;
+            const tone = failed || j.overdue ? STATUS_STYLE.warn : STATUS_STYLE.ok;
+            return (
+              <Card key={j.job} className="flex items-center justify-between gap-3 !p-4">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{j.what}</p>
+                  <p className="text-sm text-muted">
+                    {every(j.every_seconds)} · last run {ago(j.last_run?.finished_at)}
+                    {j.last_run ? ` · handled ${j.last_run.processed}` : ""}
+                  </p>
+                  {failed && <p className="mt-1 break-words text-sm text-red-700">{j.last_run.error}</p>}
+                </div>
+                <span className={"shrink-0 rounded-full px-2.5 py-1 text-xs font-bold " + tone}>{failed ? "Failed" : j.overdue ? "Overdue" : "OK"}</span>
+              </Card>
+            );
+          })}
         </div>
       ) : null}
     </>
@@ -197,6 +259,7 @@ export default function AdminPlatform() {
       )}
 
       <SystemStatus />
+      <BackgroundJobs />
 
       {!rows && !error && <CardSkeleton />}
       {rows &&

@@ -2,6 +2,7 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _DEFAULT_JWT_SECRET = "change-me-in-production"
+_DEFAULT_DATABASE_URL = "postgresql+asyncpg://quika:quika@db:5432/quika"
 
 
 class Settings(BaseSettings):
@@ -14,9 +15,22 @@ class Settings(BaseSettings):
     # set DOCS_ENABLED=false to hide them.
     docs_enabled: bool = True
     debug: bool = True
+    # Logs: "json" (one JSON object per line, for Render's log search) or
+    # "plain" (readable, for a terminal). Empty = json when deployed, plain otherwise.
+    log_format: str = ""
+    # Error tracking (Sentry). Empty DSN = off. Personal data is scrubbed before
+    # anything is sent (core/scrub.py); 0.1 = look at one request in ten for timings.
+    sentry_dsn: str = ""
+    sentry_traces_sample_rate: float = 0.1
 
     # Database
-    database_url: str = "postgresql+asyncpg://quika:quika@db:5432/quika"
+    database_url: str = _DEFAULT_DATABASE_URL
+    # Connections each process may hold open: pool_size, plus max_overflow in a
+    # burst. Keep (API instances x uvicorn workers + 1 worker) x (pool_size +
+    # max_overflow) under the database plan's connection limit, with room left
+    # for the backup job and an admin's psql.
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
 
     @field_validator("database_url")
     @classmethod
@@ -159,34 +173,71 @@ class Settings(BaseSettings):
     def kyc_cloud_name(self) -> str:
         return self.cloudinary_kyc_cloud_name or self.cloudinary_cloud_name
 
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def is_deployed(self) -> bool:
+        """Running on a real, internet-facing host (production OR staging), as
+        opposed to a developer's machine or a test run. Anything that would hand
+        out access - the /dev helpers, choosing your own staff role at sign-up -
+        is off wherever this is true. (Staging still returns sign-in codes and
+        simulates transfers, because it runs on test keys and fake money.)"""
+        return self.environment in ("production", "staging")
+
+    def deployment_problems(self) -> list[str]:
+        """Everything that makes this configuration unsafe to run as production
+        or staging, all at once (so one failed deploy lists every fix, not one
+        per attempt). Empty for development and tests, which may run on defaults."""
+        if not self.is_deployed:
+            return []
+        prod = self.is_production
+        bad: list[str] = []
+
+        keys = [self.jwt_secret, *[k.strip() for k in self.jwt_previous_secrets.split(",") if k.strip()]]
+        if any(k == _DEFAULT_JWT_SECRET for k in keys):
+            bad.append("JWT_SECRET is still the publicly-known default placeholder: anyone could forge a sign-in")
+        elif any(len(k) < 32 for k in keys):
+            bad.append("JWT_SECRET (and any JWT_PREVIOUS_SECRETS) must each be at least 32 characters")
+        if self.database_url == _DEFAULT_DATABASE_URL:
+            bad.append("DATABASE_URL is still the local docker-compose default")
+        origins = self.allowed_origins_list
+        if not origins:
+            bad.append("ALLOWED_ORIGINS must list the website's real address")
+        elif any(o == "*" or not o.startswith("https://") or "localhost" in o or "127.0.0.1" in o for o in origins):
+            bad.append("ALLOWED_ORIGINS must be https:// addresses only: no '*', no localhost")
+        if self.debug:
+            bad.append("DEBUG must be false (it logs every SQL statement)")
+        for name, value in (
+            ("KYC_ENCRYPTION_KEY", self.kyc_encryption_key),
+            ("CLOUDINARY_API_KEY", self.cloudinary_api_key),
+            ("CLOUDINARY_API_SECRET", self.cloudinary_api_secret),
+        ):
+            if not value.strip():
+                bad.append(f"{name} is not set: identity documents and application forms can't be stored safely without it")
+        if prod:
+            if not self.paystack_secret_key.startswith("sk_live_"):
+                bad.append("PAYSTACK_SECRET_KEY must be a live key (sk_live_...) in production")
+            if not self.sms_api_key.strip():
+                bad.append("SMS_API_KEY is not set: nobody could receive a sign-in code")
+            if not self.email_api_key.strip():
+                bad.append("EMAIL_API_KEY is not set: email sign-in codes and receipts can't be sent")
+            if self.docs_enabled:
+                bad.append("DOCS_ENABLED must be false (the interactive API docs list every endpoint)")
+        return bad
+
     @model_validator(mode="after")
-    def _fail_closed_on_default_secret(self) -> "Settings":
-        """Refuse to start in production with the publicly-known default secret.
-
-        Whoever holds JWT_SECRET can forge a token for any user, including
-        admin. A silent fallback to a known value is invisible until someone
-        exploits it; a crash on startup is loud and gets fixed immediately.
-        """
-        if self.environment == "production" and self.jwt_secret == _DEFAULT_JWT_SECRET:
+    def _refuse_unsafe_deployment(self) -> "Settings":
+        """Fail closed: a deployed server with an unsafe configuration doesn't
+        start. A silent fallback to a default is invisible until someone
+        exploits it; a crash on startup is loud and gets fixed immediately."""
+        problems = self.deployment_problems()
+        if problems:
             raise RuntimeError(
-                "JWT_SECRET is still the default placeholder. Refusing to "
-                "start in production with a publicly-known signing secret — "
-                "set a real JWT_SECRET in the environment."
+                f"Refusing to start in {self.environment}: this configuration isn't safe. Fix:\n"
+                + "\n".join(f" - {p}" for p in problems)
             )
-        if self.environment == "production":
-            missing = [
-                name for name, value in (
-                    ("KYC_ENCRYPTION_KEY", self.kyc_encryption_key),
-                    ("CLOUDINARY_API_KEY", self.cloudinary_api_key),
-                    ("CLOUDINARY_API_SECRET", self.cloudinary_api_secret),
-                ) if not value.strip()
-            ]
-            if missing:
-                raise RuntimeError(
-                    "Refusing to start in production without " + ", ".join(missing)
-                    + ": identity documents and application forms can't be stored safely without them."
-                )
         return self
-
 
 settings = Settings()

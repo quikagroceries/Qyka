@@ -127,13 +127,13 @@ async def verify_otp(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired OTP",
         )
-    # role selection is a dev/test convenience only — never let it through in
-    # production, or anyone could self-assign a role. ADMIN is excluded even
+    # role selection is a dev/test convenience only — never let it through on a
+    # deployed server (production or staging), or anyone could self-assign a role. ADMIN is excluded even
     # in dev: admins are strictly email+password via POST /admin/login (see
     # admin.service.authenticate_admin/bootstrap_admin), never phone/OTP.
     requested_role = (
         body.role
-        if settings.environment != "production" and body.role is not UserRole.ADMIN
+        if not settings.is_deployed and body.role is not UserRole.ADMIN
         else None
     )
     user = await service.get_or_create_user(

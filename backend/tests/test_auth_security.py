@@ -56,32 +56,78 @@ async def test_otp_verify_succeeds_within_attempt_budget(client):
     assert r.status_code == 200, r.text
 
 
-def test_settings_refuses_default_secret_in_production():
-    with pytest.raises(RuntimeError):
-        Settings(
-            environment="production",
-            jwt_secret="change-me-in-production",
-            _env_file=None,
-        )
-
-
-def test_settings_allows_real_secret_in_production():
-    s = Settings(
-        environment="production",
-        jwt_secret="a-real-randomly-generated-secret",
+def _deployed(environment="production", **over):
+    """A complete, safe configuration for a deployed server; tests then break one thing at a time."""
+    cfg = dict(
+        environment=environment,
+        jwt_secret="a-real-randomly-generated-secret-of-decent-length",
+        database_url="postgresql+asyncpg://user:pw@db.internal:5432/qyka",
+        allowed_origins="https://qyka.example.com",
+        debug=False, docs_enabled=False,
         kyc_encryption_key="k", cloudinary_api_key="key", cloudinary_api_secret="secret",
-        _env_file=None,
+        paystack_secret_key="sk_live_realkey", sms_api_key="termii", email_api_key="resend",
     )
-    assert s.jwt_secret == "a-real-randomly-generated-secret"
+    cfg.update(over)
+    return Settings(_env_file=None, **cfg)
 
 
-def test_production_refuses_to_start_without_the_identity_document_secrets():
-    """Without the encryption key or Cloudinary signing credentials, IDs and
-    forms can't be stored safely - so fail on startup, listing every gap."""
+def test_a_complete_production_configuration_starts():
+    s = _deployed()
+    assert s.is_production and s.is_deployed and s.deployment_problems() == []
+
+
+def test_settings_refuses_default_secret_in_production():
+    with pytest.raises(RuntimeError, match="JWT_SECRET"):
+        _deployed(jwt_secret="change-me-in-production")
+
+
+@pytest.mark.parametrize(
+    "override, complaint",
+    [
+        (dict(jwt_secret="short"), "at least 32 characters"),
+        (dict(jwt_previous_secrets="old-but-short"), "at least 32 characters"),
+        (dict(database_url="postgresql+asyncpg://quika:quika@db:5432/quika"), "DATABASE_URL"),
+        (dict(allowed_origins=""), "ALLOWED_ORIGINS"),
+        (dict(allowed_origins="*"), "ALLOWED_ORIGINS"),
+        (dict(allowed_origins="http://qyka.example.com"), "https://"),
+        (dict(allowed_origins="https://qyka.example.com,https://localhost:3000"), "no localhost"),
+        (dict(debug=True), "DEBUG"),
+        (dict(docs_enabled=True), "DOCS_ENABLED"),
+        (dict(kyc_encryption_key=""), "KYC_ENCRYPTION_KEY"),
+        (dict(cloudinary_api_secret=""), "CLOUDINARY_API_SECRET"),
+        (dict(paystack_secret_key="sk_test_abc"), "live key"),
+        (dict(sms_api_key=""), "SMS_API_KEY"),
+        (dict(email_api_key=""), "EMAIL_API_KEY"),
+    ],
+)
+def test_each_unsafe_setting_stops_production_from_starting(override, complaint):
     with pytest.raises(RuntimeError) as e:
-        Settings(environment="production", jwt_secret="a-real-randomly-generated-secret", _env_file=None)
-    for name in ("KYC_ENCRYPTION_KEY", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"):
-        assert name in str(e.value)
+        _deployed(**override)
+    assert complaint in str(e.value)
+
+
+def test_a_misconfigured_production_lists_every_problem_at_once():
+    with pytest.raises(RuntimeError) as e:
+        Settings(environment="production", _env_file=None)
+    text = str(e.value)
+    for needle in ("JWT_SECRET", "DATABASE_URL", "ALLOWED_ORIGINS", "DEBUG", "KYC_ENCRYPTION_KEY", "CLOUDINARY_API_KEY",
+                   "CLOUDINARY_API_SECRET", "PAYSTACK_SECRET_KEY", "SMS_API_KEY", "EMAIL_API_KEY", "DOCS_ENABLED"):
+        assert needle in text, needle
+
+
+def test_staging_is_held_to_the_same_standard_except_live_money_and_texting():
+    # test keys, no SMS or email provider, docs on: all fine for staging...
+    s = _deployed("staging", paystack_secret_key="sk_test_abc", sms_api_key="", email_api_key="", docs_enabled=True)
+    assert s.is_deployed and not s.is_production
+    # ...but not a default secret, an open CORS list, missing identity-document keys, or DEBUG.
+    for bad in (dict(jwt_secret="change-me-in-production"), dict(allowed_origins="*"), dict(kyc_encryption_key=""), dict(debug=True)):
+        with pytest.raises(RuntimeError):
+            _deployed("staging", **bad)
+
+
+def test_development_and_tests_may_run_on_defaults():
+    s = Settings(environment="development", _env_file=None)
+    assert not s.is_deployed and s.deployment_problems() == []
 
 
 def test_settings_allows_default_secret_outside_production():

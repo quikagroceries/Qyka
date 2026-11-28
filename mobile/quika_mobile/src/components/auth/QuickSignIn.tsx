@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 type Step = 'phone' | 'code' | 'name';
 
@@ -38,7 +39,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
     setError('');
     try {
       const sent = await api.requestOtp(target);
-      if (__DEV__ && sent.dev_otp) {
+      if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
       }
@@ -125,7 +126,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
             {step === 'name' ? <Field value={name} onChangeText={(t) => { setName(t); setError(''); }} placeholder="Your name" autoCapitalize="words" textContentType="name" /> : null}
 
             {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
-            {step === 'code' && __DEV__ && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
+            {step === 'code' && DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
 
             <Button label={step === 'phone' ? 'Send me a code' : step === 'code' ? 'Verify and continue' : 'Continue'} busy={busy} onPress={step === 'phone' ? sendCode : step === 'code' ? verify : saveName} />
             {step === 'code' ? (
@@ -134,8 +135,8 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
                   onResend={async () => {
                     const sent = await api.requestOtp(target);
                     setError('');
-                    setCode(__DEV__ && sent.dev_otp ? sent.dev_otp : '');
-                    if (__DEV__ && sent.dev_otp) setDevCode(sent.dev_otp);
+                    setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
+                    if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
                   }}
                 />
                 <Pressable onPress={() => { setStep('phone'); setCode(''); setError(''); }} hitSlop={8} className="items-center">

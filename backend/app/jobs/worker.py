@@ -16,6 +16,8 @@ from collections.abc import Awaitable, Callable
 import httpx
 
 from app.core.config import settings
+from app.core.logging import configure_logging
+from app.core.monitoring import init_sentry
 from app.jobs.registry import JOBS, Job
 from app.jobs.runner import JobResult, run_job
 
@@ -60,7 +62,8 @@ async def _heartbeat() -> None:
 
 
 async def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configure_logging()
+    init_sentry("worker")
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):

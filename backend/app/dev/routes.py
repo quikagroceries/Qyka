@@ -1,4 +1,4 @@
-"""Dev-only helpers. Disabled entirely when environment == 'production'.
+"""Dev-only helpers. Disabled entirely on any deployed server (production or staging).
 
 The seed endpoint solves the testing hassle: one call returns ready-to-use
 admin, agent, and customer tokens (verified, roles set, an agent record and a
@@ -31,7 +31,9 @@ router = APIRouter()
 
 
 def _guard() -> None:
-    if settings.environment == "production":
+    # /dev/seed hands out an admin token: never on a server anyone can reach
+    # (production or staging), only on a developer's machine.
+    if settings.is_deployed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
 
 

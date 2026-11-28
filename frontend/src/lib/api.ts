@@ -339,6 +339,8 @@ export const api = {
   resetPlatformSetting: (key: string) =>
     request(`/admin/platform-settings/${key}`, { method: "DELETE" }),
   getSystemStatus: () => request("/admin/system"),
+  // What the background worker has been doing (owners only): each job, its last run, and whether it is overdue.
+  getBackgroundJobs: () => request("/admin/jobs"),
   addAdmin: (body: { email: string; full_name?: string; temporary_password: string; level?: "owner" | "support" }) =>
     request("/admin/admins", { method: "POST", body }),
   removeAdmin: (userId) => request(`/admin/admins/${userId}`, { method: "DELETE" }),

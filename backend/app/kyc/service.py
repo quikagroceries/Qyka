@@ -98,7 +98,7 @@ async def confirm_upload(
     if not signing_configured():
         # Development fallback: the photo went to the public preset, so we
         # keep its link (and only a link on our own account).
-        if settings.environment == "production" or not url or not is_our_cloudinary_url(url):
+        if settings.is_deployed or not url or not is_our_cloudinary_url(url):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That photo wasn't uploaded through Qyka")
         row.public_id = url[:200]
     row.confirmed_at = datetime.now(timezone.utc)

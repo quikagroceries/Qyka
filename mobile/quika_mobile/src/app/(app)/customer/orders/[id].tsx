@@ -18,6 +18,7 @@ import { orderStore, useOrder, useOrderState, useOrderSync } from '@/lib/orderSt
 import { useWallet, walletStore } from '@/lib/wallet';
 import { CHAT, EXCEPTION, ON_THE_MOVE, PAID_OR_LATER, RATEABLE, UNPRICED, summarize } from '@/lib/orderStatus';
 import type { AgentOrder, OrderItem, Purchase } from '@/lib/types';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 // Short two-tone headline per stage; the longer sentence from summarize() sits under it.
 const HEADLINE: Record<string, [string, string]> = {
@@ -296,7 +297,7 @@ export default function CustomerOrderScreen() {
     void loadWallet();
   };
   // Development only: the server's dev wallet top-up.
-  const topUp = __DEV__
+  const topUp = DEV_TOOLS
     ? async (missing: number) => {
         await api.fundWalletDev(Math.ceil(missing));
         await loadWallet();

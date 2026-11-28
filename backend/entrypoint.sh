@@ -33,6 +33,11 @@ do
   sleep 1
 done
 
-alembic upgrade head
+# Migrations run ONCE per deploy (Render's preDeployCommand), not on every start:
+# with an API, a worker and several instances all booting, each would race the
+# others on the same migration. Locally docker-compose sets RUN_MIGRATIONS=1.
+if [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
+  alembic upgrade head
+fi
 
 exec "$@"

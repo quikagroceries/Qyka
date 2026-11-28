@@ -19,4 +19,8 @@ RUN chmod +x entrypoint.sh
 ENTRYPOINT ["sh", "entrypoint.sh"]
 # Production default: no --reload, and bind to $PORT when the host sets one
 # (Render does). docker-compose.yml overrides this with --reload for local dev.
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# WEB_CONCURRENCY = worker processes (each holds its own DB pool: see db_pool_size in
+# core/config.py before raising it). --proxy-headers because Render terminates TLS in
+# front of us; --no-access-log because our own request logger replaces it (and never
+# prints query strings).
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

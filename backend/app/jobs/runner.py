@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core import locks
 from app.core.database import AsyncSessionLocal
+from app.core.monitoring import capture_job_failure
 from app.jobs.models import JobRun
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,8 @@ async def run_job(name: str, *, factory: async_sessionmaker[AsyncSession] | None
         except Exception as exc:  # noqa: BLE001 - a failing job must never stop the worker
             await db.rollback()
             ok, error = False, f"{type(exc).__name__}: {exc}"[:2000]
-            logger.exception("job %s failed", name)
+            logger.exception("job %s failed", name, extra={"job": name})
+            capture_job_failure(name, exc)
 
     # Recorded on its own so a failed job still leaves its trace.
     async with factory() as db:

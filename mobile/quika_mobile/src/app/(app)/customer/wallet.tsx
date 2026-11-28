@@ -11,6 +11,7 @@ import { Button, Field, SafeAreaView } from '@/components/ui';
 import { api, type WalletEntry } from '@/lib/api';
 import { clockTime, dayLabel, naira, shortId } from '@/lib/format';
 import { useWallet, useWalletSync, walletStore } from '@/lib/wallet';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 const QUICK = [1000, 2000, 5000, 10000];
 const MIN_TOP_UP = 100;
@@ -128,7 +129,7 @@ export default function Wallet() {
           {notice ? <Text className="text-sm font-semibold text-brand-army">{notice}</Text> : null}
           <Button label="Pay with card" busy={busy} onPress={addMoney} />
           {waitingRef ? <Button label="Check my payment" variant="outline" disabled={busy} onPress={() => void check(waitingRef).catch((e: Error) => setProblem(e.message))} /> : null}
-          {__DEV__ ? <Button label="Dev: add instantly" variant="outline" disabled={busy} onPress={devTopUp} /> : null}
+          {DEV_TOOLS ? <Button label="Dev: add instantly" variant="outline" disabled={busy} onPress={devTopUp} /> : null}
         </Animated.View>
 
         <View className="gap-4">

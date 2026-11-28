@@ -21,6 +21,7 @@ from app.auth.models import AuthSession, RoleGrant, User
 from app.core.config import settings
 from app.core.enums import ApplicationKind, ApplicationStatus, GrantStatus, UserStatus
 from app.core.database import get_db
+from app.core.logging import user_id_var
 from app.core.enums import UserRole
 
 # Login is a custom phone+OTP flow, not OAuth2 password grant, so the docs
@@ -142,6 +143,8 @@ async def get_current_user(
         # token issued before the suspension - an admin soft-delete has to
         # take effect immediately, not just block the next sign-in.
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account has been suspended")
+    if (holder := user_id_var.get()) is not None:
+        holder["id"] = str(user.id)  # so this request's log line says who it was (an id, never a name or number)
     return user
 
 
