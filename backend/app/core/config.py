@@ -122,13 +122,17 @@ class Settings(BaseSettings):
     # Cloudinary cloud the browser uploads images to (same as the frontend's
     # NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME). Image links users send must be on
     # this account - see core/media.py.
-    cloudinary_cloud_name: str = "y0vuqbu5"
+    cloudinary_cloud_name: str = "k19bfqog"
     # Server-side Cloudinary credentials, used ONLY to sign private KYC
     # uploads and to mint short-lived viewing links for admins (app/kyc).
     # Never sent to a client. Unset in development = KYC photos fall back to
     # the public chat preset with a loud warning; required in production.
     cloudinary_api_key: str = ""
     cloudinary_api_secret: str = ""
+    # The Cloudinary account those credentials belong to. Identity documents
+    # live in their own account, apart from the public site images and chat
+    # photos above. Empty = use cloudinary_cloud_name.
+    cloudinary_kyc_cloud_name: str = ""
 
     # Fernet key(s) that encrypt application forms at rest (NIN, address,
     # guarantors, bank details). Comma-separated: the FIRST encrypts, all are
@@ -145,6 +149,10 @@ class Settings(BaseSettings):
     livekit_url: str = ""
     livekit_api_key: str = ""
     livekit_api_secret: str = ""
+
+    @property
+    def kyc_cloud_name(self) -> str:
+        return self.cloudinary_kyc_cloud_name or self.cloudinary_cloud_name
 
     @model_validator(mode="after")
     def _fail_closed_on_default_secret(self) -> "Settings":

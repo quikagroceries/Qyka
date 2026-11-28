@@ -9,7 +9,8 @@ from app.core.config import settings
 from app.core.media import is_our_cloudinary_url
 from tests.test_jit import _order_shopping, _setup
 
-OURS = f"https://res.cloudinary.com/{settings.cloudinary_cloud_name}/image/upload/v1/receipts/r1.jpg"
+# conftest pins the server's cloud to y0vuqbu5, whatever a developer's .env says.
+OURS = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/r1.jpg"
 
 BAD = [
     "https://evil.example.com/x.jpg",                                           # not Cloudinary at all

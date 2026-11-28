@@ -9,7 +9,7 @@ const BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 // Cloud name + unsigned preset are meant to be public (that's how
 // Cloudinary's unsigned-upload model works) - env-driven so switching
 // accounts doesn't require a code change, not because they're secret.
-const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "y0vuqbu5";
+const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "k19bfqog";
 const CLOUDINARY_UPLOAD_PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "quika_chat";
 
 // Fired on ANY 401 from ANY request, not just the screens that happen to

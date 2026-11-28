@@ -22,6 +22,9 @@ def _no_otp_resend_cooldown(monkeypatch):
     monkeypatch.setattr(settings, "email_api_key", "")
     # Whatever the developer's .env says, tests see the real defaults.
     monkeypatch.setattr(settings, "access_token_expire_minutes", 15)
+    monkeypatch.setattr(settings, "cloudinary_cloud_name", "y0vuqbu5")
+    monkeypatch.setattr(settings, "cloudinary_kyc_cloud_name", "")
+    monkeypatch.setattr(settings, "kyc_encryption_key", "")
     monkeypatch.setattr(settings, "cloudinary_api_key", "")
     monkeypatch.setattr(settings, "cloudinary_api_secret", "")
     monkeypatch.setattr(settings, "web_refresh_cookie", False)

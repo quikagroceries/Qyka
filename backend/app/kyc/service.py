@@ -77,7 +77,7 @@ async def start_upload(db: AsyncSession, *, user: User, purpose: KycPurpose) -> 
     return {
         "id": str(upload_id),
         "mode": "signed",
-        "upload_url": f"https://api.cloudinary.com/v1_1/{settings.cloudinary_cloud_name}/image/upload",
+        "upload_url": f"https://api.cloudinary.com/v1_1/{settings.kyc_cloud_name}/image/upload",
         "api_key": settings.cloudinary_api_key,
         "timestamp": timestamp,
         "public_id": public_id,
@@ -120,7 +120,7 @@ def view_url(row: KycUpload) -> str:
     query = "&".join(
         f"{k}={v}" for k, v in {**params, "api_key": settings.cloudinary_api_key, "signature": sign(params)}.items()
     )
-    return f"https://api.cloudinary.com/v1_1/{settings.cloudinary_cloud_name}/image/download?{query}"
+    return f"https://api.cloudinary.com/v1_1/{settings.kyc_cloud_name}/image/download?{query}"
 
 
 async def uploads_by_id(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUID, KycUpload]:

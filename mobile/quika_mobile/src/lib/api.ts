@@ -107,7 +107,7 @@ export type NewOrderBody = {
 
 // Photos go straight to Cloudinary (the server never handles image bytes) and the server only accepts links on our own account.
 // These are the same public values the web app uses; set EXPO_PUBLIC_CLOUDINARY_* to point at a different account.
-const CLOUDINARY_CLOUD = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || 'y0vuqbu5';
+const CLOUDINARY_CLOUD = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || 'k19bfqog';
 const CLOUDINARY_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'quika_chat';
 
 /** Uploads a photo from this phone and returns its link. */
