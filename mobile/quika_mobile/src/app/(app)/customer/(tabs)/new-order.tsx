@@ -355,7 +355,7 @@ export default function NewOrder() {
 
         {step === 'address' ? (
           <>
-            <AddressPicker value={place_} onChange={setPlace} saved={savedAddress} />
+            <AddressPicker value={place_} onChange={setPlace} saved={savedAddress} near={market?.latitude != null && market?.longitude != null ? { latitude: market.latitude, longitude: market.longitude } : null} />
             {problem ? <Text className="text-sm font-semibold text-red-700">{problem}</Text> : null}
             <Button
               label="Continue"

@@ -447,7 +447,11 @@ export const api = {
   markHubOrderReady: (id: string) => request<HubOrder>(`/hubs/orders/${id}/ready`, { method: 'POST' }),
   handoverHubOrder: (id: string, code: string) => request<HubOrder>(`/hubs/orders/${id}/handover`, { method: 'POST', body: { code } }),
   deliveryQuote: (marketId: string, lat: number, lng: number) => request<DeliveryQuote>(`/locations/delivery-quote?market_id=${marketId}&lat=${lat}&lng=${lng}`),
-  searchPlaces: (q: string, session: string) => request<PlaceSuggestion[]>(`/locations/search?q=${encodeURIComponent(q)}&session=${session}`),
+  /** `near` (the market being ordered from) makes suggestions around it come first. */
+  searchPlaces: (q: string, session: string, near?: { latitude: number; longitude: number } | null) =>
+    request<PlaceSuggestion[]>(`/locations/search?q=${encodeURIComponent(q)}&session=${session}${near ? `&lat=${near.latitude}&lng=${near.longitude}` : ''}`),
+  /** The address nearest a pin (null when there isn't a good one). */
+  reversePlace: (latitude: number, longitude: number) => request<{ address: string | null }>(`/locations/reverse?lat=${latitude}&lng=${longitude}`),
   getPlace: (placeId: string, session: string) => request<PlaceDetails>(`/locations/place?place_id=${encodeURIComponent(placeId)}&session=${session}`),
   notifications: () => request<AppNotification[]>('/notifications'),
   markNotificationRead: (id: string) => request<AppNotification>(`/notifications/${id}/read`, { method: 'POST' }),

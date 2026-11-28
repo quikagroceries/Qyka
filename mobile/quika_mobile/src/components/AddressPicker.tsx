@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { Text } from '@/components/Text';
-import PinPicker from '@/components/PinPicker';
+import PinPicker, { currentPosition } from '@/components/PinPicker';
 import { Field } from '@/components/ui';
 import { api, type PlaceSuggestion } from '@/lib/api';
 
@@ -18,13 +18,23 @@ const newSession = () => Math.random().toString(36).slice(2) + Date.now().toStri
  * down) the person can still use what they typed, which has no pin. The landmark line is always asked for: it's what gets a rider the
  * last few metres.
  */
-export default function AddressPicker({ value, onChange, saved }: { value: AddressValue; onChange: (v: AddressValue) => void; saved?: AddressValue | null }) {
+type Point = { latitude: number; longitude: number };
+
+// Metres between two points: enough to tell "nudged the pin" from "moved it somewhere else".
+function metres(a: Point, b: Point): number {
+  const dy = (a.latitude - b.latitude) * 111_000;
+  const dx = (a.longitude - b.longitude) * 111_000 * Math.cos((a.latitude * Math.PI) / 180);
+  return Math.hypot(dx, dy);
+}
+
+export default function AddressPicker({ value, onChange, saved, near }: { value: AddressValue; onChange: (v: AddressValue) => void; saved?: AddressValue | null; /** The market being ordered from: suggestions near it come first, and the map opens there. */ near?: Point | null }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [note, setNote] = useState('');
   const [choosing, setChoosing] = useState(!value.address);
   const [pinning, setPinning] = useState(false);
+  const [locating, setLocating] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const session = useRef(newSession());
   const latest = useRef('');
@@ -42,10 +52,10 @@ export default function AddressPicker({ value, onChange, saved }: { value: Addre
     setSearching(true);
     timer.current = setTimeout(async () => {
       try {
-        const found = await api.searchPlaces(text.trim(), session.current);
+        const found = await api.searchPlaces(text.trim(), session.current, near);
         if (latest.current !== text) return; // a newer search has started
         setResults(found);
-        if (found.length === 0) setNote("No matches. Try the street or area, or use what you typed.");
+        if (found.length === 0) setNote("No matches. Try the estate, street or a nearby landmark, or drop a pin on the map.");
       } catch (e) {
         if (latest.current !== text) return;
         setResults([]);
@@ -73,6 +83,28 @@ export default function AddressPicker({ value, onChange, saved }: { value: Addre
     }
   };
 
+  // The person's own position, with the address for it when there is one: the quickest way when they are at home.
+  const useMyLocation = async () => {
+    setLocating(true);
+    setNote('');
+    const here = await currentPosition();
+    if (!here) {
+      setLocating(false);
+      return setNote('We couldn’t get your location. Allow location for Qyka, or search for your address.');
+    }
+    let address = '';
+    try {
+      address = (await api.reversePlace(here.latitude, here.longitude)).address ?? '';
+    } catch {
+      /* the pin is what matters; the text can be added by hand */
+    }
+    onChange({ address: address || 'My current location', landmark: value.landmark, latitude: here.latitude, longitude: here.longitude });
+    setLocating(false);
+    setChoosing(false);
+    setQuery('');
+    setResults([]);
+  };
+
   const useTyped = () => {
     onChange({ address: query.trim(), landmark: value.landmark, latitude: null, longitude: null });
     setChoosing(false);
@@ -97,6 +129,10 @@ export default function AddressPicker({ value, onChange, saved }: { value: Addre
             </Pressable>
           ) : null}
           <Field value={query} onChangeText={onType} placeholder="Search your street, estate or area" autoCorrect={false} />
+          <Pressable onPress={useMyLocation} disabled={locating} accessibilityRole="button" className="flex-row items-center gap-2 self-start rounded-full border border-line-strong bg-surface px-3.5 py-2 active:bg-sunken">
+            {locating ? <ActivityIndicator size="small" color="#D9702F" /> : <Text className="text-sm text-brand-orange-dark">◎</Text>}
+            <Text className="text-sm font-bold text-ink">{locating ? 'Finding you…' : 'Use my current location'}</Text>
+          </Pressable>
           {searching ? <ActivityIndicator color="#D9702F" /> : null}
           {results.length > 0 ? (
             <View className="overflow-hidden rounded-2xl border border-line bg-surface">
@@ -109,7 +145,7 @@ export default function AddressPicker({ value, onChange, saved }: { value: Addre
             </View>
           ) : null}
           {note ? <Text className="text-xs text-muted">{note}</Text> : null}
-          {query.trim().length >= 8 ? (
+          {query.trim().length >= 5 ? (
             <Pressable onPress={useTyped} className="self-start rounded-full border border-line-strong bg-surface px-3.5 py-1.5 active:bg-sunken">
               <Text className="text-xs font-bold text-ink">Use what I typed</Text>
             </Pressable>
@@ -140,9 +176,14 @@ export default function AddressPicker({ value, onChange, saved }: { value: Addre
       <PinPicker
         visible={pinning}
         start={value.latitude != null && value.longitude != null ? { latitude: value.latitude, longitude: value.longitude } : null}
+        near={near ?? null}
         onClose={() => setPinning(false)}
-        onConfirm={(pin) => {
-          onChange({ ...value, latitude: pin.latitude, longitude: pin.longitude });
+        onConfirm={(pin, found) => {
+          // The address text follows the pin when there was no pin before, or it was moved to a different place
+          // (a nudge of a few metres keeps the address they chose); with no address found it is left alone.
+          const hadPin = value.latitude != null && value.longitude != null;
+          const moved = !hadPin || metres(pin, { latitude: value.latitude!, longitude: value.longitude! }) > 250;
+          onChange({ ...value, address: found && moved ? found : value.address, latitude: pin.latitude, longitude: pin.longitude });
           setPinning(false);
         }}
       />

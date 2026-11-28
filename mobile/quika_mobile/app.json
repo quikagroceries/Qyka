@@ -46,7 +46,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Qyka records where a photo of the goods was taken, to prove it was taken at the market or hub."
+          "locationWhenInUsePermission": "Qyka uses your location to find your delivery address, and to prove a photo of the goods was taken at the market or hub."
         }
       ],
       "expo-secure-store",
