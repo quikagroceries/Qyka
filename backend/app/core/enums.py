@@ -74,6 +74,7 @@ class KycPurpose(str, enum.Enum):
     GUARANTOR_ADDRESS_PROOF = "guarantor_address_proof"
     DRIVERS_LICENCE = "drivers_licence"
     VEHICLE_PAPERS = "vehicle_papers"
+    VEHICLE_PHOTO = "vehicle_photo"
 
 
 class ApplicationKind(str, enum.Enum):

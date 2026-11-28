@@ -106,6 +106,10 @@ SPECS: list[Spec] = [
     Spec("otp_fallback_after_seconds", "Sign-in codes", "Offer another way after", "How long before the app offers WhatsApp or a call instead of SMS.",
          "int", 45, 0, 600, "sec", env_attr="otp_fallback_after_seconds"),
 
+    # --- Agent and rider applications (immediately) ---------------------
+    Spec("application_reapply_cooldown_days", "Applications", "Wait before reapplying", "After an application is rejected, how many days before the same person may apply for that role again. 0 means no wait.",
+         "int", 30, 0, 365, "days"),
+
     # --- Stuck-order alerts (immediately) -------------------------------
     Spec("stuck_after_hours", "Stuck-order alerts", "Any order, overall", "An order still in flight this long after it was placed is flagged as stuck.",
          "int", 2, 1, 168, "hours"),

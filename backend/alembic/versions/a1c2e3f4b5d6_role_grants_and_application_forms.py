@@ -58,7 +58,7 @@ def upgrade() -> None:
         sa.Column('user_id', sa.UUID(), nullable=False),
         sa.Column('purpose', sa.Enum(
             'ID_DOCUMENT', 'SELFIE', 'ADDRESS_PROOF', 'GUARANTOR_ADDRESS_PROOF',
-            'DRIVERS_LICENCE', 'VEHICLE_PAPERS', name='kycpurpose'), nullable=False),
+            'DRIVERS_LICENCE', 'VEHICLE_PAPERS', 'VEHICLE_PHOTO', name='kycpurpose'), nullable=False),
         sa.Column('public_id', sa.String(length=200), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.Column('confirmed_at', sa.DateTime(timezone=True), nullable=True),

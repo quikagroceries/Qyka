@@ -239,6 +239,30 @@ async def test_suspending_needs_a_reason_and_an_existing_role(client, db_session
         assert e.value.status_code == 404
 
 
+@pytest.mark.asyncio
+async def test_an_admin_pauses_and_restores_a_role_through_the_api(client, db_session_factory):
+    from tests.test_admin_ops import _owner
+
+    token, _ = await _make_agent(client, db_session_factory)
+    agent = await _user(db_session_factory, PHONE)
+    owner = await _owner(client, db_session_factory)
+    url = f"/admin/users/{agent.id}/roles/agent"
+
+    assert (await client.post(f"{url}/suspend", headers=_h(token), json={"note": "I can't do this"})).status_code == 403  # not an admin
+    assert (await client.post(f"{url}/suspend", headers=owner, json={"note": "x"})).status_code == 422                   # a real reason
+    r = await client.post(f"{url}/suspend", headers=owner, json={"note": "Customer complaint under review"})
+    assert r.status_code == 200 and r.json()["status"] == "suspended"
+    assert (await client.get("/agent/summary", headers=_h(token))).headers["X-Qyka-Reason"] == "role_suspended"
+    listed = (await client.get("/admin/users", headers=owner, params={"role": "agent"})).json()["users"]
+    assert listed == []                                                       # "agent" filter means an ACTIVE agent grant
+
+    r = await client.post(f"{url}/reactivate", headers=owner)
+    assert r.status_code == 200 and r.json()["status"] == "active"
+    assert (await client.get("/agent/summary", headers=_h(token))).status_code == 200
+    again = await client.post(f"{url}/reactivate", headers=owner)
+    assert again.status_code == 409                                           # nothing to reactivate
+
+
 # --- the policy: one staff role, admins alone ---------------------------------------------
 
 

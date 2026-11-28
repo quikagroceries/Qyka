@@ -110,6 +110,21 @@ class Settings(BaseSettings):
     # NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME). Image links users send must be on
     # this account - see core/media.py.
     cloudinary_cloud_name: str = "y0vuqbu5"
+    # Server-side Cloudinary credentials, used ONLY to sign private KYC
+    # uploads and to mint short-lived viewing links for admins (app/kyc).
+    # Never sent to a client. Unset in development = KYC photos fall back to
+    # the public chat preset with a loud warning; required in production.
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+
+    # Fernet key(s) that encrypt application forms at rest (NIN, address,
+    # guarantors, bank details). Comma-separated: the FIRST encrypts, all are
+    # tried when reading, so a key can be rotated without losing old forms.
+    # Generate one with:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Unset in development = a fixed, publicly-known dev key (with a warning);
+    # required in production.
+    kyc_encryption_key: str = ""
 
     # LiveKit (voice/video call prototype) — get these from your LiveKit
     # Cloud project. Token generation is local (HMAC-signed JWT); nothing
@@ -132,6 +147,19 @@ class Settings(BaseSettings):
                 "start in production with a publicly-known signing secret — "
                 "set a real JWT_SECRET in the environment."
             )
+        if self.environment == "production":
+            missing = [
+                name for name, value in (
+                    ("KYC_ENCRYPTION_KEY", self.kyc_encryption_key),
+                    ("CLOUDINARY_API_KEY", self.cloudinary_api_key),
+                    ("CLOUDINARY_API_SECRET", self.cloudinary_api_secret),
+                ) if not value.strip()
+            ]
+            if missing:
+                raise RuntimeError(
+                    "Refusing to start in production without " + ", ".join(missing)
+                    + ": identity documents and application forms can't be stored safely without them."
+                )
         return self
 
 

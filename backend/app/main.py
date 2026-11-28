@@ -27,6 +27,7 @@ from app.markets.routes import router as markets_router
 from app.notifications.routes import router as notifications_router
 from app.orders.routes import router as orders_router
 from app.payments.routes import router as payments_router
+from app.kyc.routes import router as kyc_router
 from app.ratings.routes import router as ratings_router
 from app.riders.routes import router as riders_router
 from app.wallet.routes import router as wallet_router
@@ -151,6 +152,7 @@ app.include_router(
     prefix="/agent-applications",
     tags=["agent-applications"],
 )
+app.include_router(kyc_router, prefix="/kyc-uploads", tags=["agent-applications"])
 app.include_router(float_router, prefix="/float", tags=["float"])
 app.include_router(orders_router, prefix="/orders", tags=["orders"])
 # Same "/orders" prefix as orders_router - messages hang off /orders/{id}/messages.

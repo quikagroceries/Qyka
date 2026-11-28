@@ -69,9 +69,19 @@ def test_settings_allows_real_secret_in_production():
     s = Settings(
         environment="production",
         jwt_secret="a-real-randomly-generated-secret",
+        kyc_encryption_key="k", cloudinary_api_key="key", cloudinary_api_secret="secret",
         _env_file=None,
     )
     assert s.jwt_secret == "a-real-randomly-generated-secret"
+
+
+def test_production_refuses_to_start_without_the_identity_document_secrets():
+    """Without the encryption key or Cloudinary signing credentials, IDs and
+    forms can't be stored safely - so fail on startup, listing every gap."""
+    with pytest.raises(RuntimeError) as e:
+        Settings(environment="production", jwt_secret="a-real-randomly-generated-secret", _env_file=None)
+    for name in ("KYC_ENCRYPTION_KEY", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"):
+        assert name in str(e.value)
 
 
 def test_settings_allows_default_secret_outside_production():

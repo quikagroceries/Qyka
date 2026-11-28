@@ -976,6 +976,38 @@ async def end_staff_role(
     return {"id": str(user.id), "role": user.active_role.value}
 
 
+@router.post("/users/{user_id}/roles/{role}/suspend")
+async def suspend_role(
+    user_id: uuid.UUID,
+    role: UserRole,
+    body: NoteIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("role.suspend")),
+) -> dict:
+    """Pause one role on someone's account (say, an agent under review). Every
+    action in that role is refused straight away - even on a sign-in they
+    already hold - while the rest of their account keeps working. Reversible."""
+    user = await admin_service._get_user(db, user_id)
+    grant = await roles.suspend(db, user=user, role=role, by=admin, reason=body.note)
+    audit.note(request, note=body.note, role=role.value)
+    return {"user_id": str(user.id), "role": role.value, "status": grant.status.value}
+
+
+@router.post("/users/{user_id}/roles/{role}/reactivate")
+async def reactivate_role(
+    user_id: uuid.UUID,
+    role: UserRole,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("role.reactivate")),
+) -> dict:
+    user = await admin_service._get_user(db, user_id)
+    grant = await roles.reactivate(db, user=user, role=role, by=admin)
+    audit.note(request, role=role.value)
+    return {"user_id": str(user.id), "role": role.value, "status": grant.status.value}
+
+
 @router.patch("/users/{user_id}")
 async def edit_user(
     user_id: uuid.UUID,

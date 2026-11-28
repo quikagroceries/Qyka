@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, Enum, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
@@ -7,6 +7,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
 from app.core.enums import ApplicationKind, ApplicationStatus
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 class AgentApplication(Base):
@@ -63,8 +67,11 @@ class AgentApplication(Base):
     form_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     # When the applicant sent it in (draft -> pending).
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Set in Python (not by the database) so the value is already on the
+    # object when the response is built - a database-side onupdate would
+    # expire it and force a lazy load.
     updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+        DateTime(timezone=True), server_default=func.now(), default=_utcnow, onupdate=_utcnow
     )
     # An admin's reason: what to fix (changes requested) or why not (rejected).
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
