@@ -376,6 +376,8 @@ export const api = {
   /** Opens a draft application, or hands back the one already open (so it is safe to call again). */
   startApplication: (kind: 'agent' | 'rider', marketId?: string) =>
     request<ApplicationSummary>('/agent-applications', { method: 'POST', body: { kind, ...(marketId ? { market_id: marketId } : {}) } }),
+  /** Whether our team has confirmed each of the applicant's guarantors by phone (statuses only). */
+  guarantorStatus: (id: string) => request<{ guarantors: { slot: number; status: 'to_call' | 'confirmed' | 'declined' | 'unreachable'; attempts: number }[]; all_confirmed: boolean }>(`/agent-applications/${id}/guarantors`),
   getApplicationForm: (id: string) => request<ServerForm>(`/agent-applications/${id}/form`),
   saveApplicationForm: (id: string, form: ServerForm) => request<ApplicationSummary>(`/agent-applications/${id}/form`, { method: 'PUT', body: form }),
   submitApplication: (id: string) => request<ApplicationSummary>(`/agent-applications/${id}/submit`, { method: 'POST' }),

@@ -39,7 +39,7 @@ export default function GuarantorStep({ g1, g2, onChange, errors }: { g1: Guaran
         <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-ink">
           Your <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-brand-orange-dark">guarantors</Text>
         </Text>
-        <Text className="text-sm leading-5 text-muted">Two people who can vouch for you. We need their address and proof of it, and we&apos;ll call each of them.</Text>
+        <Text className="text-sm leading-5 text-muted">Two people who can vouch for you. We need their address and proof of it. Tell them to expect a call from Qyka: that call is all it takes, they have nothing to fill in.</Text>
       </View>
 
       {(['g1', 'g2'] as const).map((k, i) => {

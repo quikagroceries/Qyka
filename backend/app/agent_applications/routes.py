@@ -1,17 +1,20 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent_applications import forms, service
 from app.agent_applications.schemas import (
     AgentApplicationOut,
     ApplicationDetailOut,
+    ApproveIn,
+    GuarantorCallIn,
     ApplyAgentIn,
     PublicApplyIn,
     PublicApplyOut,
     ReviewNoteIn,
 )
+from app.admin import audit
 from app.admin.guards import AuditedRoute, require_admin
 from app.auth.models import User
 from app.core.database import get_db
@@ -133,10 +136,42 @@ async def application_detail(
 @router.post("/{application_id}/approve", response_model=AgentApplicationOut)
 async def approve(
     application_id: uuid.UUID,
+    request: Request,
+    body: ApproveIn | None = None,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin("application.approve")),
 ) -> AgentApplicationOut:
-    return await service.approve(db, application_id=application_id, admin=admin)
+    """Approve. A full registration needs both guarantors confirmed by phone first; `override_reason` goes ahead
+    without, and is recorded."""
+    reason = body.override_reason if body else None
+    result = await service.approve(db, application_id=application_id, admin=admin, override_reason=reason)
+    if reason and reason.strip():
+        audit.note(request, guarantor_override=" ".join(reason.split()))
+    return result
+
+
+@router.post("/{application_id}/guarantors/{slot}/calls")
+async def record_guarantor_call(
+    application_id: uuid.UUID,
+    slot: int,
+    body: GuarantorCallIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("application.guarantor_call")),
+) -> dict:
+    """Record the outcome of a phone call to one guarantor (confirmed, declined, or no answer)."""
+    audit.note(request, slot=slot, outcome=body.outcome)
+    return await service.record_guarantor_call(db, application_id=application_id, admin=admin, slot=slot, outcome=body.outcome, note=body.note)
+
+
+@router.get("/{application_id}/guarantors")
+async def my_guarantors(
+    application_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """The applicant's view: has each guarantor been confirmed yet."""
+    return await service.guarantor_status_for_owner(db, user=user, application_id=application_id)
 
 
 @router.post("/{application_id}/request-changes", response_model=AgentApplicationOut)

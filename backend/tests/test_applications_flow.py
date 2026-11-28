@@ -77,6 +77,13 @@ async def _draft(client, h, kind="agent", market_id=None):
     return r.json()
 
 
+async def _confirm_guarantors(client, owner, application_id):
+    """The phone calls our team makes: both guarantors confirmed (approval needs it)."""
+    for slot in (1, 2):
+        r = await client.post(f"/agent-applications/{application_id}/guarantors/{slot}/calls", headers=owner, json={"outcome": "confirmed", "note": "Knows them well"})
+        assert r.status_code == 200, r.text
+
+
 async def _sent_in(client, db_session_factory, h=None, kind="agent"):
     """A signed-in applicant with a complete, submitted agent application."""
     h = h or await _sign_in(client)
@@ -311,6 +318,7 @@ async def test_withdrawing_closes_it_and_lets_them_start_again(client, db_sessio
 async def test_approving_makes_them_an_agent_with_everything_set_up(client, db_session_factory):
     h, app_id, market_id = await _sent_in(client, db_session_factory)
     owner = await _owner(client, db_session_factory)
+    await _confirm_guarantors(client, owner, app_id)
     r = await client.post(f"/agent-applications/{app_id}/approve", headers=owner)
     assert r.status_code == 200 and r.json()["status"] == "approved"
 
@@ -348,6 +356,7 @@ async def test_asking_for_changes_sends_it_back_to_be_fixed_and_resent(client, d
     r = await client.post(f"/agent-applications/{app_id}/submit", headers=h)
     assert r.status_code == 200 and r.json()["status"] == "pending" and r.json()["review_note"] is None
 
+    await _confirm_guarantors(client, owner, app_id)
     r = await client.post(f"/agent-applications/{app_id}/approve", headers=owner)
     assert r.status_code == 200
 
@@ -420,6 +429,7 @@ async def test_a_rider_applies_with_a_vehicle_and_becomes_a_rider(client, db_ses
     assert r.status_code == 200, r.text
 
     owner = await _owner(client, db_session_factory)
+    await _confirm_guarantors(client, owner, app['id'])
     assert (await client.post(f"/agent-applications/{app['id']}/approve", headers=owner)).status_code == 200
     me = (await client.get("/auth/me", headers=h)).json()
     assert me["active_role"] == "rider"

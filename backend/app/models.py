@@ -25,3 +25,4 @@ from app.investors.models import InvestorLink  # noqa: F401
 from app.payouts.models import Payout, PayoutAccount  # noqa: F401
 from app.jobs.models import JobRun  # noqa: F401
 from app.market_changes.models import MarketChangeRequest  # noqa: F401
+from app.agent_applications.guarantor_models import GuarantorCall  # noqa: F401

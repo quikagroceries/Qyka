@@ -75,9 +75,22 @@ class ApplicationDetailOut(BaseModel):
     # None for applications made before full forms existed (summary only).
     form: dict | None = None
     documents: list[DocumentOut] = []
+    # Where each guarantor stands after our phone calls (None without a full form).
+    guarantor_checks: dict | None = None
 
 
 class PublicApplyOut(BaseModel):
     """Deliberately minimal - the public caller gets no ids back."""
 
     detail: str
+
+
+class ApproveIn(BaseModel):
+    # Approving a full registration needs both guarantors confirmed by phone. An admin may go ahead without,
+    # but only by writing why (it is kept on the application's record and in the audit log).
+    override_reason: str | None = Field(default=None, max_length=500)
+
+
+class GuarantorCallIn(BaseModel):
+    outcome: str = Field(..., pattern="^(confirmed|declined|no_answer)$")
+    note: str | None = Field(default=None, max_length=500)

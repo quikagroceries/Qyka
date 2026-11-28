@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import Logo from '@/components/Logo';
+import GuarantorProgress from '@/components/staff/GuarantorProgress';
 import SignOutSheet from '@/components/SignOutSheet';
 import SwitchViewSheet from '@/components/SwitchViewSheet';
 import { Text } from '@/components/Text';
@@ -119,6 +120,7 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
               <Text className="mt-1 text-sm font-semibold leading-5 text-ink">{card.note}</Text>
             </View>
           ) : null}
+          {lock.state === 'pending' && lock.application?.id ? <GuarantorProgress applicationId={lock.application.id} /> : null}
           {card.action ? <Button label={card.action.label} onPress={card.action.onPress} disabled={checking} /> : null}
         </Animated.View>
 

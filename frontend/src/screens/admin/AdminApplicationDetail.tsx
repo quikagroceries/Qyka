@@ -7,6 +7,7 @@ import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import { APPLICATIONS_CHANGED } from "@/components/admin/shell/AdminShell";
 import { Field, Fields, Notice, Panel, Pill } from "@/components/admin/kit";
 import { APPLICATION_KIND, APPLICATION_STATUS, VEHICLE, dateTime, documentTitle, shortDate } from "@/components/admin/applicationMeta";
+import GuarantorPanel from "@/components/admin/GuarantorPanel";
 import Button from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 
@@ -49,6 +50,8 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const [overriding, setOverriding] = useState(false);
+  const [overrideReason, setOverrideReason] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -100,6 +103,12 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
   const reasonRequired = action === "changes" || !!f;
   const noteOk = note.trim().length >= 3;
   const title = app.full_name || app.phone || "Application";
+  const gChecks = detail.guarantor_checks;
+  const needsGuarantors = !!f && !!gChecks && !gChecks.all_confirmed;
+  const confirmedCount = gChecks ? gChecks.guarantors.filter((g: any) => g.status === "confirmed").length : 0;
+  const reason = needsGuarantors && overriding ? overrideReason.trim() : undefined;
+  // Approving is off until both are confirmed, unless the admin has written why they are going ahead without.
+  const blocked = needsGuarantors && !(overriding && overrideReason.trim().length >= 8);
 
   // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
   const guarantors: any[] = f?.guarantors || [];
@@ -110,6 +119,7 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
         { ok: !!docOf("address_proof"), label: "Proof of address uploaded" },
         { ok: guarantors.length >= 2 && guarantors.every((g) => g.name && g.phone), label: "Two guarantors with names and numbers" },
         { ok: guarantors.length >= 2 && guarantors.every((_, i) => !!docOf(`guarantor_${i + 1}_address_proof`)), label: "Both guarantors' proof of address" },
+        { ok: !!detail.guarantor_checks?.all_confirmed, label: "Both guarantors confirmed by phone" },
         { ok: !!(f.agreements?.engagement && f.agreements?.conduct && (isAgent ? f.agreements?.payment : f.agreements?.job)), label: "All agreements accepted" },
         { ok: !!f.signature?.name, label: "Signed" },
         ...(!isAgent ? [{ ok: vehiclePhotos.length > 0, label: "Vehicle photographed" }] : []),
@@ -162,16 +172,19 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
               )}
 
               <div className="grid gap-6 xl:grid-cols-2">
-                {guarantors.map((g, i) => (
-                  <Panel key={i} title={`Guarantor ${i + 1}`}>
-                    <Fields cols={1}>
-                      <Field label="Name" value={g.name} />
-                      <Field label="Phone" value={g.phone} phone />
-                      <Field label="Relationship" value={g.relationship} />
-                      <Field label="Address" value={g.address} />
-                      <Field label="Proof of address" value={docOf(`guarantor_${i + 1}_address_proof`) ? "Photo included (see Documents)" : "Missing"} />
-                    </Fields>
-                  </Panel>
+                {[0, 1].map((i) => (
+                  <GuarantorPanel
+                    key={i}
+                    slot={i + 1}
+                    guarantor={guarantors[i]}
+                    check={detail.guarantor_checks?.guarantors?.[i]}
+                    applicant={f.full_name}
+                    kind={app.kind}
+                    applicationId={app.id}
+                    canCall={pending}
+                    onChanged={() => void load()}
+                    onReplace={(slot, why) => { setNote(`${why} Please give a different guarantor and send your application again.`); setAction("changes"); }}
+                  />
                 ))}
               </div>
 
@@ -247,7 +260,12 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
 
               {pending && !action && (
                 <div className="space-y-2 border-t border-line pt-4">
-                  <Button fullWidth busy={busy} onClick={() => run(() => api.approveAgentApplication(app.id), "Approved. They have been told and can start work.")}>
+                  {needsGuarantors && (
+                    <Notice tone="info">
+                      Both guarantors must be confirmed by phone before you can approve ({confirmedCount} of 2 so far). Ring them from the guarantor panels.
+                    </Notice>
+                  )}
+                  <Button fullWidth busy={busy} disabled={blocked} onClick={() => run(() => api.approveAgentApplication(app.id, reason), "Approved. They have been told and can start work.")}>
                     Approve
                   </Button>
                   {isAgent && (
@@ -255,10 +273,11 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
                       fullWidth
                       variant="neutral"
                       busy={busy}
+                      disabled={blocked}
                       onClick={() =>
                         run(async () => {
                           // Approve first (it creates the agent), then record that their ID was checked.
-                          const approved: any = await api.approveAgentApplication(app.id);
+                          const approved: any = await api.approveAgentApplication(app.id, reason);
                           await api.verifyAgent(approved.user_id, "Verified when approved");
                         }, "Approved and ID marked as verified.")
                       }
@@ -270,6 +289,24 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
                     {app.user_id ? <Button variant="neutral" onClick={() => setAction("changes")}>Ask for changes</Button> : <span />}
                     <Button variant="neutral" onClick={() => setAction("reject")} className={app.user_id ? "" : "col-span-2"}>Reject</Button>
                   </div>
+                  {needsGuarantors && (
+                    <div className="pt-1">
+                      {!overriding ? (
+                        <button type="button" onClick={() => setOverriding(true)} className="text-sm font-semibold text-brand-orange-dark hover:underline">
+                          Approve without both confirmed…
+                        </button>
+                      ) : (
+                        <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
+                          <label htmlFor="override-reason" className="block text-sm font-semibold text-ink">Why are you approving without both guarantors confirmed?</label>
+                          <textarea id="override-reason" value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)} rows={3} maxLength={500}
+                            placeholder="This is kept on the application and in the audit log."
+                            className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30" />
+                          <p className="text-xs text-faint">Then use Approve above (at least 8 characters).</p>
+                          <button type="button" onClick={() => { setOverriding(false); setOverrideReason(""); }} className="text-sm font-semibold text-muted hover:underline">Cancel</button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {!app.user_id && <p className="text-xs text-faint">This applicant has no app account yet, so there is no one to send changes back to: approve or reject.</p>}
                 </div>
               )}

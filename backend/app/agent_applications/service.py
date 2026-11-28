@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin import service as admin_service
-from app.agent_applications import forms
+from app.agent_applications import forms, guarantors
 from app.agent_applications.models import AgentApplication
 from app.auth.models import User
 from app.core import roles
@@ -207,11 +207,12 @@ async def admin_detail(db: AsyncSession, *, application_id: uuid.UUID) -> dict:
     """Everything an admin needs to review one application: the summary, the
     decrypted form, and a ten-minute viewing link for each private photo."""
     app = await _get_application(db, application_id)
-    out: dict = {"application": app, "form": None, "documents": []}
+    out: dict = {"application": app, "form": None, "documents": [], "guarantor_checks": None}
     if not app.form_encrypted:
         return out  # submitted before full forms existed: summary only
     form = read_form(app)
     out["form"] = form.model_dump(mode="json")
+    out["guarantor_checks"] = await guarantors.checks(db, app.id, form)
     labelled: list[tuple[str, str | None]] = [
         ("address_proof", form.address_proof), ("id_document", form.id_document), ("selfie", form.selfie),
         ("guarantor_1_address_proof", form.guarantors[0].address_proof),
@@ -412,12 +413,17 @@ async def _account_for(db: AsyncSession, application: AgentApplication) -> User:
 
 
 async def approve(
-    db: AsyncSession, *, application_id: uuid.UUID, admin: User
+    db: AsyncSession, *, application_id: uuid.UUID, admin: User, override_reason: str | None = None
 ) -> AgentApplication:
     application = await _get_application(db, application_id)
     if application.status is not ApplicationStatus.PENDING:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Application has already been reviewed"
+        )
+    # A full registration needs both guarantors confirmed by phone (older one-step and website applications have none).
+    if application.form_encrypted and application.kind in (ApplicationKind.AGENT, ApplicationKind.RIDER):
+        await guarantors.require_confirmed(
+            db, application_id=application.id, form=read_form(application), override_reason=override_reason, admin=admin,
         )
 
     user = await _account_for(db, application)
@@ -514,3 +520,24 @@ async def reject(
             message="We couldn't approve your registration this time. Open Qyka to see why.",
         )
     return application
+
+
+async def record_guarantor_call(
+    db: AsyncSession, *, application_id: uuid.UUID, admin: User, slot: int, outcome: str, note: str | None
+) -> dict:
+    application = await _get_application(db, application_id)
+    if not application.form_encrypted:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This application has no guarantors to call")
+    if application.status is not ApplicationStatus.PENDING:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Calls are recorded while an application is awaiting review")
+    form = read_form(application)
+    await guarantors.record_call(db, application_id=application.id, form=form, slot=slot, outcome=outcome, note=note, admin=admin)
+    return await guarantors.checks(db, application.id, form)
+
+
+async def guarantor_status_for_owner(db: AsyncSession, *, user: User, application_id: uuid.UUID) -> dict:
+    """What the applicant may see: whether each guarantor has been confirmed. No names, notes or who called."""
+    application = await get_owned(db, user=user, application_id=application_id)
+    if not application.form_encrypted:
+        return {"guarantors": [], "all_confirmed": False}
+    return await guarantors.checks(db, application.id, read_form(application), internal=False)

@@ -396,8 +396,12 @@ export const api = {
     request(`/admin/fees/markets/${marketId}`, { method: "DELETE" }),
   setRiderStatus: (riderId, status: "active" | "suspended") =>
     request(`/admin/riders/${riderId}`, { method: "PATCH", body: { status } }),
-  approveAgentApplication: (id) =>
-    request(`/agent-applications/${id}/approve`, { method: "POST" }),
+  // A full registration needs both guarantors confirmed by phone; `overrideReason` goes ahead without (and is recorded).
+  approveAgentApplication: (id, overrideReason?: string) =>
+    request(`/agent-applications/${id}/approve`, { method: "POST", body: overrideReason ? { override_reason: overrideReason } : undefined }),
+  // The result of one phone call to a guarantor (slot 1 or 2).
+  recordGuarantorCall: (id: string, slot: number, outcome: "confirmed" | "declined" | "no_answer", note?: string) =>
+    request(`/agent-applications/${id}/guarantors/${slot}/calls`, { method: "POST", body: { outcome, note: note || null } }),
   // `note` is the reason shown to the applicant; required for anyone who filled in the full form.
   rejectAgentApplication: (id, note?: string) =>
     request(`/agent-applications/${id}/reject`, { method: "POST", body: note ? { note } : undefined }),
