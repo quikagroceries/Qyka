@@ -11,6 +11,7 @@ import { Button, Float, SafeAreaView, StatusBadge } from '@/components/ui';
 import { shortId } from '@/lib/format';
 import { agentData, useAgentData } from '@/lib/agentData';
 import { useMarkets } from '@/lib/catalog';
+import EmailReminder from '@/components/EmailReminder';
 import { agentOrderStore, useAgentOrderState } from '@/lib/orderStore';
 import type { AgentOrder } from '@/lib/types';
 
@@ -128,6 +129,7 @@ export default function AgentHome() {
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+        <EmailReminder />
         {empty ? (
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>

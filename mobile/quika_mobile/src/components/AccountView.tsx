@@ -11,6 +11,7 @@ import PageHeader from '@/components/PageHeader';
 import SegmentedToggle from '@/components/SegmentedToggle';
 import SignOutSheet from '@/components/SignOutSheet';
 import SwitchViewSheet from '@/components/SwitchViewSheet';
+import EmailReminder from '@/components/EmailReminder';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
 import { Avatar, Button, SafeAreaView } from '@/components/ui';
@@ -176,6 +177,8 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
         <PageHeader top="Your" accent="account" subtitle="Your details and settings" />
+
+        <EmailReminder />
 
         {guest ? null : (
           <Animated.View entering={FadeInDown.delay(60).duration(450)} className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">

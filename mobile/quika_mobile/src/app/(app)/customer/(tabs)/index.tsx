@@ -14,6 +14,7 @@ import GuestGate from '@/components/GuestGate';
 import { useSession } from '@/lib/session';
 import { ago, naira, shortId } from '@/lib/format';
 import { useMarkets } from '@/lib/catalog';
+import EmailReminder from '@/components/EmailReminder';
 import { orderStore, useOrderState } from '@/lib/orderStore';
 import { ON_THE_MOVE, isHistory, summarize } from '@/lib/orderStatus';
 
@@ -40,6 +41,7 @@ function TrackList() {
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+        <EmailReminder />
         {loaded && !error && orders.length === 0 ? (
           <>
             <View className="items-center gap-2">
