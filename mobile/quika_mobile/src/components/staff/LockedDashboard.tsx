@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import Logo from '@/components/Logo';
 import SignOutSheet from '@/components/SignOutSheet';
+import SwitchViewSheet from '@/components/SwitchViewSheet';
 import { Text } from '@/components/Text';
 import { Button, SafeAreaView } from '@/components/ui';
 import { hasActiveRole, type Lock, type StaffRole } from '@/lib/home';
@@ -46,6 +47,7 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
   const [hint, setHint] = useState('');
   const [checking, setChecking] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [confirmingCustomer, setConfirmingCustomer] = useState(false);
   const canShop = hasActiveRole(user, 'customer');
   const first = user?.full_name?.trim().split(/\s+/)[0];
   const role = lock.role;
@@ -145,10 +147,7 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
             <Button
               label="Shop as a customer"
               variant="outline"
-              onPress={() => {
-                setPreferCustomer(true);
-                router.replace('/');
-              }}
+              onPress={() => setConfirmingCustomer(true)}
             />
           ) : null}
           <Pressable
@@ -160,6 +159,15 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
         </Animated.View>
       </ScrollView>
 
+      <SwitchViewSheet
+        to={confirmingCustomer ? 'customer' : null}
+        onClose={() => setConfirmingCustomer(false)}
+        onConfirm={() => {
+          setConfirmingCustomer(false);
+          setPreferCustomer(true);
+          router.replace('/');
+        }}
+      />
       <SignOutSheet
         visible={confirmingSignOut}
         onClose={() => setConfirmingSignOut(false)}

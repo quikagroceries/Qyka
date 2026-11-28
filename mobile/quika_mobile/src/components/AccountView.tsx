@@ -10,6 +10,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import SegmentedToggle from '@/components/SegmentedToggle';
 import SignOutSheet from '@/components/SignOutSheet';
+import SwitchViewSheet from '@/components/SwitchViewSheet';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
 import { Avatar, Button, SafeAreaView } from '@/components/ui';
@@ -147,6 +148,9 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
   const [switchError, setSwitchError] = useState('');
   const [editing, setEditing] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  // The view they asked to move to, held until they say yes (a stray tap must not switch them).
+  const [switchTo, setSwitchTo] = useState<'customer' | 'agent' | null>(null);
+  const [switching, setSwitching] = useState(false);
   const [pickingLanguage, setPickingLanguage] = useState(false);
 
   const name = guest ? 'Guest' : user?.full_name || fallbackName;
@@ -224,13 +228,10 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
             </View>
             <SegmentedToggle
               value={agent ? 'agent' : 'customer'}
-              onChange={async (role) => {
+              onChange={(role) => {
+                if ((role === 'agent') === agent) return; // already there
                 setSwitchError('');
-                try {
-                  await switchRole(role);
-                } catch (e) {
-                  setSwitchError((e as Error).message);
-                }
+                setSwitchTo(role as 'customer' | 'agent');
               }}
               segments={[
                 { id: 'customer', label: 'Customer', icon: BAG },
@@ -334,6 +335,29 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         onConfirm={() => {
           setConfirmingSignOut(false);
           signOut();
+        }}
+      />
+      <SwitchViewSheet
+        to={switchTo}
+        busy={switching}
+        error={switchError}
+        onClose={() => {
+          if (switching) return;
+          setSwitchTo(null);
+          setSwitchError('');
+        }}
+        onConfirm={async () => {
+          if (!switchTo) return;
+          setSwitchError('');
+          setSwitching(true);
+          try {
+            await switchRole(switchTo);
+            setSwitchTo(null);
+          } catch (e) {
+            setSwitchError((e as Error).message); // e.g. refused while an order is in progress: shown in the sheet
+          } finally {
+            setSwitching(false);
+          }
         }}
       />
       <LanguageSheet visible={pickingLanguage} onClose={() => setPickingLanguage(false)} />
