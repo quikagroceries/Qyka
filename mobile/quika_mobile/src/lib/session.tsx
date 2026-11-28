@@ -41,8 +41,8 @@ type Session = {
   switchRole: (role: 'customer' | 'agent') => Promise<void>;
   /** Asks the server who this person is now (roles, applications): after an approval, a suspension, a submitted form. */
   refreshUser: () => Promise<void>;
-  /** Saves edits. Name and address go to the server; email and photo are kept on this phone for now. */
-  updateUser: (patch: Partial<Pick<User, 'full_name' | 'email' | 'default_delivery_address' | 'default_delivery_landmark' | 'default_delivery_latitude' | 'default_delivery_longitude' | 'avatar_url'>>) => Promise<void>;
+  /** Saves edits to the server: name, address and photo (a hosted link; null removes it). Email is not edited here: it is verified with a code (see EditProfileSheet). */
+  updateUser: (patch: Partial<Pick<User, 'full_name' | 'default_delivery_address' | 'default_delivery_landmark' | 'default_delivery_latitude' | 'default_delivery_longitude' | 'avatar_url'>>) => Promise<void>;
 };
 
 const Ctx = createContext<Session | null>(null);
@@ -174,7 +174,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUser(toUser(await api.setActiveRole(role)));
   }, []);
 
-  const updateUser = useCallback(async (patch: Partial<Pick<User, 'full_name' | 'email' | 'default_delivery_address' | 'default_delivery_landmark' | 'default_delivery_latitude' | 'default_delivery_longitude' | 'avatar_url'>>) => {
+  const updateUser = useCallback(async (patch: Partial<Pick<User, 'full_name' | 'default_delivery_address' | 'default_delivery_landmark' | 'default_delivery_latitude' | 'default_delivery_longitude' | 'avatar_url'>>) => {
     const server: Parameters<typeof api.updateProfile>[0] = {};
     if (patch.full_name) server.full_name = patch.full_name;
     if ('default_delivery_address' in patch) {
@@ -183,13 +183,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       server.default_delivery_latitude = patch.default_delivery_latitude ?? null;
       server.default_delivery_longitude = patch.default_delivery_longitude ?? null;
     }
-    let saved: Partial<User> = {};
-    if (Object.keys(server).length > 0) {
-      const u = toUser(await api.updateProfile(server));
-      saved = { full_name: u.full_name, default_delivery_address: u.default_delivery_address, default_delivery_landmark: u.default_delivery_landmark, default_delivery_latitude: u.default_delivery_latitude, default_delivery_longitude: u.default_delivery_longitude };
-    }
-    // The server has no endpoint for email or photo yet (email needs its own verification), so those stay on this phone.
-    setUser((cur) => (cur ? { ...cur, ...saved, ...('email' in patch ? { email: patch.email } : {}), ...('avatar_url' in patch ? { avatar_url: patch.avatar_url } : {}) } : cur));
+    if ('avatar_url' in patch) server.avatar_url = patch.avatar_url ?? null;
+    if (Object.keys(server).length === 0) return;
+    // Whatever the server says is what the app shows from now on: nothing is kept only on this phone.
+    const saved = toUser(await api.updateProfile(server));
+    setUser((cur) => (cur ? { ...cur, full_name: saved.full_name, default_delivery_address: saved.default_delivery_address, default_delivery_landmark: saved.default_delivery_landmark, default_delivery_latitude: saved.default_delivery_latitude, default_delivery_longitude: saved.default_delivery_longitude, avatar_url: saved.avatar_url } : cur));
   }, []);
 
   const home = useMemo(() => homeRoute(user, preferCustomer), [user, preferCustomer]);

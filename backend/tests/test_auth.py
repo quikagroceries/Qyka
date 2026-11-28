@@ -167,3 +167,45 @@ async def test_profile_photo_set_keep_reject_and_clear(client):
     # An explicit null removes it.
     r = await client.patch("/auth/me", headers=h, json={"avatar_url": None})
     assert r.status_code == 200 and r.json()["avatar_url"] is None
+
+
+# --- attaching an email to a phone account (the profile screen's "verify your email") -----------
+
+
+@pytest.mark.asyncio
+async def test_an_email_is_only_attached_after_its_code_is_proven(client):
+    h = await _auth_headers(client)
+    assert (await client.get("/auth/me", headers=h)).json()["email"] is None
+
+    sent = await client.post("/auth/request-otp", json={"identifier": "Ada@Example.com "})
+    code = sent.json()["dev_otp"]
+    assert sent.json()["channel"] == "email"
+
+    # A wrong code attaches nothing.
+    bad = await client.post("/auth/link-email", headers=h, json={"email": "ada@example.com", "code": "000000"})
+    assert bad.status_code == 400
+    assert (await client.get("/auth/me", headers=h)).json()["email"] is None
+
+    # A code asked for one address can't confirm another.
+    other = await client.post("/auth/link-email", headers=h, json={"email": "someone-else@example.com", "code": code})
+    assert other.status_code == 400
+
+    # The right code attaches it, normalised, and marks it verified.
+    ok = await client.post("/auth/link-email", headers=h, json={"email": "Ada@Example.com", "code": code})
+    assert ok.status_code == 200, ok.text
+    me = (await client.get("/auth/me", headers=h)).json()
+    assert me["email"] == "ada@example.com" and me["is_email_verified"] is True
+
+
+@pytest.mark.asyncio
+async def test_an_email_already_on_another_account_cannot_be_taken(client):
+    mine = await _auth_headers(client, "+2348011110011")
+    theirs = await _auth_headers(client, "+2348011110022")
+    for h, who in ((theirs, "theirs"), (mine, "mine")):
+        sent = await client.post("/auth/request-otp", json={"identifier": "shared@example.com"})
+        r = await client.post("/auth/link-email", headers=h, json={"email": "shared@example.com", "code": sent.json()["dev_otp"]})
+        if who == "theirs":
+            assert r.status_code == 200
+        else:
+            assert r.status_code == 409                      # taken: the first account keeps it
+    assert (await client.get("/auth/me", headers=mine)).json()["email"] is None

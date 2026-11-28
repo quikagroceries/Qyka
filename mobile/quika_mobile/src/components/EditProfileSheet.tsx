@@ -1,11 +1,13 @@
 import AddressPicker, { type AddressValue } from '@/components/AddressPicker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
 import { Avatar, Button, Field } from '@/components/ui';
+import { api, uploadImage } from '@/lib/api';
+import { DEV_TOOLS } from '@/lib/devFlags';
 import { pickPhoto } from '@/lib/pickPhoto';
 import { useAssignedMarket } from '@/lib/agentData';
 import { isEmail } from '@/lib/validate';
@@ -62,6 +64,112 @@ function LockedField({ value, verified }: { value: string; verified?: boolean })
 
 const Label = ({ children }: { children: string }) => <Text className="mb-1.5 ml-2 text-xs font-bold uppercase tracking-wide text-faint">{children}</Text>;
 
+
+/**
+ * The account's email. An email is only ever attached after a one-time code proves it is the person's own (it can be
+ * used to sign in, so it is never taken on trust). The address they gave when registering is offered as the starting
+ * point; they confirm it with the code.
+ */
+function EmailSection() {
+  const { user, refreshUser } = useSession();
+  const [email, setEmail] = useState('');
+  const [fromForm, setFromForm] = useState(false);
+  const [step, setStep] = useState<'enter' | 'code'>('enter');
+  const [code, setCode] = useState('');
+  const [devCode, setDevCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  // Offer the email from their registration form, if they gave one.
+  useEffect(() => {
+    if (user?.email) return;
+    let alive = true;
+    (async () => {
+      for (const a of user?.applications ?? []) {
+        try {
+          const form = await api.getApplicationForm(a.id);
+          if (form.email && alive) {
+            setEmail((cur) => cur || form.email!);
+            setFromForm(true);
+            return;
+          }
+        } catch {
+          /* an application without a saved form: try the next */
+        }
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [user?.email, user?.applications]);
+
+  if (user?.email) {
+    return (
+      <View>
+        <Label>Email</Label>
+        <LockedField value={user.email} verified />
+      </View>
+    );
+  }
+
+  const send = async () => {
+    const e = email.trim().toLowerCase();
+    if (!isEmail(e)) return setError('That doesn’t look like an email address');
+    setBusy(true);
+    setError('');
+    try {
+      const sent = await api.requestOtp(e, 'email');
+      setEmail(e);
+      if (DEV_TOOLS && sent.dev_otp) {
+        setDevCode(sent.dev_otp);
+        setCode(sent.dev_otp);
+      }
+      setStep('code');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const verify = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.linkEmail(email, code.trim());
+      await refreshUser(); // the account now has it: the screen switches to the verified view
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View className="gap-2">
+      <Label>Email</Label>
+      {step === 'enter' ? (
+        <>
+          <Field value={email} onChangeText={(t) => { setEmail(t); setError(''); setFromForm(false); }} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />
+          <Text className="ml-2 text-xs text-faint">
+            {fromForm ? 'This is the email from your registration. ' : ''}We’ll send a 6-digit code to confirm it’s yours.
+          </Text>
+          <Button label="Send code" variant="outline" busy={busy} disabled={!email.trim()} onPress={send} />
+        </>
+      ) : (
+        <>
+          <Text className="ml-2 text-sm text-muted">Enter the 6-digit code we sent to {email}.</Text>
+          {devCode ? <Text className="ml-2 text-xs font-semibold text-brand-orange-dark">Dev code: {devCode}</Text> : null}
+          <Field value={code} onChangeText={(t) => { setCode(t.replace(/\D/g, '').slice(0, 6)); setError(''); }} placeholder="123456" keyboardType="number-pad" maxLength={6} textContentType="oneTimeCode" />
+          <Button label="Verify email" busy={busy} disabled={code.length !== 6} onPress={verify} />
+          <Pressable onPress={() => { setStep('enter'); setCode(''); setDevCode(''); setError(''); }} hitSlop={8} className="items-center py-1">
+            <Text className="text-sm font-bold text-brand-orange-dark">Use a different email</Text>
+          </Pressable>
+        </>
+      )}
+      {error ? <Text className="ml-2 text-xs font-semibold text-red-700">{error}</Text> : null}
+    </View>
+  );
+}
+
 /** The form inside the sheet. It mounts when the sheet opens, so it always starts from the saved details. */
 function Form({ onClose }: { onClose: () => void }) {
   const { user, updateUser } = useSession();
@@ -69,7 +177,6 @@ function Form({ onClose }: { onClose: () => void }) {
   const assignedMarket = realMarket;
   const customer = user?.role === 'customer';
   const [name, setName] = useState(user?.full_name ?? '');
-  const [email, setEmail] = useState(user?.email ?? '');
   const [avatar, setAvatar] = useState<string | null>(user?.avatar_url ?? null);
   const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -86,11 +193,13 @@ function Form({ onClose }: { onClose: () => void }) {
 
   const save = async () => {
     if (!name.trim()) return setError('Your name can’t be empty');
-    if (email.trim() && !isEmail(email)) return setError('That doesn’t look like an email address');
     setSaving(true);
     try {
-      // Name and address are saved to the server; email and photo stay on this phone for now.
-      await updateUser({ full_name: name.trim(), email: email.trim() || null, avatar_url: avatar, ...(customer ? { default_delivery_address: place.address.trim() || null, default_delivery_landmark: place.landmark.trim() || null, default_delivery_latitude: place.latitude, default_delivery_longitude: place.longitude } : {}) });
+      // Everything saves to the server. A new photo is uploaded first (to our image storage), and only its link is kept.
+      const current = user?.avatar_url ?? null;
+      const photoChanged = avatar !== current;
+      const avatarUrl = photoChanged && avatar && !avatar.startsWith('http') ? await uploadImage(avatar) : avatar;
+      await updateUser({ full_name: name.trim(), ...(photoChanged ? { avatar_url: avatarUrl } : {}), ...(customer ? { default_delivery_address: place.address.trim() || null, default_delivery_landmark: place.landmark.trim() || null, default_delivery_latitude: place.latitude, default_delivery_longitude: place.longitude } : {}) });
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -131,10 +240,7 @@ function Form({ onClose }: { onClose: () => void }) {
         </View>
       ) : null}
 
-      <View>
-        <Label>Email</Label>
-        <Field value={email} onChangeText={(t) => { setEmail(t); setError(''); }} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />
-      </View>
+      <EmailSection />
 
       {agent && assignedMarket ? (
         <View>
