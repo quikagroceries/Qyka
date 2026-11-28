@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Image, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
 import { Button, CodeInput, Float, SafeAreaView } from '@/components/ui';
+import { confirmDialog } from '@/lib/dialog';
 import { ago, naira, shortId, splitAccent } from '@/lib/format';
 import type { ProofPhoto } from '@/lib/proof';
 import { rider, useRider } from '@/lib/riderStore';
@@ -254,12 +255,10 @@ export default function Jobs() {
                   <Pressable
                     hitSlop={8}
                     disabled={busy}
-                    onPress={() =>
-                      Alert.alert('Give this job back?', 'It goes back to the pool for other riders.', [
-                        { text: 'Keep it', style: 'cancel' },
-                        { text: 'Give it back', style: 'destructive', onPress: () => void act(() => rider.release(job.id)) },
-                      ])
-                    }>
+                    onPress={async () => {
+                      const yes = await confirmDialog({ title: 'Give this job back?', message: 'It goes back to the pool for other riders.', confirmLabel: 'Give it back', cancelLabel: 'Keep it', danger: true });
+                      if (yes) void act(() => rider.release(job.id));
+                    }}>
                     <Text className="text-sm font-bold text-red-700">Give it back</Text>
                   </Pressable>
                 ) : null}

@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, AppState } from 'react-native';
+import { AppState } from 'react-native';
 
 import { api, ApiError, refreshTokens, toUser } from '@/lib/api';
 import { GUEST } from '@/lib/mock';
 import { hub } from '@/lib/hubStore';
 import { agentData } from '@/lib/agentData';
 import { notificationStore } from '@/lib/notifications';
+import { notice as showNotice } from '@/lib/dialog';
 import { inboxStore } from '@/lib/inbox';
 import { rider } from '@/lib/riderStore';
 import { walletStore } from '@/lib/wallet';
@@ -102,7 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setSignedOutTo(null);
       setPreferCustomer(false);
       setUser(me);
-      if (notice) Alert.alert("About your registration", notice);
+      if (notice) void showNotice("About your registration", notice);
       return me;
     } catch (e) {
       await clearTokens();
