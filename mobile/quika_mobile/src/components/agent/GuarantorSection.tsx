@@ -61,7 +61,8 @@ export default function GuarantorStep({ g1, g2, onChange, errors }: { g1: Guaran
             <UploadField
               label="Proof of their address"
               hint="A photo of their utility bill, or a picture that shows their address."
-              uri={g.billPhoto}
+              purpose="guarantor_address_proof"
+              value={g.billPhoto}
               onChange={(u) => onChange(k, { billPhoto: u })}
               error={errors[`${k}Bill`]}
             />

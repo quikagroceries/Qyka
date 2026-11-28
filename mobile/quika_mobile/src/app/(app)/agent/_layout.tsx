@@ -1,11 +1,16 @@
 import { Redirect, Stack } from 'expo-router';
 
+import LockedDashboard from '@/components/staff/LockedDashboard';
+import { lockFor } from '@/lib/home';
 import { useSession } from '@/lib/session';
 
-// The tabs live in (tabs); order details and chats push on top of them.
+// The tabs live in (tabs); order details and chats push on top of them. Someone who has applied (or been paused) sees a
+// locked dashboard instead: the real screens never mount, so nothing asks the server for agent-only things.
 export default function AgentLayout() {
-  const { user } = useSession();
-  if (user && user.role !== 'agent') return <Redirect href="/" />;
+  const { user, home } = useSession();
+  if (user && home !== '/agent') return <Redirect href="/" />;
+  const lock = lockFor(user, 'agent');
+  if (lock) return <LockedDashboard lock={lock} />;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F0ECE0' } }}>
       <Stack.Screen name="(tabs)" />

@@ -4,9 +4,16 @@ import Svg, { Path } from 'react-native-svg';
 
 import { ProofViewer } from '@/components/GoodsPhotos';
 import { Text } from '@/components/Text';
+import { api } from '@/lib/api';
 import { captureProof, stamp, type ProofPhoto } from '@/lib/proof';
 
 export type Slot = { id: string; label: string; hint: string; group: 'Outside' | 'Inside' };
+
+/**
+ * One angle's photo. `id` is its private upload on the server (what the registration stores). `proof` is the local copy
+ * with the time and place it was taken: only on the phone that took it, so a form picked up elsewhere shows "Added".
+ */
+export type AnglePhoto = { id: string; proof?: ProofPhoto };
 
 const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z', 'M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'];
 
@@ -14,16 +21,24 @@ const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2
  * A guided set of photos, one per angle. Each is taken live with the camera (no gallery), so an old or borrowed picture
  * can't stand in, and keeps the time and place it was taken. Tap an empty tile to take it; tap a photo to view it.
  */
-export default function AnglePhotos({ slots, photos, onChange, error }: { slots: Slot[]; photos: Record<string, ProofPhoto | undefined>; onChange: (id: string, photo: ProofPhoto | null) => void; error?: string }) {
+export default function AnglePhotos({ slots, photos, onChange, error }: { slots: Slot[]; photos: Record<string, AnglePhoto | undefined>; onChange: (id: string, photo: AnglePhoto | null) => void; error?: string }) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState('');
   const [viewing, setViewing] = useState<ProofPhoto | null>(null);
   const taken = slots.filter((s) => photos[s.id]).length;
 
   const take = async (id: string) => {
+    setFailed('');
     setBusy(id);
     const p = await captureProof();
+    if (p) {
+      try {
+        onChange(id, { id: await api.uploadKycPhoto(p.uri, 'vehicle_photo'), proof: p });
+      } catch (e) {
+        setFailed((e as Error).message);
+      }
+    }
     setBusy(null);
-    if (p) onChange(id, p);
   };
 
   return (
@@ -50,14 +65,22 @@ export default function AnglePhotos({ slots, photos, onChange, error }: { slots:
             <View className="flex-row flex-wrap gap-3">
               {inGroup.map((s) => {
                 const p = photos[s.id];
-                const st = p ? stamp(p) : null;
+                const proof = p?.proof;
+                const st = proof ? stamp(proof) : null;
                 return (
                   <View key={s.id} style={{ width: '47.5%' }} className="gap-1.5">
                     {p ? (
-                      <Pressable onPress={() => setViewing(p)} accessibilityLabel={`View ${s.label} photo`} className="overflow-hidden rounded-2xl border border-line bg-sunken">
-                        <Image source={{ uri: p.uri }} style={{ width: '100%', aspectRatio: 4 / 3 }} />
-                        <View className={'absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 ' + (st?.ok ? 'bg-brand-army' : 'bg-amber-600')}>
-                          <Text className="text-[10px] font-bold text-white">{st?.ok ? '✓' : '!'}</Text>
+                      <Pressable onPress={() => proof && setViewing(proof)} accessibilityLabel={`View ${s.label} photo`} className="overflow-hidden rounded-2xl border border-line bg-sunken">
+                        {proof ? (
+                          <Image source={{ uri: proof.uri }} style={{ width: '100%', aspectRatio: 4 / 3 }} />
+                        ) : (
+                          <View style={{ aspectRatio: 4 / 3 }} className="items-center justify-center">
+                            <Text className="text-2xl text-brand-army">✓</Text>
+                            <Text className="text-xs font-bold text-muted">Added</Text>
+                          </View>
+                        )}
+                        <View className={'absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 ' + (!proof || st?.ok ? 'bg-brand-army' : 'bg-amber-600')}>
+                          <Text className="text-[10px] font-bold text-white">{!proof || st?.ok ? '✓' : '!'}</Text>
                         </View>
                       </Pressable>
                     ) : (
@@ -72,7 +95,7 @@ export default function AnglePhotos({ slots, photos, onChange, error }: { slots:
                             <Path key={d} d={d} />
                           ))}
                         </Svg>
-                        <Text className="text-xs font-bold text-brand-orange-dark">{busy === s.id ? 'Opening…' : 'Take photo'}</Text>
+                        <Text className="text-xs font-bold text-brand-orange-dark">{busy === s.id ? 'Uploading…' : 'Take photo'}</Text>
                       </Pressable>
                     )}
                     <View className="flex-row items-center justify-between gap-1 px-1">
@@ -94,7 +117,7 @@ export default function AnglePhotos({ slots, photos, onChange, error }: { slots:
         );
       })}
 
-      {error ? <Text className="ml-1 text-xs font-semibold text-red-700">{error}</Text> : null}
+      {failed || error ? <Text className="ml-1 text-xs font-semibold text-red-700">{failed || error}</Text> : null}
       <ProofViewer photo={viewing} onClose={() => setViewing(null)} />
     </View>
   );

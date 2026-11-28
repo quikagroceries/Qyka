@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
-import { AgreeCard, Bullet, ChoiceCard, FormCard, FormField, UploadField } from '@/components/agent/formParts';
-import GuarantorStep, { emptyGuarantor, validateGuarantors, type Errors, type Guarantor } from '@/components/agent/GuarantorSection';
+import { AgreeCard, Bullet, ChoiceCard, FormCard, FormField, SaveStatus, UploadField } from '@/components/agent/formParts';
+import GuarantorStep, { validateGuarantors, type Errors, type Guarantor } from '@/components/agent/GuarantorSection';
 import RegistrationDone from '@/components/agent/RegistrationDone';
 import SignStep, { validateSign } from '@/components/agent/SignStep';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
@@ -11,13 +11,16 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import StepDots from '@/components/StepDots';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
-import { isEmail, isNgMobile, isNin, today } from '@/lib/validate';
+import DraftGate, { type ApplicationDraft } from '@/components/agent/DraftGate';
+import { mapServerErrors, type ErrorTable } from '@/components/agent/serverErrors';
+import { ApiError, type ServerForm } from '@/lib/api';
+import { useMarkets } from '@/lib/catalog';
 import { useSession } from '@/lib/session';
+import type { User } from '@/lib/types';
+import { useApplicationDraft } from '@/lib/useApplicationDraft';
+import { isEmail, isNgMobile, isNin, today } from '@/lib/validate';
 
 const STEPS = ['Your details', 'Guarantors', 'Terms', 'Sign'];
-
-// The markets agents can be assigned to.
-const MARKETS = ['Utako Ultra Modern Market', 'Wuse Market', 'Dutse Market', 'Lokogoma Market', 'Gudu Market', 'Ebeano Supermarket', 'Maitama Market'];
 
 type Form = {
   fullName: string;
@@ -27,6 +30,7 @@ type Form = {
   addressProof: string | null;
   nin: string;
   idPhoto: string | null;
+  /** The chosen market's id. */
   market: string;
   selfie: string | null;
   g1: Guarantor;
@@ -66,54 +70,135 @@ function validate(step: number, f: Form): Errors {
   return e;
 }
 
+const toServer = (f: Form): ServerForm => ({
+  full_name: f.fullName,
+  phone: f.phone,
+  email: f.email,
+  address: f.address,
+  address_proof: f.addressProof,
+  nin: f.nin,
+  id_document: f.idPhoto,
+  selfie: f.selfie,
+  market_id: f.market || null,
+  guarantors: [f.g1, f.g2].map((g) => ({ name: g.name, phone: g.phone, relationship: g.relationship, address: g.address, address_proof: g.billPhoto })),
+  agreements: { engagement: f.agreeEngagement, payment: f.agreePayment, conduct: f.agreeConduct },
+  signature: { name: f.signature, date: f.date, agree_all: f.agreeAll },
+});
+
+/** The saved form (or an empty one) as the screen's own shape. Whatever hasn't been filled in yet starts from what we know about them. */
+function fromServer(s: ServerForm, user: User | null): Form {
+  const guarantor = (i: number): Guarantor => {
+    const g = s.guarantors?.[i];
+    return { name: g?.name ?? '', phone: g?.phone ?? '', relationship: g?.relationship ?? '', address: g?.address ?? '', billPhoto: g?.address_proof ?? null };
+  };
+  return {
+    fullName: s.full_name ?? user?.full_name ?? '',
+    phone: s.phone ?? formatNgPhone(user?.phone ?? ''),
+    email: s.email ?? user?.email ?? '',
+    address: s.address ?? user?.default_delivery_address ?? '',
+    addressProof: s.address_proof ?? null,
+    nin: s.nin ?? '',
+    idPhoto: s.id_document ?? null,
+    market: s.market_id ?? '',
+    selfie: s.selfie ?? null,
+    g1: guarantor(0),
+    g2: guarantor(1),
+    agreeEngagement: !!s.agreements?.engagement,
+    agreePayment: !!s.agreements?.payment,
+    agreeConduct: !!s.agreements?.conduct,
+    signature: s.signature?.name ?? '',
+    date: s.signature?.date ?? today(),
+    agreeAll: !!s.signature?.agree_all,
+  };
+}
+
+// Where each thing the server can complain about shows up here: [this form's key, the step it's on].
+const ERROR_TABLE: ErrorTable = {
+  full_name: ['fullName', 0], phone: ['phone', 0], email: ['email', 0], address: ['address', 0], address_proof: ['addressProof', 0],
+  nin: ['nin', 0], id_document: ['idPhoto', 0], market_id: ['market', 0], selfie: ['selfie', 0],
+  g1_name: ['g1Name', 1], g1_phone: ['g1Phone', 1], g1_relationship: ['g1Relationship', 1], g1_address: ['g1Address', 1], g1_address_proof: ['g1Bill', 1],
+  g2_name: ['g2Name', 1], g2_phone: ['g2Phone', 1], g2_relationship: ['g2Relationship', 1], g2_address: ['g2Address', 1], g2_address_proof: ['g2Bill', 1],
+  agree_engagement: ['agreeEngagement', 2], agree_payment: ['agreePayment', 2], agree_conduct: ['agreeConduct', 2],
+  signature: ['signature', 3], date: ['date', 3], agree_all: ['agreeAll', 3],
+};
+
 /**
- * The shopping agent registration, in the order of the company's form: your details and ID, two guarantors,
- * the terms (each accepted on its own), then an e-signature. UI only: nothing is sent anywhere.
+ * The shopping agent registration, in the order of the company's form: your details and ID, two guarantors, the terms (each
+ * accepted on its own), then an e-signature. It lives on the server as a draft, saved as you type, so you can stop and
+ * carry on later (even on another phone); sending it in puts it in front of our team for review.
  */
-export default function AgentRegistration({ onExit }: { onExit: () => void }) {
-  const { user, submitAgentApplication } = useSession();
+export default function AgentRegistration({ onExit, onDone }: { onExit: () => void; onDone: () => void }) {
+  const draft = useApplicationDraft('agent');
+  return <DraftGate draft={draft} onExit={onExit}>{(initial) => <AgentForm initial={initial} draft={draft} onExit={onExit} onDone={onDone} />}</DraftGate>;
+}
+
+function AgentForm({ initial, draft, onExit, onDone }: { initial: ServerForm; draft: ApplicationDraft; onExit: () => void; onDone: () => void }) {
+  const { user } = useSession();
+  const { markets } = useMarkets();
   const scroller = useRef<ScrollViewInstance>(null);
   const [step, setStep] = useState(0);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
-  const [f, setF] = useState<Form>({
-    fullName: user?.full_name ?? '',
-    phone: formatNgPhone(user?.phone ?? ''),
-    email: user?.email ?? '',
-    address: user?.default_delivery_address ?? '',
-    addressProof: null,
-    nin: '',
-    idPhoto: null,
-    market: '',
-    selfie: null,
-    g1: emptyGuarantor(),
-    g2: emptyGuarantor(),
-    agreeEngagement: false,
-    agreePayment: false,
-    agreeConduct: false,
-    signature: '',
-    date: today(),
-    agreeAll: false,
-  });
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((cur) => ({ ...cur, [k]: v }));
-  const setG = (k: 'g1' | 'g2', patch: Partial<Guarantor>) => setF((cur) => ({ ...cur, [k]: { ...cur[k], ...patch } }));
+  const [f, setF] = useState<Form>(() => fromServer(initial, user));
+  const [submitting, setSubmitting] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Errors>({});
+  const [submitError, setSubmitError] = useState('');
+
+  // Every change is saved to the server a moment later (not the very first render: nothing has changed yet).
+  const untouched = useRef(true);
+  useEffect(() => {
+    if (untouched.current) {
+      untouched.current = false;
+      return;
+    }
+    draft.save(toServer(f));
+  }, [f, draft.save]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setServerErrors({});
+    setF((cur) => ({ ...cur, [k]: v }));
+  };
+  const setG = (k: 'g1' | 'g2', patch: Partial<Guarantor>) => {
+    setServerErrors({});
+    setF((cur) => ({ ...cur, [k]: { ...cur[k], ...patch } }));
+  };
 
   // Errors only show once someone has tried to continue, then update live as they fix things.
-  const errors = tried ? validate(step, f) : {};
+  const errors = { ...(tried ? validate(step, f) : {}), ...serverErrors };
   const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
-  const next = () => {
+  const next = async () => {
     if (Object.keys(validate(step, f)).length > 0) {
       setTried(true);
       toTop();
       return;
     }
     setTried(false);
-    if (step === STEPS.length - 1) {
-      submitAgentApplication(f.market);
+    setSubmitError('');
+    if (step < STEPS.length - 1) {
+      void draft.flush().catch(() => undefined); // save what's been filled in so far
+      setStep(step + 1);
+      toTop();
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await draft.submit();
       setDone(true);
-    } else setStep(step + 1);
-    toTop();
+    } catch (e) {
+      const err = e as ApiError;
+      // The server checks everything again. If it found something, show it where it belongs and jump there.
+      const { errors: found, firstStep } = mapServerErrors(err.fields, ERROR_TABLE);
+      if (firstStep !== null) {
+        setServerErrors(found);
+        setStep(firstStep);
+        setTried(true);
+      }
+      setSubmitError(firstStep !== null ? '' : err.message);
+      toTop();
+    } finally {
+      setSubmitting(false);
+    }
   };
   const back = () => {
     if (step === 0) onExit();
@@ -130,8 +215,8 @@ export default function AgentRegistration({ onExit }: { onExit: () => void }) {
         name={f.fullName.trim().split(' ')[0]}
         fullName={f.fullName}
         linkCode={`AGT-${(f.nin || '00000000000').slice(-5)}`}
-        assignLine={`You'll be assigned to ${f.market} and start shopping.`}
-        onExit={onExit}
+        assignLine={`You'll be assigned to ${markets.find((m) => m.id === f.market)?.name ?? 'your market'} and start shopping.`}
+        onExit={onDone}
       />
     );
   }
@@ -149,6 +234,14 @@ export default function AgentRegistration({ onExit }: { onExit: () => void }) {
           <StepDots labels={STEPS} index={step} onGo={(i) => { setTried(false); setStep(i); toTop(); }} />
           <View className="h-11 w-11" />
         </Animated.View>
+
+        <SaveStatus state={draft.saveState} />
+
+        {submitError ? (
+          <View className="rounded-2xl bg-red-50 px-4 py-3">
+            <Text className="text-sm font-semibold text-red-700">{submitError}</Text>
+          </View>
+        ) : null}
 
         {hasErrors ? (
           <View className="rounded-2xl bg-red-50 px-4 py-3">
@@ -181,27 +274,27 @@ export default function AgentRegistration({ onExit }: { onExit: () => void }) {
               <FormField label="Residential address" error={errors.address}>
                 <Field value={f.address} onChangeText={(t) => set('address', t)} placeholder="Street, area, landmark" multiline className="min-h-[88px]" textAlignVertical="top" />
               </FormField>
-              <UploadField label="Proof of address" hint="A photo of a utility bill, or a picture that shows your address." uri={f.addressProof} onChange={(u) => set('addressProof', u)} error={errors.addressProof} />
+              <UploadField label="Proof of address" hint="A photo of a utility bill, or a picture that shows your address." purpose="address_proof" value={f.addressProof} onChange={(u) => set('addressProof', u)} error={errors.addressProof} />
             </FormCard>
 
             <FormCard title="Your identity" subtitle="Your NIN and a valid ID, so we know it's you.">
               <FormField label="NIN (National Identification Number)" error={errors.nin} hint="11 digits">
                 <Field value={f.nin} onChangeText={(t) => set('nin', t.replace(/\D/g, '').slice(0, 11))} placeholder="12345678901" keyboardType="number-pad" maxLength={11} />
               </FormField>
-              <UploadField label="NIN card, slip or valid ID" hint="Your NIN card or slip, a driver's licence or a voter's card." uri={f.idPhoto} onChange={(u) => set('idPhoto', u)} error={errors.idPhoto} />
+              <UploadField label="NIN card, slip or valid ID" hint="Your NIN card or slip, a driver's licence or a voter's card." purpose="id_document" value={f.idPhoto} onChange={(u) => set('idPhoto', u)} error={errors.idPhoto} />
             </FormCard>
 
             <FormCard title="Your market" subtitle="You only see orders from the market you're assigned to.">
               <View className="gap-2">
-                {MARKETS.map((m) => (
-                  <ChoiceCard key={m} label={m} selected={f.market === m} onPress={() => set('market', m)} />
+                {markets.map((m) => (
+                  <ChoiceCard key={m.id} label={m.name} selected={f.market === m.id} onPress={() => set('market', m.id)} />
                 ))}
               </View>
               {errors.market ? <Text className="ml-2 text-xs font-semibold text-red-700">{errors.market}</Text> : null}
             </FormCard>
 
             <FormCard title="A recent selfie" subtitle="Taken now, facing the camera, so it matches your ID.">
-              <UploadField selfie label="Selfie" uri={f.selfie} onChange={(u) => set('selfie', u)} error={errors.selfie} />
+              <UploadField selfie label="Selfie" purpose="selfie" value={f.selfie} onChange={(u) => set('selfie', u)} error={errors.selfie} />
             </FormCard>
           </>
         ) : null}
@@ -254,7 +347,7 @@ export default function AgentRegistration({ onExit }: { onExit: () => void }) {
         {step === 3 ? <SignStep f={f} fullName={f.fullName} onChange={(patch) => setF((cur) => ({ ...cur, ...patch }))} errors={errors} agreement="Qyka Shopping Agent Agreement" /> : null}
 
         <View className="gap-2 pt-1">
-          <Button label={step === STEPS.length - 1 ? 'Submit registration' : 'Continue'} onPress={next} />
+          <Button label={step === STEPS.length - 1 ? 'Submit registration' : 'Continue'} busy={submitting} onPress={next} />
           {step > 0 ? (
             <Pressable onPress={back} hitSlop={8} className="items-center py-2">
               <Text className="text-sm font-bold text-brand-orange-dark">Back</Text>

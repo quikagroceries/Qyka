@@ -64,9 +64,9 @@ const Label = ({ children }: { children: string }) => <Text className="mb-1.5 ml
 
 /** The form inside the sheet. It mounts when the sheet opens, so it always starts from the saved details. */
 function Form({ onClose }: { onClose: () => void }) {
-  const { user, updateUser, agentMarket } = useSession();
+  const { user, updateUser } = useSession();
   const realMarket = useAssignedMarket(user?.role === 'agent');
-  const assignedMarket = realMarket ?? agentMarket;
+  const assignedMarket = realMarket;
   const customer = user?.role === 'customer';
   const [name, setName] = useState(user?.full_name ?? '');
   const [email, setEmail] = useState(user?.email ?? '');

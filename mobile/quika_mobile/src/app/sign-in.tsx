@@ -11,7 +11,7 @@ import PhoneField from '@/components/auth/PhoneField';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
-import { postSignIn } from '@/lib/postSignIn';
+import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import type { Role } from '@/lib/types';
@@ -25,13 +25,13 @@ const ROLE_COPY: Record<string, { label: string; headline: string; art: number }
 
 // Real sign-in: a one-time code is sent to your phone or email, and verifying it signs you in. The account's own role decides
 // which app opens. A brand-new account is always a customer; if an agent or rider option was picked on Welcome, the app
-// then opens that registration form (see postSignIn). In development builds the server returns the code so it can be filled in.
+// then starts that application (see acceptTokens). In development builds the server returns the code so it can be filled in.
 export default function SignIn() {
   const router = useRouter();
   const { role: roleParam } = useLocalSearchParams<{ role?: string }>();
   const picked = (roleParam && ROLE_COPY[roleParam] ? roleParam : 'customer') as Role;
   const copy = ROLE_COPY[picked];
-  const { acceptToken } = useSession();
+  const { acceptTokens } = useSession();
   const [identifier, setIdentifier] = useState('');
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
@@ -67,11 +67,10 @@ export default function SignIn() {
     setBusy(true);
     setError('');
     try {
-      postSignIn.set(picked === 'agent' || picked === 'rider' ? picked : null);
-      const { access_token } = await api.verifyOtp(target, code, {});
-      await acceptToken(access_token);
+      const tokens = await api.verifyOtp(target, code, { device_label: deviceLabel() });
+      // What they picked on Welcome ("I shop the market") opens that application, so they land on its dashboard.
+      await acceptTokens(tokens, picked === 'agent' || picked === 'rider' ? { apply: picked } : undefined);
     } catch (e) {
-      postSignIn.clear();
       setError((e as Error).message);
       setBusy(false);
     }

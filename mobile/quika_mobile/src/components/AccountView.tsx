@@ -19,6 +19,7 @@ import { useAssignedMarket } from '@/lib/agentData';
 import { useOrders } from '@/lib/orderStore';
 import { useWallet, useWalletSync } from '@/lib/wallet';
 import { isHistory } from '@/lib/orderStatus';
+import { hasActiveRole, openApplication, rejectedApplication } from '@/lib/home';
 import { useSession } from '@/lib/session';
 import { useSignInPrompt } from '@/lib/signInPrompt';
 
@@ -89,10 +90,57 @@ function ApplyCard({ title, blurb, image, tint, onPress }: { title: string; blur
   );
 }
 
+// One way to earn (agent or rider), shown by where the person's application for it stands (as the server sees it): not started,
+// being filled in, waiting for review, sent back to fix, or turned down.
+function EarnCard({ kind, title, blurb, image, tint }: { kind: 'agent' | 'rider'; title: string; blurb: string; image: ImageSourcePropType; tint: string }) {
+  const router = useRouter();
+  const { user, setPreferCustomer } = useSession();
+  const open = openApplication(user, kind);
+  const turnedDown = rejectedApplication(user, kind);
+  const apply = () => router.push({ pathname: '/apply', params: { role: kind } });
+  // Their application lives on its own dashboard (locked until they're approved).
+  const openDashboard = () => {
+    setPreferCustomer(false);
+    router.replace('/');
+  };
+
+  if (open) {
+    const copy = {
+      draft: { badge: 'In progress', text: 'Your answers are saved. Finish your registration and send it in.', cta: 'Continue registration', go: apply },
+      pending: { badge: 'Under review', text: "We're checking your documents and calling your guarantors. You'll be able to start once you're approved.", cta: 'See where it stands', go: openDashboard },
+      changes_requested: { badge: 'Needs changes', text: open.review_note ? `We need you to fix something: ${open.review_note}` : 'We need you to change something before we can approve you.', cta: 'Edit and send again', go: apply },
+    }[open.status as 'draft' | 'pending' | 'changes_requested'];
+    return (
+      <View className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 shadow-sm">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text className="text-lg font-extrabold tracking-tight text-ink">{kind === 'agent' ? 'Agent' : 'Rider'} application</Text>
+          <View className="rounded-full bg-brand-orange/15 px-2.5 py-0.5">
+            <Text className="text-xs font-bold text-brand-orange-dark">{copy.badge}</Text>
+          </View>
+        </View>
+        <Text className="text-sm leading-5 text-muted">{copy.text}</Text>
+        <Button label={copy.cta} variant="outline" onPress={copy.go} />
+      </View>
+    );
+  }
+  return (
+    <View className="gap-2">
+      {turnedDown ? (
+        <View className="rounded-2xl bg-brand-orange/10 px-4 py-3">
+          <Text className="text-sm font-semibold leading-5 text-ink">
+            Your last {kind} application wasn&apos;t approved{turnedDown.review_note ? `: ${turnedDown.review_note}` : '.'} You can apply again after a short wait.
+          </Text>
+        </View>
+      ) : null}
+      <ApplyCard title={turnedDown ? `Apply again as ${kind === 'agent' ? 'an agent' : 'a rider'}` : title} blurb={blurb} image={image} tint={tint} onPress={apply} />
+    </View>
+  );
+}
+
 // The account page for every role: who you are, your settings, and (for customers) your wallet
 // and the ways to start earning with Qyka.
 export default function AccountView({ fallbackName }: { fallbackName: string }) {
-  const { user, guest, signOut, agentStatus, agentMarket, switchRole } = useSession();
+  const { user, guest, signOut, switchRole } = useSession();
   const { language } = useLanguage();
   const router = useRouter();
   const askToSignIn = useSignInPrompt();
@@ -105,9 +153,11 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
   const contact = guest ? 'Browsing as a guest' : user?.phone || user?.email || '';
   const customer = user?.role === 'customer' && !guest;
   const agent = user?.role === 'agent';
-  const assignedMarket = useAssignedMarket(agent) ?? agentMarket;
-  // An approved agent is also a customer, and can switch between the two.
-  const canSwitch = agentStatus === 'approved' && user?.has_customer_side !== false && (user?.role === 'customer' || user?.role === 'agent');
+  const assignedMarket = useAssignedMarket(agent);
+  // An approved agent who is also a customer can switch between the two.
+  const canSwitch = hasActiveRole(user, 'agent') && hasActiveRole(user, 'customer') && (user?.role === 'customer' || user?.role === 'agent');
+  // Someone who already holds (or has paused) a job can't take a second one, so the "earn" cards are for everyone else.
+  const hasJob = !!user?.roles?.some((g) => (g.role === 'agent' || g.role === 'rider' || g.role === 'shopkeeper'));
   const orders = useOrders();
   useWalletSync(30000);
   const { balance } = useWallet();
@@ -240,39 +290,25 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
             .map((row, i) => (i === 0 ? cloneElement(row, { first: true }) : row))}
         </Animated.View>
 
-        {customer ? (
+        {customer && !hasJob ? (
           <Animated.View entering={FadeInDown.delay(240).duration(450)} className="gap-3">
             <View className="gap-0.5">
               <Text className="text-lg font-extrabold tracking-tight text-ink">Earn with Qyka</Text>
               <Text className="text-sm text-muted">Your details are filled in for you.</Text>
             </View>
-            {agentStatus === 'pending' ? (
-              <View className="gap-1.5 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 shadow-sm">
-                <View className="flex-row items-center justify-between gap-2">
-                  <Text className="text-lg font-extrabold tracking-tight text-ink">Agent application</Text>
-                  <View className="rounded-full bg-brand-orange/15 px-2.5 py-0.5">
-                    <Text className="text-xs font-bold text-brand-orange-dark">Under review</Text>
-                  </View>
-                </View>
-                <Text className="text-sm leading-5 text-muted">
-                  {agentMarket ? `For ${agentMarket}. ` : ''}We&apos;ll call your guarantors and check your documents. Once you&apos;re approved, you can switch to agent mode right here.
-                </Text>
-              </View>
-            ) : agentStatus === 'none' ? (
-              <ApplyCard
-                title="Become an agent"
-                blurb="Shop the market for customers and earn on every order."
-                image={require('../../assets/illustrations/scene-agent-laptop-delivery.webp')}
-                tint="bg-brand-green/15"
-                onPress={() => router.push({ pathname: '/customer/apply', params: { role: 'agent' } })}
-              />
-            ) : null}
-            <ApplyCard
+            <EarnCard
+              kind="agent"
+              title="Become an agent"
+              blurb="Shop the market for customers and earn on every order."
+              image={require('../../assets/illustrations/scene-agent-laptop-delivery.webp')}
+              tint="bg-brand-green/15"
+            />
+            <EarnCard
+              kind="rider"
               title="Become a rider"
               blurb="Deliver orders from a market hub and claim jobs when you want."
               image={require('../../assets/illustrations/char-rider-scooter.webp')}
               tint="bg-gold/40"
-              onPress={() => router.push({ pathname: '/customer/apply', params: { role: 'rider' } })}
             />
           </Animated.View>
         ) : null}

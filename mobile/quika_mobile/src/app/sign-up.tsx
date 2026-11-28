@@ -11,14 +11,16 @@ import Logo from '@/components/Logo';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import { api } from '@/lib/api';
+import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
+import type { Tokens } from '@/lib/token';
 import { isNgMobile } from '@/lib/validate';
 
 // Real sign-up: a new account needs a name and a phone number. A one-time code is texted to the phone, and verifying it creates the
 // account. A short confirmation then leads straight into writing a first list (the account is opened when you tap Start my list).
 export default function SignUp() {
   const router = useRouter();
-  const { acceptToken } = useSession();
+  const { acceptTokens } = useSession();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -26,8 +28,8 @@ export default function SignUp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [devCode, setDevCode] = useState('');
-  // The token from verifying the code. The account opens when they tap "Start my list", after the confirmation.
-  const [token, setToken] = useState('');
+  // The tokens from verifying the code. The account opens when they tap "Start my list", after the confirmation.
+  const [tokens, setTokens] = useState<Tokens | null>(null);
 
   const target = `+234${phone.replace(/\D/g, '')}`;
 
@@ -55,8 +57,8 @@ export default function SignUp() {
     setBusy(true);
     setError('');
     try {
-      const res = await api.verifyOtp(target, code, { full_name: name.trim() });
-      setToken(res.access_token);
+      const res = await api.verifyOtp(target, code, { full_name: name.trim(), device_label: deviceLabel() });
+      setTokens(res);
       setStep('done');
     } catch (e) {
       setError((e as Error).message);
@@ -68,7 +70,7 @@ export default function SignUp() {
   const start = async () => {
     setBusy(true);
     try {
-      await acceptToken(token);
+      if (tokens) await acceptTokens(tokens);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

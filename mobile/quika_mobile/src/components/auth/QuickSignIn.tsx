@@ -8,6 +8,7 @@ import ResendCode from '@/components/auth/ResendCode';
 import { Text } from '@/components/Text';
 import { Button, Field } from '@/components/ui';
 import { api } from '@/lib/api';
+import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 
@@ -18,7 +19,7 @@ type Step = 'phone' | 'code' | 'name';
  * name. When it's done `onSignedIn` runs, so the thing the person was about to do carries straight on. Nothing they typed is lost.
  */
 export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { visible: boolean; reason: string; onClose: () => void; onSignedIn: () => void }) {
-  const { acceptToken, updateUser } = useSession();
+  const { acceptTokens, updateUser } = useSession();
   const [step, setStep] = useState<Step>('phone');
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
   const [phone, setPhone] = useState('');
@@ -54,8 +55,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
     setBusy(true);
     setError('');
     try {
-      const { access_token } = await api.verifyOtp(target, code);
-      const who = await acceptToken(access_token);
+      const who = await acceptTokens(await api.verifyOtp(target, code, { device_label: deviceLabel() }));
       if (who.role !== 'customer') return onClose(); // an agent or rider account: the app opens their own home
       if (!who.full_name) {
         setStep('name');
