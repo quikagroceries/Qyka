@@ -1,5 +1,5 @@
 import AddressPicker, { type AddressValue } from '@/components/AddressPicker';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
@@ -9,6 +9,7 @@ import { Avatar, Button, Field } from '@/components/ui';
 import { api, uploadImage } from '@/lib/api';
 import { DEV_TOOLS } from '@/lib/devFlags';
 import { pickPhoto } from '@/lib/pickPhoto';
+import { useSuggestedEmail } from '@/lib/useSuggestedEmail';
 import { useAssignedMarket } from '@/lib/agentData';
 import { isEmail } from '@/lib/validate';
 import { useSession } from '@/lib/session';
@@ -72,36 +73,17 @@ const Label = ({ children }: { children: string }) => <Text className="mb-1.5 ml
  */
 function EmailSection() {
   const { user, refreshUser } = useSession();
-  const [email, setEmail] = useState('');
-  const [fromForm, setFromForm] = useState(false);
+  // What they typed, if anything; until then the address from their registration form is offered.
+  const [typed, setTyped] = useState<string | null>(null);
   const [step, setStep] = useState<'enter' | 'code'>('enter');
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Offer the email from their registration form, if they gave one.
-  useEffect(() => {
-    if (user?.email) return;
-    let alive = true;
-    (async () => {
-      for (const a of user?.applications ?? []) {
-        try {
-          const form = await api.getApplicationForm(a.id);
-          if (form.email && alive) {
-            setEmail((cur) => cur || form.email!);
-            setFromForm(true);
-            return;
-          }
-        } catch {
-          /* an application without a saved form: try the next */
-        }
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [user?.email, user?.applications]);
+  const suggested = useSuggestedEmail(user);
+  const email = typed ?? suggested;
+  const fromForm = typed === null && !!suggested;
 
   if (user?.email) {
     return (
@@ -119,7 +101,7 @@ function EmailSection() {
     setError('');
     try {
       const sent = await api.requestOtp(e, 'email');
-      setEmail(e);
+      setTyped(e);
       if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
@@ -145,10 +127,10 @@ function EmailSection() {
 
   return (
     <View className="gap-2">
-      <Label>Email</Label>
+      <Label>Email · not verified yet</Label>
       {step === 'enter' ? (
         <>
-          <Field value={email} onChangeText={(t) => { setEmail(t); setError(''); setFromForm(false); }} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />
+          <Field value={email} onChangeText={(t) => { setTyped(t); setError(''); }} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />
           <Text className="ml-2 text-xs text-faint">
             {fromForm ? 'This is the email from your registration. ' : ''}We’ll send a 6-digit code to confirm it’s yours.
           </Text>

@@ -22,6 +22,7 @@ import { useWallet, useWalletSync } from '@/lib/wallet';
 import { isHistory } from '@/lib/orderStatus';
 import { hasActiveRole, openApplication, rejectedApplication } from '@/lib/home';
 import { useSession } from '@/lib/session';
+import { useSuggestedEmail } from '@/lib/useSuggestedEmail';
 import { useSignInPrompt } from '@/lib/signInPrompt';
 
 const ICON = {
@@ -142,6 +143,7 @@ function EarnCard({ kind, title, blurb, image, tint }: { kind: 'agent' | 'rider'
 // and the ways to start earning with Qyka.
 export default function AccountView({ fallbackName }: { fallbackName: string }) {
   const { user, guest, signOut, switchRole } = useSession();
+  const suggestedEmail = useSuggestedEmail(user);
   const { language } = useLanguage();
   const router = useRouter();
   const askToSignIn = useSignInPrompt();
@@ -276,7 +278,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         <Animated.View entering={FadeInDown.delay(180).duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
           {[
             user?.phone ? <Row key="phone" icon={ICON.phone} label="Phone" value={user.phone} /> : null,
-            guest ? null : <Row key="email" icon={ICON.mail} label="Email" value={user?.email ?? 'Add your email'} onPress={() => setEditing(true)} />,
+            guest ? null : <Row key="email" icon={ICON.mail} label="Email" value={user?.email ?? (suggestedEmail ? `${suggestedEmail} · not verified` : 'Add your email')} onPress={() => setEditing(true)} />,
             customer ? <Row key="address" icon={ICON.pin} label="Delivery address" value={user?.default_delivery_address ?? 'Not set'} onPress={() => setEditing(true)} /> : null,
             agent && assignedMarket ? <Row key="market" icon={ICON.pin} label="Assigned market" value={assignedMarket} /> : null,
             <Row key="language" icon={ICON.globe} label="Language" value={languageName} onPress={() => setPickingLanguage(true)} />,
