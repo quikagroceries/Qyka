@@ -8,7 +8,7 @@ import { Text } from '@/components/Text';
 import CallScreen from '@/components/customer/CallScreen';
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
 import { Avatar, SafeAreaView } from '@/components/ui';
-import { clockTime, dayLabel } from '@/lib/format';
+import { clockTime, dayLabel, shortId } from '@/lib/format';
 import { api, type ProposedAgent } from '@/lib/api';
 import { isPending, useMessages } from '@/lib/chat';
 import { captureProof } from '@/lib/proof';
@@ -114,11 +114,11 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
             <View className="flex-1">
               <View className="flex-row items-center gap-1">
                 <Text className="shrink text-base font-bold text-ink" numberOfLines={1}>
-                  {other?.full_name || who}
+                  {other?.full_name || (hasProfile ? 'Your agent' : 'Customer')}
                 </Text>
                 {hasProfile ? <Text className="text-xl leading-5 text-brand-orange-dark">›</Text> : null}
               </View>
-              <Text className="text-xs text-muted">{hasProfile ? 'Your agent · tap for profile' : who}</Text>
+              <Text className="text-xs text-muted">{hasProfile ? 'Your agent · tap for profile' : `Customer · Order #${shortId(orderId)}`}</Text>
             </View>
           </Pressable>
           {hasProfile && agent ? (

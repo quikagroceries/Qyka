@@ -156,7 +156,7 @@ function EmailSection() {
 }
 
 /** The form inside the sheet. It mounts when the sheet opens, so it always starts from the saved details. */
-function Form({ onClose }: { onClose: () => void }) {
+function Form({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void }) {
   const { user, updateUser } = useSession();
   const realMarket = useAssignedMarket(user?.role === 'agent');
   const assignedMarket = realMarket;
@@ -185,6 +185,7 @@ function Form({ onClose }: { onClose: () => void }) {
       const photoChanged = avatar !== current;
       const avatarUrl = photoChanged && avatar && !avatar.startsWith('http') ? await uploadImage(avatar) : avatar;
       await updateUser({ full_name: name.trim(), ...(photoChanged ? { avatar_url: avatarUrl } : {}), ...(customer ? { default_delivery_address: place.address.trim() || null, default_delivery_landmark: place.landmark.trim() || null, default_delivery_latitude: place.latitude, default_delivery_longitude: place.longitude } : {}) });
+      onSaved?.();
       onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -257,7 +258,7 @@ function Form({ onClose }: { onClose: () => void }) {
 }
 
 /** Bottom sheet for editing your name and (for customers) your saved delivery address. */
-export default function EditProfileSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export default function EditProfileSheet({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; /** Called after the details are saved (before the sheet closes). */ onSaved?: () => void }) {
   const bottomPad = useSheetBottomPad();
   const { maxHeight, onLayout } = useSheetSpace();
   return (
@@ -269,7 +270,7 @@ export default function EditProfileSheet({ visible, onClose }: { visible: boolea
             <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
             {visible ? (
               <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                <Form onClose={onClose} />
+                <Form onClose={onClose} onSaved={onSaved} />
               </ScrollView>
             ) : null}
           </Animated.View>

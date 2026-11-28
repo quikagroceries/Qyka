@@ -14,6 +14,8 @@ import { Button, Card, Field, Float, ItemArt, SafeAreaView, SectionHeader } from
 import { naira } from '@/lib/format';
 import { parseListLine } from '@/lib/parseListLine';
 import { api } from '@/lib/api';
+import EditProfileSheet from '@/components/EditProfileSheet';
+import { notice } from '@/lib/dialog';
 import { clock, marketOpenNow, useMarkets, usePricing } from '@/lib/catalog';
 import { orderStore } from '@/lib/orderStore';
 import { useSession } from '@/lib/session';
@@ -46,6 +48,7 @@ const MARKET_TILES: { art: ImageSourcePropType; tint: string }[] = [
 export default function NewOrder() {
   const router = useRouter();
   const { user, guest } = useSession();
+  const [askingName, setAskingName] = useState(false);
   const askToSignIn = useSignInPrompt();
   const pricing = usePricing();
   const { markets, loading: marketsLoading, error: marketsError, retry: retryMarkets } = useMarkets();
@@ -98,12 +101,18 @@ export default function NewOrder() {
   const setRow = (i: number, patch: Partial<Row>) => setRows((cur) => cur.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
   // Sends the order to the server, which checks the market is open and works out the deposit. The deposit is paid on the order page.
-  const place = async (signedInJustNow = false) => {
+  const place = async (signedInJustNow = false, nameOk = false) => {
     if (!market) return setStep('market');
     if (filled.length === 0) return setStep('list');
     if (address.trim().length < MIN_ADDRESS) return setStep('address');
     // Guests build their whole order first; a phone number is only asked for here, at the last step, and then the order carries on.
     if (guest && !signedInJustNow) return askToSignIn('We need your number so your agent and rider can reach you.', () => void place(true));
+    // The agent and rider see the customer's name on the order and in the chat, so a signed-in customer must have one.
+    if (!guest && !user?.full_name && !nameOk) {
+      await notice('Add your name first', 'Your agent and rider see it on your order and in your chat.');
+      setAskingName(true);
+      return;
+    }
     setPlacing(true);
     setProblem('');
     try {
@@ -424,6 +433,8 @@ export default function NewOrder() {
           </>
         ) : null}
       </ScrollView>
+      {/* Asked for at the moment it matters: placing the first order. Saving carries straight on with the order. */}
+      <EditProfileSheet visible={askingName} onClose={() => setAskingName(false)} onSaved={() => void place(false, true)} />
     </SafeAreaView>
   );
 }
