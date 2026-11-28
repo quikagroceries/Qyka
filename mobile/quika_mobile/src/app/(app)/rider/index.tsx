@@ -33,7 +33,7 @@ const items = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
 /** A white card in the app's style, with an illustration tile on the left. */
 function InfoCard({ art, tint, label, title, lines, children }: { art: number; tint: string; label: string; title: string; lines?: (string | null | undefined)[]; children?: React.ReactNode }) {
   return (
-    <View className="gap-3 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+    <View className="gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
       <View className="flex-row items-center gap-4">
         <View className={`h-[76px] w-[76px] items-center justify-center rounded-2xl ${tint}`}>
           <Image source={art} resizeMode="contain" className="h-[60px] w-[60px]" />
@@ -133,7 +133,7 @@ function Deliver({
         <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">Photo at the door (required)</Text>
         <GoodsPhotos photos={photos} onChange={onPhotos} place={dropoff} max={3} error={tried && photos.length === 0 ? 'Add a photo at the door to confirm.' : undefined} hint="Take a photo of the order at the customer's door as you hand it over. It shows it was delivered, and when and where." />
       </View>
-      <View className="items-stretch gap-3 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5 shadow-sm">
+      <View className="items-stretch gap-3 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5 ios:shadow-sm">
         <View className="gap-0.5">
           <Text className="text-center text-lg font-extrabold tracking-tight text-ink">Customer&apos;s code</Text>
           <Text className="text-center text-sm leading-5 text-muted">Ask for the 4-digit code on their phone before you hand anything over.</Text>
@@ -149,7 +149,7 @@ function Deliver({
 
 function PoolCard({ job, index, busy, onClaim }: { job: RiderJob; index: number; busy?: boolean; onClaim: () => void }) {
   return (
-    <Animated.View entering={FadeInDown.delay(index * 80).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+    <Animated.View entering={FadeInDown.delay(index * 80).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
       <View className="flex-row items-center gap-4">
         <View className="h-[84px] w-[84px] items-center justify-center rounded-2xl bg-gold/40">
           <Image source={hubArt} resizeMode="contain" className="h-[68px] w-[68px]" />
@@ -308,7 +308,7 @@ export default function Jobs() {
         ) : null}
         {job && handedOver ? (
           <>
-            <View className="items-center gap-1 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+            <View className="items-center gap-1 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
               <View className="mb-1 h-12 w-12 items-center justify-center rounded-full bg-brand-green/20">
                 <Text className="text-2xl font-extrabold text-brand-army">✓</Text>
               </View>

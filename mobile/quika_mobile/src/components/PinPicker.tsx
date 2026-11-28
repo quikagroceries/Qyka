@@ -27,7 +27,7 @@ export default function PinPicker({ visible, start, onConfirm, onClose }: { visi
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
         <View className="flex-row items-center justify-between px-5 py-3">
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-xl text-ink">✕</Text>
           </Pressable>
           <Text className="text-base font-extrabold text-ink">Move the pin to your door</Text>

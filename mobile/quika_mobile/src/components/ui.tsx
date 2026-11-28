@@ -58,7 +58,7 @@ export function Button({
 
 export function Card({ children, className, accent }: { children: ReactNode; className?: string; accent?: boolean }) {
   return (
-    <Animated.View entering={FadeInDown.duration(380)} className={cx('gap-2 rounded-3xl border bg-surface p-5 shadow-sm', accent ? 'border-2 border-brand-orange' : 'border-line', className)}>
+    <Animated.View entering={FadeInDown.duration(380)} className={cx('gap-2 rounded-3xl border bg-surface p-5 ios:shadow-sm', accent ? 'border-2 border-brand-orange' : 'border-line', className)}>
       {children}
     </Animated.View>
   );
@@ -90,7 +90,7 @@ export function Hero({
   children?: ReactNode;
 }) {
   return (
-    <Animated.View entering={FadeInDown.duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface p-6 shadow-sm">
+    <Animated.View entering={FadeInDown.duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface p-6 ios:shadow-sm">
       <View className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-brand-orange/10" />
       <View className="absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-[#F9E0CC]/50" />
       {eyebrow ? (

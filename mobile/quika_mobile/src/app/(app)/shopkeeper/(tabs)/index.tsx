@@ -27,7 +27,7 @@ function OrderCard({ order, lane, index, onOpen }: { order: HubOrder; lane: (typ
     <Animated.View entering={FadeInDown.delay(index * 80).duration(450)}>
       <Pressable
         onPress={onOpen}
-        className={'gap-3 rounded-3xl bg-surface p-4 shadow-sm active:bg-surface-2 ' + (waiting ? 'border-2 border-brand-orange/60' : 'border border-line')}
+        className={'gap-3 rounded-3xl bg-surface p-4 ios:shadow-sm active:bg-surface-2 ' + (waiting ? 'border-2 border-brand-orange/60' : 'border border-line')}
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
         <View className="flex-row items-center gap-4">
           <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${lane.tint}`}>
@@ -178,7 +178,7 @@ export default function HubHome() {
               <Text className="text-lg font-extrabold tracking-tight text-ink">Handed over</Text>
               <Text className="text-sm text-muted">Out for delivery. Your fee lands once each customer confirms.</Text>
             </View>
-            <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+            <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
               {handed.map((h, i) => (
                 <View key={h.id} className={'flex-row items-center gap-3 px-4 py-3.5 ' + (i > 0 ? 'border-t border-dashed border-line-strong' : '')}>
                   <View className="h-10 w-10 items-center justify-center rounded-2xl bg-brand-green/15">

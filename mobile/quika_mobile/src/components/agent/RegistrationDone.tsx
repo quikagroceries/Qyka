@@ -27,7 +27,7 @@ export default function RegistrationDone({ name, assignLine, onExit }: { name: s
           </Animated.View>
         </View>
 
-        <Animated.View entering={FadeInDown.delay(150).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+        <Animated.View entering={FadeInDown.delay(150).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
           {[
             ['1', 'We check your documents', 'Your ID, address proof and selfie are reviewed.'],
             ['2', 'We call your guarantors', 'The Qyka team phones both of them to confirm their details and consent. You don’t need to do anything.'],

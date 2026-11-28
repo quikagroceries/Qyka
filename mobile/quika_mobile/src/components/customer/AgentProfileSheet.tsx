@@ -36,7 +36,7 @@ function Reviews({ name, onBack }: { name: string; onBack: () => void }) {
   return (
     <View>
       <View className="mt-3 flex-row items-center justify-between">
-        <Pressable onPress={onBack} hitSlop={10} accessibilityLabel="Back to profile" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+        <Pressable onPress={onBack} hitSlop={10} accessibilityLabel="Back to profile" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
           <Text className="text-2xl text-ink">‹</Text>
         </Pressable>
         <View className="items-center">
@@ -47,7 +47,7 @@ function Reviews({ name, onBack }: { name: string; onBack: () => void }) {
       </View>
 
       <ScrollView style={{ maxHeight: height * 0.68 }} contentContainerClassName="gap-3 pb-4 pt-4" showsVerticalScrollIndicator={false}>
-        <View className="flex-row items-center gap-5 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+        <View className="flex-row items-center gap-5 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
           <View className="items-center gap-1">
             <Text className="text-[44px] font-extrabold leading-[48px] text-brand-orange-dark">{p.rating}</Text>
             <Stars n={5} />
@@ -152,7 +152,7 @@ export default function AgentProfileSheet({ person, visible, onClose, onChat }: 
                   </View>
                 </View>
 
-                <View className="mt-4 flex-row items-center rounded-3xl border border-line bg-surface py-4 shadow-sm">
+                <View className="mt-4 flex-row items-center rounded-3xl border border-line bg-surface py-4 ios:shadow-sm">
                   <View className="flex-1 items-center gap-0.5">
                     <Text className="text-2xl font-extrabold text-ink">{p.ordersDone}</Text>
                     <Text className="text-[11px] font-semibold text-muted">Orders done</Text>

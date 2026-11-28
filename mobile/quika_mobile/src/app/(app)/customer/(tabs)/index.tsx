@@ -117,7 +117,7 @@ function TrackList() {
             <Animated.View key={o.id} entering={FadeInDown.delay(i * 80).duration(450)}>
               <Pressable
                 onPress={() => router.push(`/customer/orders/${o.id}`)}
-                className="gap-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-sm active:bg-surface-2"
+                className="gap-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
                 style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <View className="flex-row items-center gap-4">
                   <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${tint}`}>

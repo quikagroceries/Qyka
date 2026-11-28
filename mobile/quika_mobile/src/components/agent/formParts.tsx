@@ -20,7 +20,7 @@ export function FormField({ label, error, hint, children }: { label: string; err
 /** A white section card with a title, like the cards across the app. */
 export function FormCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <View className="gap-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+    <View className="gap-4 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
       <View className="gap-0.5">
         <Text className="text-lg font-extrabold tracking-tight text-ink">{title}</Text>
         {subtitle ? <Text className="text-sm leading-5 text-muted">{subtitle}</Text> : null}
@@ -107,7 +107,7 @@ export function UploadField({
 /** A read-then-accept block: the text, and a checkbox row to agree to it. */
 export function AgreeCard({ title, children, label, checked, onToggle, error }: { title: string; children: ReactNode; label: string; checked: boolean; onToggle: () => void; error?: string }) {
   return (
-    <View className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+    <View className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
       <Text className="text-lg font-extrabold tracking-tight text-ink">{title}</Text>
       <View className="gap-2">{children}</View>
       <Checkbox label={label} checked={checked} onToggle={onToggle} error={error} />

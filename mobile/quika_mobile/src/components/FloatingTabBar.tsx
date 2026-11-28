@@ -31,7 +31,7 @@ export default function FloatingTabBar({ state, descriptors, emitter, navigateTo
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: Math.max(insets.bottom, 12), paddingHorizontal: 20 }}>
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: Math.max(insets.bottom, 12) + 14, paddingHorizontal: 20 }}>
       <View
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         className="flex-row items-center rounded-full border border-line"

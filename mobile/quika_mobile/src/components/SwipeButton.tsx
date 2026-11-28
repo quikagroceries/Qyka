@@ -68,7 +68,7 @@ export default function SwipeButton({ label, onComplete }: { label: string; onCo
       <Animated.View
         {...pan.panHandlers}
         style={[knob, { position: 'absolute', left: PAD, top: PAD, width: KNOB, height: KNOB }]}
-        className="items-center justify-center rounded-full bg-surface shadow-sm">
+        className="items-center justify-center rounded-full bg-surface ios:shadow-sm">
         <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
           <Path d="M5 12h14M13 6l6 6-6 6" stroke="#D9702F" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>

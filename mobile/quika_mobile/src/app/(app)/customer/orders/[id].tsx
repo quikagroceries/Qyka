@@ -313,7 +313,7 @@ export default function CustomerOrderScreen() {
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))}
             hitSlop={10}
             accessibilityLabel="Back"
-            className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+            className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <OrderIdChip id={order.id} />

@@ -85,7 +85,7 @@ export default function HubOrderScreen() {
         <OrderBackdrop />
         <ScrollView contentContainerClassName="gap-5 px-5 pb-10 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-            <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+            <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
               <Text className="text-2xl text-ink">‹</Text>
             </Pressable>
             <OrderIdChip id={order.id} />

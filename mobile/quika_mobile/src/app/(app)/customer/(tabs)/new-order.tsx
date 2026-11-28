@@ -152,7 +152,7 @@ export default function NewOrder() {
   const Top = (
     <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
       {step !== 'list' ? (
-        <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+        <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
           <Text className="text-2xl text-ink">‹</Text>
         </Pressable>
       ) : (
@@ -334,7 +334,7 @@ export default function NewOrder() {
                       setMarket(m);
                       setStep('address');
                     }}
-                    className={'flex-row items-center gap-4 overflow-hidden rounded-3xl bg-surface p-4 shadow-sm active:bg-surface-2 ' + (selected ? 'border-2 border-brand-orange' : 'border border-line') + (open ? '' : ' opacity-60')}
+                    className={'flex-row items-center gap-4 overflow-hidden rounded-3xl bg-surface p-4 ios:shadow-sm active:bg-surface-2 ' + (selected ? 'border-2 border-brand-orange' : 'border border-line') + (open ? '' : ' opacity-60')}
                     style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                     <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${tile.tint}`}>
                       <Image source={tile.art} resizeMode="contain" className="h-[68px] w-[68px]" />

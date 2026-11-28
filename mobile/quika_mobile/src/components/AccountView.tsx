@@ -79,7 +79,7 @@ function ApplyCard({ title, blurb, image, tint, onPress }: { title: string; blur
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-4 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-sm active:bg-surface-2"
+      className="flex-row items-center gap-4 overflow-hidden rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <View className={`h-[72px] w-[72px] items-center justify-center rounded-2xl ${tint}`}>
         <Image source={image} resizeMode="contain" className="h-[58px] w-[58px]" />
@@ -114,7 +114,7 @@ function EarnCard({ kind, title, blurb, image, tint }: { kind: 'agent' | 'rider'
       changes_requested: { badge: 'Needs changes', text: open.review_note ? `We need you to fix something: ${open.review_note}` : 'We need you to change something before we can approve you.', cta: 'Edit and send again', go: apply },
     }[open.status as 'draft' | 'pending' | 'changes_requested'];
     return (
-      <View className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 shadow-sm">
+      <View className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 ios:shadow-sm">
         <View className="flex-row items-center justify-between gap-2">
           <Text className="text-lg font-extrabold tracking-tight text-ink">{kind === 'agent' ? 'Agent' : 'Rider'} application</Text>
           <View className="rounded-full bg-brand-orange/15 px-2.5 py-0.5">
@@ -181,7 +181,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         <EmailReminder />
 
         {guest ? null : (
-          <Animated.View entering={FadeInDown.delay(60).duration(450)} className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(60).duration(450)} className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
             <Pressable onPress={() => setEditing(true)} accessibilityRole="button" accessibilityLabel="Change profile photo" className="rounded-full bg-brand-orange/15 p-1.5">
               <Avatar uri={user?.avatar_url} name={name} className="h-[68px] w-[68px]" />
               <View className="absolute -bottom-0.5 -right-0.5 h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-brand-orange">
@@ -215,7 +215,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         )}
 
         {guest ? (
-          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border-2 border-brand-orange bg-surface p-5 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border-2 border-brand-orange bg-surface p-5 ios:shadow-sm">
             <View className="items-center">
               <Image source={require('../../assets/illustrations/phone-shopping-list.webp')} resizeMode="contain" style={{ width: 150, height: 110 }} />
             </View>
@@ -226,7 +226,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         ) : null}
 
         {canSwitch ? (
-          <Animated.View entering={FadeInDown.delay(100).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(100).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
             <View className="gap-0.5">
               <Text className="text-base font-extrabold tracking-tight text-ink">{agent ? 'You’re working as an agent' : 'You’re shopping as a customer'}</Text>
               <Text className="text-sm leading-5 text-muted">{agent ? 'Switch to place your own orders.' : 'Switch to pick up orders as a Qyka agent.'}</Text>
@@ -278,7 +278,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
           />
         ) : null}
 
-        <Animated.View entering={FadeInDown.delay(180).duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+        <Animated.View entering={FadeInDown.delay(180).duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
           {[
             user?.phone ? <Row key="phone" icon={ICON.phone} label="Phone" value={user.phone} /> : null,
             guest ? null : <Row key="email" icon={ICON.mail} label="Email" value={user?.email ?? (suggestedEmail ? `${suggestedEmail} · not verified` : 'Add your email')} onPress={() => setEditing(true)} />,

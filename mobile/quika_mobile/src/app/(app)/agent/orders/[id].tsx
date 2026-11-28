@@ -372,7 +372,7 @@ export default function AgentOrderScreen() {
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-10 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <OrderIdChip id={order.id} />
@@ -430,7 +430,7 @@ export default function AgentOrderScreen() {
         {status === 'agent_assigned' || status === 'shopping' ? (
           <Pressable
             onPress={() => router.push(`/agent/chat/${order.id}`)}
-            className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 shadow-sm active:bg-surface-2"
+            className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <View className="h-11 w-11 items-center justify-center rounded-2xl bg-brand-orange/15">
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#D9702F" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

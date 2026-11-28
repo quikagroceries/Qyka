@@ -83,7 +83,7 @@ export default function EarningsView({ subtitle, unit = 'deliveries', live }: { 
             days.map((day, di) => (
               <Animated.View key={day.label} entering={FadeInDown.delay(di * 80).duration(450)} className="gap-2">
                 <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">{day.label}</Text>
-                <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+                <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
                   {day.rows.map((r, i) => (
                     <View key={r.id} className={'flex-row items-center gap-3 px-4 py-3.5 ' + (i > 0 ? 'border-t border-dashed border-line-strong' : '')}>
                       <View className="h-12 w-12 items-center justify-center rounded-2xl bg-brand-green/15">

@@ -55,7 +55,7 @@ export default function Payouts() {
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-12 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <View className="h-11 w-11" />
@@ -76,7 +76,7 @@ export default function Payouts() {
               </Text>
             </Animated.View>
 
-            <Animated.View entering={FadeInDown.delay(110).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+            <Animated.View entering={FadeInDown.delay(110).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
               <View className="flex-row items-center justify-between">
                 <Text className="text-lg font-extrabold tracking-tight text-ink">Bank account</Text>
                 {summary.account && !editing ? (
@@ -104,7 +104,7 @@ export default function Payouts() {
             </Animated.View>
 
             {summary.account && !editing ? (
-              <Animated.View entering={FadeInDown.delay(160).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+              <Animated.View entering={FadeInDown.delay(160).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
                 <Text className="text-lg font-extrabold tracking-tight text-ink">Withdraw</Text>
                 <Field value={amount} onChangeText={(t) => setAmount(t.replace(/\D/g, ''))} placeholder="Amount in ₦" keyboardType="number-pad" />
                 <View className="flex-row flex-wrap gap-2">
@@ -132,7 +132,7 @@ export default function Payouts() {
                 days.map((day) => (
                   <View key={day.label} className="gap-2">
                     <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">{day.label}</Text>
-                    <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+                    <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
                       {day.rows.map((p, i) => {
                         const st = STATUS_LABEL[p.status] ?? { text: p.status, tone: 'wait' as const };
                         return (

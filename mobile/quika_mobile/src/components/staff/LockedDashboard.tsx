@@ -110,7 +110,7 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
           </Text>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(80).duration(400)} className="gap-3 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5 shadow-sm">
+        <Animated.View entering={FadeInDown.delay(80).duration(400)} className="gap-3 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5 ios:shadow-sm">
           <Text className="text-xl font-extrabold tracking-tight text-ink">{card.title}</Text>
           <Text className="text-sm leading-5 text-muted">{card.body}</Text>
           {'note' in card && card.note ? (

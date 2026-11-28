@@ -101,7 +101,7 @@ export default function Wallet() {
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-12 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <View className="h-11 w-11" />
@@ -115,7 +115,7 @@ export default function Wallet() {
           <Text className="text-xs leading-4 text-ink/70">Used when you pay for an order. A cancelled order&apos;s deposit comes back here.</Text>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+        <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
           <Text className="text-lg font-extrabold tracking-tight text-ink">Add money</Text>
           <Field value={amount} onChangeText={(t) => setAmount(t.replace(/\D/g, ''))} placeholder="Amount in ₦" keyboardType="number-pad" />
           <View className="flex-row flex-wrap gap-2">
@@ -151,7 +151,7 @@ export default function Wallet() {
           {days.map((day, di) => (
             <Animated.View key={day.label} entering={FadeInDown.delay(di * 60).duration(400)} className="gap-2">
               <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">{day.label}</Text>
-              <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+              <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
                 {day.rows.map((e, i) => {
                   const credit = e.direction === 'credit';
                   const body = (

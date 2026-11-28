@@ -44,7 +44,7 @@ export default function Welcome() {
       <ScrollView contentContainerClassName="gap-5 px-5 pb-8 pt-6" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(500)} className="flex-row items-center justify-between">
           {router.canGoBack() || !justSignedOut ? (
-            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/intro'))} hitSlop={10} className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/intro'))} hitSlop={10} className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
               <Text className="text-2xl text-ink">‹</Text>
             </Pressable>
           ) : (
@@ -66,7 +66,7 @@ export default function Welcome() {
           <Animated.View key={r.role} entering={FadeInDown.delay(250 + i * 120).duration(500)}>
             <Pressable
               onPress={() => (r.role === 'customer' ? continueAsGuest() : router.push({ pathname: '/sign-in', params: { role: r.role } }))}
-              className="flex-row items-center gap-4 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-sm active:bg-surface-2"
+              className="flex-row items-center gap-4 overflow-hidden rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
               style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
               <View className={`h-[92px] w-[92px] items-center justify-center rounded-2xl ${r.tint}`}>
                 <Image source={r.image} resizeMode="contain" className="h-[76px] w-[76px]" />
