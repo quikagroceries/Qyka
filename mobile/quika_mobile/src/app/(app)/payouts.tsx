@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
+import BankPicker from '@/components/BankPicker';
 import { api, type Bank } from '@/lib/api';
 import { clockTime, dayLabel, errMsg, naira } from '@/lib/format';
 import { STATUS_LABEL, usePayouts } from '@/lib/payouts';
@@ -163,24 +164,10 @@ export default function Payouts() {
 
 /** Pick a bank and type the account number. The server looks up the account name, which is shown back once saved. */
 function AccountForm({ onSaved, onCancel }: { onSaved: () => void | Promise<void>; onCancel?: () => void }) {
-  const [banks, setBanks] = useState<Bank[] | null>(null);
   const [bank, setBank] = useState<Bank | null>(null);
   const [number, setNumber] = useState('');
-  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-
-  const openPicker = async () => {
-    setPicking(true);
-    if (!banks) {
-      try {
-        setBanks(await api.payoutBanks());
-      } catch (e) {
-        setProblem(errMsg(e));
-        setPicking(false);
-      }
-    }
-  };
 
   const save = async () => {
     if (!bank) return setProblem('Choose your bank.');
@@ -199,36 +186,12 @@ function AccountForm({ onSaved, onCancel }: { onSaved: () => void | Promise<void
 
   return (
     <View className="gap-3">
-      <Pressable onPress={openPicker} className="flex-row items-center justify-between rounded-full border border-line bg-surface px-5 py-4 active:bg-sunken">
-        <Text className={bank ? 'text-base text-ink' : 'text-base text-faint'}>{bank ? bank.name : 'Choose your bank'}</Text>
-        <Text className="text-muted">▾</Text>
-      </Pressable>
+      <BankPicker value={bank?.code ?? ''} onChange={setBank} placeholder="Choose your bank" />
       <Field value={number} onChangeText={(t) => setNumber(t.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit account number" keyboardType="number-pad" />
       {problem ? <Text className="text-sm font-semibold text-red-700">{problem}</Text> : null}
       <Button label="Save account" busy={busy} onPress={save} />
       {onCancel ? <Button label="Cancel" variant="outline" onPress={onCancel} /> : null}
 
-      <Modal visible={picking} transparent animationType="slide" onRequestClose={() => setPicking(false)}>
-        <Pressable onPress={() => setPicking(false)} className="flex-1 justify-end bg-black/40">
-          <View className="max-h-[70%] rounded-t-3xl bg-canvas px-5 pb-8 pt-4">
-            <Text className="mb-2 text-lg font-extrabold text-ink">Choose your bank</Text>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {(banks ?? []).map((b) => (
-                <Pressable
-                  key={b.code}
-                  onPress={() => {
-                    setBank(b);
-                    setPicking(false);
-                  }}
-                  className="border-b border-line py-3.5 active:bg-sunken">
-                  <Text className="text-base text-ink">{b.name}</Text>
-                </Pressable>
-              ))}
-              {!banks ? <Text className="py-6 text-center text-muted">Loading…</Text> : null}
-            </ScrollView>
-          </View>
-        </Pressable>
-      </Modal>
     </View>
   );
 }

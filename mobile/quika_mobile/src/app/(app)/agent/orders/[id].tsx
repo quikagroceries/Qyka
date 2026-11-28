@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import BankPicker from '@/components/BankPicker';
 import { Text } from '@/components/Text';
 
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -316,7 +317,7 @@ export default function AgentOrderScreen() {
     setNeedsApproval(false);
     const acct = account.replace(/\D/g, '');
     if (acct.length !== 10) return setProblem("Enter the stall owner's 10-digit account number.");
-    if (!bankCode.trim()) return setProblem('Enter the stall owner’s bank code.');
+    if (!bankCode.trim()) return setProblem('Choose the stall owner’s bank.');
     if (selectedItems.some((it) => !(Number(prices[it.id]) > 0))) return setProblem('Enter the price you paid for each item.');
     if (photos.length === 0) return setTriedPay(true);
     setBusy(true);
@@ -554,7 +555,7 @@ export default function AgentOrderScreen() {
               </View>
             ) : null}
             <Field placeholder="Vendor account number" value={account} onChangeText={(t) => setAccount(t.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad" maxLength={10} />
-            <Field placeholder="Bank code (e.g. 999992 for OPay)" value={bankCode} onChangeText={(t) => setBankCode(t.replace(/\D/g, ''))} keyboardType="number-pad" />
+            <BankPicker value={bankCode} onChange={(b) => setBankCode(b.code)} placeholder="Stall owner's bank" />
 
             <View className="gap-2 border-t border-line pt-3">
               {selectedItems.map((it) => (
