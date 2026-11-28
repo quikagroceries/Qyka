@@ -1,7 +1,7 @@
 import AddressPicker, { type AddressValue } from '@/components/AddressPicker';
 import { useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
@@ -10,6 +10,7 @@ import MarketChangeSection from '@/components/agent/MarketChangeSection';
 import { api, uploadImage } from '@/lib/api';
 import { DEV_TOOLS } from '@/lib/devFlags';
 import { pickPhoto } from '@/lib/pickPhoto';
+import { useSheetSpace } from '@/lib/useSheetSpace';
 import { useSuggestedEmail } from '@/lib/useSuggestedEmail';
 import { useAssignedMarket } from '@/lib/agentData';
 import { isEmail } from '@/lib/validate';
@@ -256,16 +257,16 @@ function Form({ onClose }: { onClose: () => void }) {
 
 /** Bottom sheet for editing your name and (for customers) your saved delivery address. */
 export default function EditProfileSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { height } = useWindowDimensions();
+  const { maxHeight, onLayout } = useSheetSpace();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={onLayout} className="flex-1">
         <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
           <Animated.View entering={SlideInDown.duration(320)} className="gap-4 rounded-t-[32px] bg-canvas px-5 pb-10 pt-3">
             <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
             {visible ? (
-              <ScrollView style={{ maxHeight: height * 0.78 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <Form onClose={onClose} />
               </ScrollView>
             ) : null}
