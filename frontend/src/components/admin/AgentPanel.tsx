@@ -22,6 +22,7 @@ export default function AgentPanel({ userId, onClose, onChanged }: { userId: str
   const [agent, setAgent] = useState<any>(null);
   const [account, setAccount] = useState<any>(null); // the generic user record UserAdminActions edits
   const [note, setNote] = useState("");
+  const [pauseNote, setPauseNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -113,6 +114,37 @@ export default function AgentPanel({ userId, onClose, onChanged }: { userId: str
               )}
             </div>
           </div>
+
+          {/* The agent role itself: pausing it is separate from suspending the whole account. */}
+          {(() => {
+            const grant = account?.roles?.find((g: any) => g.role === "agent");
+            if (!grant) return null;
+            const paused = grant.status === "suspended";
+            return (
+              <div className="rounded-2xl bg-sunken-2/70 p-4">
+                <p className="font-bold text-ink">Agent role {paused && <span className="ml-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-bold text-red-700">Paused</span>}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {paused
+                    ? "Paused: they can't be given or work orders. The rest of their account (shopping as a customer) still works."
+                    : "Pausing stops every agent action straight away, even on a phone that's already signed in, and takes them out of order matching. It's reversible."}
+                </p>
+                {!paused && (
+                  <Input className="mt-3" placeholder="Why? (required, they may be told)" value={pauseNote} onChange={(e) => setPauseNote(e.target.value)} maxLength={300} />
+                )}
+                <div className="mt-2">
+                  {paused ? (
+                    <Button variant="neutral" busy={busy} onClick={() => run(() => api.reactivateRole(userId, "agent"), "Agent role restored.", false)}>
+                      Restore agent role
+                    </Button>
+                  ) : (
+                    <Button variant="neutral" busy={busy} disabled={pauseNote.trim().length < 3} onClick={() => run(async () => { await api.suspendRole(userId, "agent", pauseNote.trim()); setPauseNote(""); }, "Agent role paused.", false)}>
+                      Pause agent role
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Control */}
           <div>

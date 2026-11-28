@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Icon from "@/components/ui/Icon";
 
 // One reusable focused-modal shell: blurred/dimmed backdrop, bottom sheet on
@@ -9,7 +10,14 @@ import Icon from "@/components/ui/Icon";
 // closeable via an explicit in-modal action (e.g. the agent-selection
 // modal, which must be resolved via Accept/See another, not dismissed) -
 // when provided, backdrop click and Escape both dismiss.
+//
+// It is drawn straight into <body> (a portal), not where it's used: the page
+// content animates in with a transform, and a `position: fixed` element inside
+// a transformed ancestor is positioned against THAT, not the screen - so a tall
+// dialog got centred on the (taller) page and its buttons landed below the fold.
 function Modal({ open, onClose, title, children, className = "" }: any) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   useEffect(() => {
     if (!open || !onClose) return;
     function handleKey(e) {
@@ -19,9 +27,9 @@ function Modal({ open, onClose, title, children, className = "" }: any) {
     return () => document.removeEventListener("keydown", handleKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-[1900] flex items-end justify-center bg-ink/50 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
@@ -49,7 +57,8 @@ function Modal({ open, onClose, title, children, className = "" }: any) {
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

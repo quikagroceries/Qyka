@@ -357,7 +357,9 @@ async def list_users(
             "full_name": u.full_name,
             "email": u.email,
             "phone": u.phone,
-            "role": u.active_role.value,
+            # The job they hold (an agent stays "agent" while they have the customer app open).
+            "role": roles.primary_role({UserRole(g["role"]) for g in roles_by_user.get(u.id, [])}, u.active_role).value,
+            "active_role": u.active_role.value,
             "roles": roles_by_user.get(u.id, []),
             "status": u.status.value,
             "is_email_verified": u.is_email_verified,

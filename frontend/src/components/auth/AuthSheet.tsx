@@ -126,7 +126,7 @@ export default function AuthSheet({
     setBusy(true);
     try {
       const data = await api.verifyOtp(identifier, code);
-      handleLoggedIn(data.access_token);
+      handleLoggedIn(data.access_token, data.refresh_token);
       const me = await api.me();
       await finishWithUser(me);
     } catch {
@@ -140,7 +140,7 @@ export default function AuthSheet({
     setBusy(true);
     try {
       const data = await api.googleAuth(credential);
-      handleLoggedIn(data.access_token);
+      handleLoggedIn(data.access_token, data.refresh_token);
       const me = await api.me();
       await finishWithUser(me);
     } catch {

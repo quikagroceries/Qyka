@@ -535,17 +535,16 @@ async def get_user_detail(db: AsyncSession, *, user_id: uuid.UUID) -> dict:
     )
     orders = orders_result.scalars().all()
 
+    grants = [g for g in await roles.grants_for(db, user.id) if g.status is not GrantStatus.REVOKED]
     return {
         "id": str(user.id),
         "full_name": user.full_name,
         "email": user.email,
         "phone": user.phone,
-        "role": user.active_role.value,
-        "roles": [
-            {"role": g.role.value, "status": g.status.value}
-            for g in await roles.grants_for(db, user.id)
-            if g.status is not GrantStatus.REVOKED
-        ],
+        # What this account IS (the job they hold), not which app they have open.
+        "role": roles.primary_role({g.role for g in grants}, user.active_role).value,
+        "active_role": user.active_role.value,
+        "roles": [{"role": g.role.value, "status": g.status.value} for g in grants],
         "status": user.status.value,
         "is_email_verified": user.is_email_verified,
         "is_phone_verified": user.is_phone_verified,

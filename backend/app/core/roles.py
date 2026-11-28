@@ -70,6 +70,16 @@ async def has_active(db: AsyncSession, user: User, role: UserRole) -> bool:
     return role in await active_roles(db, user.id)
 
 
+def primary_role(held: set[UserRole], fallback: UserRole = UserRole.CUSTOMER) -> UserRole:
+    """The one role that describes an account to an admin: the job they hold
+    (an agent is an agent even while they have the customer app open), else
+    customer. Not "which app is open" - that is users.active_role."""
+    for role in (UserRole.ADMIN, UserRole.AGENT, UserRole.RIDER, UserRole.SHOPKEEPER, UserRole.CUSTOMER):
+        if role in held:
+            return role
+    return fallback
+
+
 async def staff_role(db: AsyncSession, user: User) -> UserRole | None:
     """The one staff role (agent, rider or shopkeeper) this person works in,
     if any. Policy allows at most one, so there is no ambiguity."""

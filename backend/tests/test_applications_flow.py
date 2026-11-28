@@ -131,6 +131,7 @@ async def test_the_websites_one_step_application_still_goes_straight_to_review(c
     market_id = await _market(db_session_factory)
     r = await client.post("/agent-applications", headers=h, json={"market_id": str(market_id), "note": "I run a stall"})
     assert r.status_code == 201 and r.json()["status"] == "pending"
+    assert r.json()["has_form"] is False                                          # nothing but the summary to go on
 
 
 # --- the saved form is private ---------------------------------------------------------------
@@ -365,6 +366,7 @@ async def test_admins_see_the_form_and_documents_but_never_drafts(client, db_ses
 
     listed = (await client.get("/agent-applications", headers=owner)).json()
     assert [a["id"] for a in listed] == [app_id]                                  # the draft isn't there
+    assert listed[0]["has_form"] is True                                          # there is a form to review
 
     detail = (await client.get(f"/agent-applications/{app_id}", headers=owner)).json()
     assert detail["form"]["nin"] == "12345678901" and detail["application"]["status"] == "pending"

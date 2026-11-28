@@ -4,7 +4,7 @@ import StatTile from "@/components/ui/StatTile";
 import SectionHeader from "@/components/ui/SectionHeader";
 import { usePageSearch } from "@/components/layout/PageSearchContext";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
-import ApplicationCard from "@/components/admin/ApplicationCard";
+import ApplicationsSection from "@/components/admin/ApplicationsSection";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import Button from "@/components/ui/Button";
@@ -32,7 +32,7 @@ function joined(iso?: string) {
 }
 
 function AdminRiders() {
-  const [applications, setApplications] = useState<any>(null);
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [riders, setRiders] = useState<any>(null);
   const [markets, setMarkets] = useState<any[]>([]);
   const [busyId, setBusyId] = useState<any>(null);
@@ -41,12 +41,10 @@ function AdminRiders() {
 
   async function refresh() {
     try {
-      const [apps, riderList, marketList] = await Promise.all([
-        api.getAgentApplications("pending", "rider"),
+      const [riderList, marketList] = await Promise.all([
         api.listRiders(),
         api.getAllMarkets(),
       ]);
-      setApplications(apps);
       setRiders(riderList);
       setMarkets(marketList);
       setError("");
@@ -56,19 +54,6 @@ function AdminRiders() {
   }
 
   usePolling(refresh, POLL_MS);
-
-  async function handleDecide(applicationId, decision) {
-    setError(""); setBusyId(applicationId);
-    try {
-      if (decision === "approve") await api.approveAgentApplication(applicationId);
-      else await api.rejectAgentApplication(applicationId);
-      await refresh();
-    } catch (e) {
-      setError("Could not " + decision + ": " + e.message);
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   async function giveLogin(rider) {
     setError(""); setBusyId(rider.id);
@@ -123,7 +108,7 @@ function AdminRiders() {
     <div>
       <AdminPageHeader icon="bike" section="People" title="Riders" description="Approve rider applicants and keep track of who&apos;s on the roster.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatTile label="Pending applications" value={applications?.length ?? "—"} />
+          <StatTile label="Applications waiting" value={pendingCount ?? "—"} />
           <StatTile label="Riders" value={riders?.length ?? "—"} />
           <StatTile label="Active" value={riders ? riders.filter((r) => r.status === "active").length : "—"} tone="green" />
           <StatTile label="Suspended" value={riders ? riders.filter((r) => r.status === "suspended").length : "—"} />
@@ -132,26 +117,15 @@ function AdminRiders() {
 
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
-      <SectionHeader icon="flag" title="Pending applications" subtitle="From the website's For Riders page. Call to vet them, then approve or reject." className="mb-3" />
-      {applications === null ? (
-        <div className="mb-8 space-y-2">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
-      ) : applications.length === 0 ? (
-        <div className="mb-8">
-          <EmptyState icon="bike" title="Nothing pending" subtitle="New rider applications will show up here." />
-        </div>
-      ) : (
-        <div className="mb-8 space-y-2">
-          {applications.map((a) => (
-            <ApplicationCard
-              key={a.id}
-              app={a}
-              place={[a.area, marketName(a.market_id)].filter(Boolean).join(" · ")}
-              busy={busyId === a.id}
-              onDecide={handleDecide}
-            />
-          ))}
-        </div>
-      )}
+      <ApplicationsSection
+        kind="rider"
+        markets={markets}
+        icon="bike"
+        title="Applications"
+        subtitle="Open one to see their ID, vehicle photos and guarantors before you decide. Approving gives them a rider login."
+        onPendingCount={setPendingCount}
+        onChanged={refresh}
+      />
 
       <SectionHeader icon="bike" title="All riders" subtitle="Coverage, vehicle and status. Suspend anyone who shouldn't get work." className="mb-3" />
       {riders === null ? (

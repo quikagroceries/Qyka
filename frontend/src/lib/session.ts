@@ -12,6 +12,9 @@
 export type Realm = "admin" | "customer";
 
 const CUSTOMER_KEY = "qyka_token";
+// The customer app's refresh token (see lib/api.ts): the access token lasts minutes, this keeps people signed in.
+// Admins have no refresh token: their password sign-in lasts an hour and then asks again.
+const REFRESH_KEY = "qyka_refresh";
 const ADMIN_KEY = "qyka_admin_token";
 
 // /admin/* and the hidden admin sign-in page, which is a single 64-character
@@ -42,9 +45,27 @@ export function saveToken(realm: Realm, token: string): void {
   store(realm).setItem(realm === "admin" ? ADMIN_KEY : CUSTOMER_KEY, token);
 }
 
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(REFRESH_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveRefreshToken(token: string | null | undefined): void {
+  try {
+    if (token) window.localStorage.setItem(REFRESH_KEY, token);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function clearToken(realm: Realm): void {
   try {
     store(realm).removeItem(realm === "admin" ? ADMIN_KEY : CUSTOMER_KEY);
+    if (realm === "customer") window.localStorage.removeItem(REFRESH_KEY);
   } catch {
     /* storage unavailable */
   }

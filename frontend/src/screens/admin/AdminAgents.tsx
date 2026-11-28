@@ -6,7 +6,7 @@ import { usePageSearch } from "@/components/layout/PageSearchContext";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import ApplicationCard from "@/components/admin/ApplicationCard";
+import ApplicationsSection from "@/components/admin/ApplicationsSection";
 import AgentPanel from "@/components/admin/AgentPanel";
 import EmptyState from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
@@ -16,22 +16,19 @@ import { usePolling } from "@/lib/usePolling";
 const POLL_MS = 20000;
 
 function AdminAgents() {
-  const [applications, setApplications] = useState<any>(null);
+  const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [agents, setAgents] = useState<any>(null);
   const [markets, setMarkets] = useState<any[]>([]);
-  const [busyId, setBusyId] = useState<any>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const search = usePageSearch("Search agents…");
 
   async function refresh() {
     try {
-      const [apps, agentList, marketList] = await Promise.all([
-        api.getAgentApplications("pending", "agent"),
+      const [agentList, marketList] = await Promise.all([
         api.listAgents(),
         api.getAllMarkets(),
       ]);
-      setApplications(apps);
       setAgents(agentList);
       setMarkets(marketList);
       setError("");
@@ -42,30 +39,13 @@ function AdminAgents() {
 
   usePolling(refresh, POLL_MS);
 
-  async function handleDecide(applicationId, decision) {
-    setError(""); setBusyId(applicationId);
-    try {
-      if (decision === "approve") await api.approveAgentApplication(applicationId);
-      else if (decision === "approve_verify") {
-        // Approve first (it creates the agent), then record the ID check.
-        const approved: any = await api.approveAgentApplication(applicationId);
-        await api.verifyAgent(approved.user_id, "Verified when approved");
-      } else await api.rejectAgentApplication(applicationId);
-      await refresh();
-    } catch (e) {
-      setError("Could not " + decision + ": " + e.message);
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   const marketName = (id) => markets.find((m) => m.id === id)?.name || (id ? id.slice(0, 8) + "…" : "—");
 
   return (
     <div>
       <AdminPageHeader icon="user" section="People" title="Agents" description="Approve applicants and see who&apos;s covering each market.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <StatTile label="Pending applications" value={applications?.length ?? "—"} />
+          <StatTile label="Applications waiting" value={pendingCount ?? "—"} />
           <StatTile label="Agents" value={agents?.length ?? "—"} />
           <StatTile label="Not verified" value={agents ? agents.filter((a) => !a.verified).length : "—"} />
           <StatTile label="Available now" value={agents ? agents.filter((a) => a.on_duty && a.is_available).length : "—"} tone="green" />
@@ -75,20 +55,16 @@ function AdminAgents() {
 
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
-      <SectionHeader icon="flag" title="Pending applications" subtitle="From the website and from customers in the app. Approving makes their phone number an agent account." className="mb-3" />
-      {applications === null ? (
-        <div className="mb-8 space-y-2">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
-      ) : applications.length === 0 ? (
-        <div className="mb-8">
-          <EmptyState icon="user" title="Nothing pending" subtitle="New agent applications will show up here." />
-        </div>
-      ) : (
-        <div className="mb-8 space-y-2">
-          {applications.map((a) => (
-            <ApplicationCard key={a.id} app={a} place={marketName(a.market_id)} busy={busyId === a.id} onDecide={handleDecide} canVerify />
-          ))}
-        </div>
-      )}
+      <ApplicationsSection
+        kind="agent"
+        markets={markets}
+        icon="flag"
+        title="Applications"
+        subtitle="Open one to see their ID, photos and guarantors before you decide. Approving makes them an agent."
+        canVerify
+        onPendingCount={setPendingCount}
+        onChanged={refresh}
+      />
 
       <SectionHeader icon="user" title="All agents" subtitle="Tap an agent to verify their ID, switch their duty, suspend, move or stand them down." className="mb-3" />
       {agents === null ? (

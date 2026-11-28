@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname, useRouter } from "next/navigation";
 import { api, setUnauthorizedHandler } from "@/lib/api";
 import { clearShared } from "@/lib/sharedQuery";
-import { clearToken, getToken, isAdminPath, saveToken, type Realm } from "@/lib/session";
+import { clearToken, getToken, isAdminPath, saveRefreshToken, saveToken, type Realm } from "@/lib/session";
 
 const DUTY_KEY = "qyka_agent_on_duty";
 
@@ -28,6 +28,8 @@ export function AuthProvider({ children }: any) {
 
   const handleLogout = useCallback(() => {
     clearShared(); // never show the next person the last one's cached data
+    // End this sign-in on the server as well (quietly: it may already be over, and the page signs out either way).
+    if (realm === "customer" && getToken(realm)) void api.logout().catch(() => {});
     clearToken(realm);
     if (realm === "customer") localStorage.removeItem(DUTY_KEY);
     setToken(null);
@@ -106,8 +108,9 @@ export function AuthProvider({ children }: any) {
       .catch(() => {});
   }, [user]);
 
-  const handleLoggedIn = useCallback((t) => {
+  const handleLoggedIn = useCallback((t, refreshToken?: string | null) => {
     saveToken(realm, t);
+    if (realm === "customer") saveRefreshToken(refreshToken);
     setTokenRealm(realm);
     setToken(t);
   }, [realm]);

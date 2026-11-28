@@ -1,5 +1,6 @@
 'use client';
 
+import { saveRefreshToken } from "@/lib/session";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -125,6 +126,7 @@ function Login({ onLoggedIn }: any) {
     try {
       const data = await api.googleAuth(credential);
       localStorage.setItem("qyka_token", data.access_token);
+      saveRefreshToken(data.refresh_token);
       onLoggedIn(data.access_token);
     } catch {
       setError("Google sign-in failed. Try again.");
@@ -173,6 +175,7 @@ function Login({ onLoggedIn }: any) {
     try {
       const data = await api.verifyOtp(identifier, code);
       localStorage.setItem("qyka_token", data.access_token);
+      saveRefreshToken(data.refresh_token);
       onLoggedIn(data.access_token); // tell App we're in
     } catch {
       setError("Wrong or expired code. Request a new one.");

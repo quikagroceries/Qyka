@@ -56,6 +56,8 @@ class AgentApplicationOut(BaseModel):
     updated_at: datetime | None = None
     # What an admin asked for / why not. Shown to the applicant.
     review_note: str | None = None
+    # True when there is a full form (and documents) to review before deciding.
+    has_form: bool = False
 
 
 class DocumentOut(BaseModel):

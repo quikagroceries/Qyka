@@ -75,3 +75,9 @@ class AgentApplication(Base):
     )
     # An admin's reason: what to fix (changes requested) or why not (rejected).
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    @property
+    def has_form(self) -> bool:
+        """Whether there is a full registration form to review (older one-step
+        and public-page applications only have the summary columns)."""
+        return self.form_encrypted is not None

@@ -265,6 +265,22 @@ async def test_an_admin_pauses_and_restores_a_role_through_the_api(client, db_se
     assert again.status_code == 409                                           # nothing to reactivate
 
 
+@pytest.mark.asyncio
+async def test_admins_still_see_an_agent_as_an_agent_while_they_shop_as_a_customer(client, db_session_factory):
+    """`role` in the admin screens is the job someone holds; which app they have open is `active_role`."""
+    from tests.test_admin_ops import _owner
+
+    token, _ = await _make_agent(client, db_session_factory)
+    agent = await _user(db_session_factory, PHONE)
+    assert (await client.put("/auth/me/active-role", headers=_h(token), json={"role": "customer"})).status_code == 200
+    owner = await _owner(client, db_session_factory)
+
+    detail = (await client.get(f"/admin/users/{agent.id}", headers=owner)).json()
+    assert detail["role"] == "agent" and detail["active_role"] == "customer"
+    row = next(u for u in (await client.get("/admin/users", headers=owner)).json()["users"] if u["id"] == str(agent.id))
+    assert row["role"] == "agent" and row["active_role"] == "customer"
+
+
 # --- the policy: one staff role, admins alone ---------------------------------------------
 
 
