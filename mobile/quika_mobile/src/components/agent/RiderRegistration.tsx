@@ -203,7 +203,7 @@ function fromServer(s: ServerForm, user: User | null): Form {
   const vehicle = VEHICLES.find((v) => v.id === s.vehicle?.type)?.id ?? '';
   return {
     fullName: s.full_name ?? user?.full_name ?? '',
-    phone: s.phone ?? formatNgPhone(user?.phone ?? ''),
+    phone: user?.phone ? formatNgPhone(user.phone) : (s.phone ?? ''),
     email: s.email ?? user?.email ?? '',
     address: s.address ?? user?.default_delivery_address ?? '',
     addressProof: s.address_proof ?? null,
@@ -391,7 +391,7 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
                 <Field value={f.fullName} onChangeText={(t) => set('fullName', t)} placeholder="As on your ID" autoCapitalize="words" textContentType="name" />
               </FormField>
               <FormField label="Phone number" error={errors.phone}>
-                <PhoneField value={f.phone} onChange={(t) => set('phone', t)} />
+                <PhoneField value={f.phone} onChange={(t) => set('phone', t)} locked={!!user?.phone} />
               </FormField>
               <FormField label="Email address" error={errors.email}>
                 <Field value={f.email} onChangeText={(t) => set('email', t)} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />

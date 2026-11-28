@@ -154,6 +154,16 @@ async def save_form(
     app = await get_owned(db, user=user, application_id=application_id)
     if app.status not in _EDITABLE:
         raise HTTPException(status.HTTP_409_CONFLICT, "This application is with our team now, so it can't be edited")
+    # The applicant's number is the one they signed in with: it is filled in for them and can't be changed here.
+    own = forms.ng_phone(user.phone)
+    if own:
+        if form.phone and forms.ng_phone(form.phone) != own:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"message": "Your phone number is the one you signed in with and can't be changed here",
+                        "errors": {"phone": "This is the number you signed in with"}},
+            )
+        form.phone = own
     app.form_encrypted = encrypt_json(form.model_dump(mode="json"))
     for column, value in forms.summary_fields(app.kind, form).items():
         setattr(app, column, value)

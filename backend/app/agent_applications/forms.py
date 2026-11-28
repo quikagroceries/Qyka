@@ -199,6 +199,8 @@ def validate_for_submit(
         e["phone"] = req
     elif applicant_phone is None:
         e["phone"] = "Enter a valid Nigerian mobile number"
+    elif ng_phone(own_phone) and applicant_phone != ng_phone(own_phone):
+        e["phone"] = "This is the number you signed in with"
     if not form.email:
         e["email"] = req
     elif not _EMAIL.match(form.email):

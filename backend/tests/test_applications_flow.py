@@ -54,7 +54,7 @@ async def _upload(client, h, purpose, *, confirm=True):
 
 async def _agent_form(client, h, market_id, **over):
     form = {
-        "full_name": "Ada Obi", "phone": "801 111 2222", "email": "ada@example.com",
+        "full_name": "Ada Obi", "phone": "801 111 0001", "email": "ada@example.com",
         "address": "12 Allen Avenue, Ikeja", "address_proof": await _upload(client, h, "address_proof"),
         "nin": "12345678901", "id_document": await _upload(client, h, "id_document"),
         "selfie": await _upload(client, h, "selfie"), "market_id": str(market_id),
@@ -134,6 +134,29 @@ async def test_the_websites_one_step_application_still_goes_straight_to_review(c
     assert r.json()["has_form"] is False                                          # nothing but the summary to go on
 
 
+# --- the applicant's own phone number is the one they signed in with ---------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_applicants_phone_is_always_the_one_they_signed_in_with(client, db_session_factory):
+    h = await _sign_in(client)
+    market_id = await _market(db_session_factory)
+    app = await _draft(client, h, market_id=market_id)
+    url = f"/agent-applications/{app['id']}/form"
+
+    # Someone else's number is refused, in the same shape as any other form error.
+    r = await client.put(url, headers=h, json=await _agent_form(client, h, market_id, phone="0803 999 8888"))
+    assert r.status_code == 422
+    assert "phone" in r.json()["detail"]["errors"]
+
+    # Written another way, their own number is fine; left empty, it is filled in for them.
+    ok = await client.put(url, headers=h, json=await _agent_form(client, h, market_id, phone="0801 111 0001"))
+    assert ok.status_code == 200 and ok.json()["phone"] == "+2348011110001"
+    blank = await client.put(url, headers=h, json=await _agent_form(client, h, market_id, phone=""))
+    assert blank.status_code == 200 and blank.json()["phone"] == "+2348011110001"
+    assert (await client.get(url, headers=h)).json()["phone"] == "+2348011110001"
+
+
 # --- the saved form is private ---------------------------------------------------------------
 
 
@@ -145,7 +168,7 @@ async def test_the_form_is_saved_encrypted_and_read_back_by_its_owner(client, db
     form = await _agent_form(client, h, market_id)
     r = await client.put(f"/agent-applications/{app['id']}/form", headers=h, json=form)
     assert r.status_code == 200
-    assert r.json()["full_name"] == "Ada Obi" and r.json()["phone"] == "+2348011112222"   # summary columns, normalised
+    assert r.json()["full_name"] == "Ada Obi" and r.json()["phone"] == "+2348011110001"   # summary columns, normalised
 
     got = (await client.get(f"/agent-applications/{app['id']}/form", headers=h)).json()
     assert got["nin"] == "12345678901" and got["guarantors"][0]["name"] == "Uncle Emeka"
@@ -221,12 +244,13 @@ async def test_each_rule_is_enforced(client, db_session_factory):
         return r.json()["detail"]["errors"] if r.status_code == 422 else {}
 
     assert (await problems(nin="1234"))["nin"] == "A NIN is exactly 11 digits"
-    assert "phone" in await problems(phone="12345")
+    bad = await client.put(f"/agent-applications/{app['id']}/form", headers=h, json=await _agent_form(client, h, market_id, phone="12345"))
+    assert bad.status_code == 422 and "phone" in bad.json()["detail"]["errors"]   # refused at save: it isn't their number
     assert "email" in await problems(email="nope")
     assert (await problems(signature={"name": "Someone Else", "date": "26/11/26", "agree_all": True}))["signature"].startswith("Type your full name")
     assert "date" in await problems(signature={"name": "Ada Obi", "date": "31/02/26", "agree_all": True})
     own = await problems(guarantors=[
-        {"name": "A", "phone": "801 111 2222", "relationship": "x", "address": "y", "address_proof": await _upload(client, h, "guarantor_address_proof")},
+        {"name": "A", "phone": "801 111 0001", "relationship": "x", "address": "y", "address_proof": await _upload(client, h, "guarantor_address_proof")},
         {"name": "B", "phone": "803 333 4444", "relationship": "x", "address": "y", "address_proof": await _upload(client, h, "guarantor_address_proof")},
     ])
     assert "your own number" in own["g1_phone"]                              # a guarantor can't be the applicant
