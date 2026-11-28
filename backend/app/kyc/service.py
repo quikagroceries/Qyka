@@ -35,6 +35,9 @@ from app.kyc.models import KycUpload
 
 logger = logging.getLogger(__name__)
 
+# Tests swap this for httpx.MockTransport so no real request is ever made.
+_transport = None
+
 UPLOADS_PER_HOUR = 60
 VIEW_LINK_SECONDS = 600
 
@@ -128,3 +131,35 @@ async def uploads_by_id(db: AsyncSession, ids: list[uuid.UUID]) -> dict[uuid.UUI
         return {}
     rows = (await db.execute(select(KycUpload).where(KycUpload.id.in_(ids)))).scalars().all()
     return {r.id: r for r in rows}
+
+
+async def prune_unconfirmed(db: AsyncSession) -> int:
+    """Uploads that were started but never finished (the app was closed, the
+    network dropped) and are over a day old: remove the Cloudinary asset, if one
+    got there, and the row. A row whose asset can't be removed right now is kept
+    and tried again on the next run."""
+    import httpx
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    rows = (await db.execute(
+        select(KycUpload).where(KycUpload.confirmed_at.is_(None), KycUpload.created_at < cutoff).limit(settings.jobs_batch_size)
+    )).scalars().all()
+    removed = 0
+    async with httpx.AsyncClient(timeout=15, transport=_transport) as client:
+        for row in rows:
+            if signing_configured() and not row.public_id.startswith("http"):
+                try:
+                    res = await client.request(
+                        "DELETE",
+                        f"https://api.cloudinary.com/v1_1/{settings.kyc_cloud_name}/resources/image/authenticated",
+                        params={"public_ids[]": row.public_id},
+                        auth=(settings.cloudinary_api_key, settings.cloudinary_api_secret),
+                    )
+                except httpx.HTTPError:
+                    continue  # can't reach Cloudinary: keep the row, try again next run
+                if res.status_code not in (200, 404):
+                    continue
+            await db.delete(row)
+            removed += 1
+    await db.flush()
+    return removed

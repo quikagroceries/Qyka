@@ -373,6 +373,45 @@ async def list_users(
     return {"total": total, "by_role": by_role, "users": users}
 
 
+@router.get("/jobs")
+async def background_jobs(
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin(owner_only=True)),
+) -> list[dict]:
+    """What the background worker has been doing: each job, how often it should
+    run, its latest run and latest success. `overdue` is true when it hasn't
+    finished a run in three times its interval - i.e. the worker is probably down."""
+    from datetime import datetime, timezone
+
+    from app.jobs.models import JobRun
+    from app.jobs.registry import JOBS
+
+    now = datetime.now(timezone.utc)
+
+    def aware(ts):
+        return ts if ts is None or ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
+
+    out = []
+    for job in JOBS:
+        runs = select(JobRun).where(JobRun.job == job.name).order_by(JobRun.started_at.desc())
+        last = (await db.execute(runs.limit(1))).scalar_one_or_none()
+        last_ok = (await db.execute(runs.where(JobRun.ok.is_(True)).limit(1))).scalar_one_or_none()
+        finished = aware(last.finished_at) if last else None
+        out.append({
+            "job": job.name,
+            "what": job.what,
+            "every_seconds": int(job.every.total_seconds()),
+            "last_run": None if last is None else {
+                "started_at": aware(last.started_at).isoformat(),
+                "finished_at": finished.isoformat() if finished else None,
+                "ok": last.ok, "processed": last.processed, "error": last.error,
+            },
+            "last_success_at": aware(last_ok.finished_at).isoformat() if last_ok and last_ok.finished_at else None,
+            "overdue": finished is None or (now - finished).total_seconds() > 3 * job.every.total_seconds(),
+        })
+    return out
+
+
 @router.get("/users/flagged")
 async def flagged_users(
     db: AsyncSession = Depends(get_db),

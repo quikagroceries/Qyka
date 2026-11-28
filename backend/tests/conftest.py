@@ -1,8 +1,10 @@
+import os
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from app.core.database import Base, get_db
 import app.models  # noqa: F401  (register all tables)
@@ -89,15 +91,29 @@ def set_clock_utc(monkeypatch, hour: int, minute: int = 0):
     monkeypatch.setattr("app.markets.hours.utc_now", lambda: pinned)
 
 
+ON_POSTGRES = bool(os.environ.get("TEST_DATABASE_URL"))
+
+
 @pytest_asyncio.fixture
 async def _engine():
-    engine = create_async_engine(
-        "sqlite+aiosqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    """SQLite in memory by default (fast). Set TEST_DATABASE_URL to a throwaway
+    Postgres (postgresql+asyncpg://...) to run the same tests on the real thing:
+    row locks, advisory locks and enum types behave differently there, and
+    several tests (marked `postgres_only`) need real concurrency. The database
+    is emptied and rebuilt for every test, so never point it at one you care about."""
+    if ON_POSTGRES:
+        engine = create_async_engine(os.environ["TEST_DATABASE_URL"], poolclass=NullPool)
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.drop_all)
+            await conn.run_sync(Base.metadata.create_all)
+    else:
+        engine = create_async_engine(
+            "sqlite+aiosqlite:///:memory:",
+            connect_args={"check_same_thread": False},
+            poolclass=StaticPool,
+        )
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
     yield engine
     await engine.dispose()
 

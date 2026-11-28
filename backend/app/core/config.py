@@ -84,6 +84,11 @@ class Settings(BaseSettings):
     # Risk model defaults
     default_basket_cap_kobo: int = 500_000  # ₦5,000 for new/unverified users
     payment_window_minutes: int = 45
+    # The job worker (app/jobs): how many rows one run of a clean-up job may
+    # touch, and an optional dead-man's-switch URL it pings so an outside
+    # monitor can tell if the worker has stopped.
+    jobs_batch_size: int = 500
+    jobs_heartbeat_url: str = ""
 
     # JIT transfer safety caps — the last line of defence with OTP disabled.
     # The rail executes whatever it's asked, so these bound a bug or a leaked key.

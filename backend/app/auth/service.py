@@ -348,3 +348,14 @@ async def user_out(db: AsyncSession, user: User):
         for a in shown
     ]
     return out
+
+
+async def prune_otp_codes(db: AsyncSession) -> int:
+    """Delete sign-in codes that expired more than a day ago (used or not). The
+    hourly request cap only looks at the last hour, so nothing it needs goes."""
+    from sqlalchemy import delete
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    stale = select(OtpCode.id).where(OtpCode.expires_at < cutoff).limit(settings.jobs_batch_size)
+    result = await db.execute(delete(OtpCode).where(OtpCode.id.in_(stale)))
+    return result.rowcount or 0
