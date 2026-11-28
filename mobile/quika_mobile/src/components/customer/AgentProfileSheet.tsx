@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import CallScreen from '@/components/customer/CallScreen';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import { Text } from '@/components/Text';
+import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { Avatar, Button, Float } from '@/components/ui';
 import { AGENT_PROFILE, AGENT_REVIEWS, REVIEW_BREAKDOWN } from '@/lib/mock';
 import type { Person } from '@/lib/types';
@@ -87,6 +88,7 @@ function Reviews({ name, onBack }: { name: string; onBack: () => void }) {
  * a customer quote, and a primary Chat button.
  */
 export default function AgentProfileSheet({ person, visible, onClose, onChat }: { person: Person | null; visible: boolean; onClose: () => void; onChat?: () => void }) {
+  const bottomPad = useSheetBottomPad();
   const p = AGENT_PROFILE;
   const [view, setView] = useState<'profile' | 'reviews'>('profile');
   const close = () => {
@@ -108,7 +110,7 @@ export default function AgentProfileSheet({ person, visible, onClose, onChat }: 
       <Modal visible={visible} transparent animationType="none" onRequestClose={close}>
         <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={close} accessibilityLabel="Close" />
-          <Animated.View entering={SlideInDown.duration(320)} className="overflow-hidden rounded-t-[32px] bg-canvas px-5 pb-10 pt-3">
+          <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="overflow-hidden rounded-t-[32px] bg-canvas px-5 pt-3">
             <OrderBackdrop />
             <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
 

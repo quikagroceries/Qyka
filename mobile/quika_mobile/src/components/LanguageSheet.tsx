@@ -2,16 +2,18 @@ import { Modal, Pressable, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
+import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { LANGUAGES, useLanguage } from '@/lib/language';
 
 /** Bottom sheet for switching language, using the same cards as the intro's language page. */
 export default function LanguageSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const bottomPad = useSheetBottomPad();
   const { language, choose } = useLanguage();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
-        <Animated.View entering={SlideInDown.duration(320)} className="gap-4 rounded-t-[32px] bg-canvas px-5 pb-10 pt-3">
+        <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">
           <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
           <View className="items-center gap-1">
             <Text className="text-2xl font-extrabold tracking-tight text-ink">

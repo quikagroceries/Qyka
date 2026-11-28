@@ -4,10 +4,12 @@ import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import MarketChangeSection from '@/components/agent/MarketChangeSection';
 import { Text } from '@/components/Text';
+import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { useSheetSpace } from '@/lib/useSheetSpace';
 
 /** The agent's market and the way to ask for a different one: tap "Assigned market" on the Account screen. */
 export default function MarketSheet({ visible, onClose, current }: { visible: boolean; onClose: () => void; current: string | null }) {
+  const bottomPad = useSheetBottomPad();
   const { keyboard, maxHeight, onLayout } = useSheetSpace();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   // When the keyboard opens, show the end of the form (the reason box and the Send button) above it.
@@ -19,7 +21,7 @@ export default function MarketSheet({ visible, onClose, current }: { visible: bo
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={onLayout} className="flex-1">
         <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
-          <Animated.View entering={SlideInDown.duration(320)} className="gap-4 rounded-t-[32px] bg-canvas px-5 pb-10 pt-3">
+          <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">
             <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
             {visible ? (
               <ScrollView ref={scroll} style={{ maxHeight }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

@@ -63,7 +63,7 @@ export default function HubOrderScreen() {
 
   if (!order) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-canvas px-8" edges={['top']}>
+      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-canvas px-8" edges={['top', 'bottom']}>
         <Text className="text-center text-base text-muted">{loaded && loadError ? loadError : loaded ? "We couldn't find that order at your hub." : 'Loading the order…'}</Text>
         <Button label="Back" variant="outline" onPress={back} />
       </SafeAreaView>
@@ -81,7 +81,7 @@ export default function HubOrderScreen() {
   const shell = (eyebrow: string, title: string, body: string, content: React.ReactNode) => {
     const [top, accent] = splitAccent(title);
     return (
-      <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
+      <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
         <OrderBackdrop />
         <ScrollView contentContainerClassName="gap-5 px-5 pb-10 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">

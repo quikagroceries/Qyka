@@ -6,6 +6,7 @@ import CodeBoxes from '@/components/auth/CodeBoxes';
 import PhoneField from '@/components/auth/PhoneField';
 import ResendCode from '@/components/auth/ResendCode';
 import { Text } from '@/components/Text';
+import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { Button, Field } from '@/components/ui';
 import { api } from '@/lib/api';
 import { deviceLabel } from '@/lib/device';
@@ -20,6 +21,7 @@ type Step = 'phone' | 'code' | 'name';
  * name. When it's done `onSignedIn` runs, so the thing the person was about to do carries straight on. Nothing they typed is lost.
  */
 export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { visible: boolean; reason: string; onClose: () => void; onSignedIn: () => void }) {
+  const bottomPad = useSheetBottomPad();
   const { acceptTokens, updateUser } = useSession();
   const [step, setStep] = useState<Step>('phone');
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
@@ -96,7 +98,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
       <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Animated.View entering={SlideInDown.duration(320)} className="gap-4 rounded-t-[32px] bg-canvas px-5 pb-8 pt-3">
+          <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">
             <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
             <View className="items-center gap-1.5">
               <Text className="text-center text-[24px] font-extrabold leading-[30px] tracking-tight text-ink">{title}</Text>

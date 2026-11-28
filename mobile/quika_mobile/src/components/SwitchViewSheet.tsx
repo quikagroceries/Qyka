@@ -2,6 +2,7 @@ import { Image, Modal, Pressable, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
+import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { Button, Float } from '@/components/ui';
 
 type Target = 'customer' | 'agent';
@@ -39,12 +40,13 @@ export default function SwitchViewSheet({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const bottomPad = useSheetBottomPad();
   const copy = COPY[to ?? 'agent'];
   return (
     <Modal visible={to !== null} transparent animationType="none" onRequestClose={onClose}>
       <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
-        <Animated.View entering={SlideInDown.duration(320)} className="gap-4 rounded-t-[32px] bg-canvas px-5 pb-10 pt-3">
+        <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">
           <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
           <View className="items-center gap-2">
             <Float>
