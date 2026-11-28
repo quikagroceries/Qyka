@@ -83,7 +83,7 @@ async def test_customer_and_agent_can_post_and_read_messages(client, db_session_
 
     r = await client.post(
         f"/orders/{order_id}/messages", headers=agent_headers,
-        json={"image_url": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/pepper.jpg"},
+        json={"image_url": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/pepper.jpg", "photo_taken_at": "2026-11-28T10:00:00Z"},
     )
     assert r.status_code == 201, r.text
     assert r.json()["image_url"].endswith("pepper.jpg")
@@ -125,6 +125,30 @@ async def test_someone_who_is_both_customer_and_agent_gets_two_separate_inboxes(
     assert {c["order_id"] for c in both} == {order_id, own_order}   # no filter: unchanged behaviour
 
     assert (await client.get("/chat/conversations?as_role=banker", headers=agent_headers)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_photos_must_be_live_camera_photos_with_a_time_and_may_carry_a_place(client, db_session_factory):
+    order_id, cust_headers, agent_headers = await _setup_order(client, db_session_factory)
+    url = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/pepper.jpg"
+    post = lambda body: client.post(f"/orders/{order_id}/messages", headers=agent_headers, json=body)
+
+    assert (await post({"image_url": url})).status_code == 422                            # no time: not a live photo
+    assert (await post({"image_url": url, "photo_taken_at": "2026-11-28T10:00:00Z", "photo_latitude": 9.06})).status_code == 422   # half a location
+    assert (await post({"text": "hi", "photo_taken_at": "2026-11-28T10:00:00Z"})).status_code == 422   # details need a photo
+    assert (await post({"image_url": url, "photo_taken_at": "2026-11-28T10:00:00Z", "photo_latitude": 95, "photo_longitude": 7.4})).status_code == 422
+
+    ok = await post({"image_url": url, "photo_taken_at": "2026-11-28T10:00:00Z", "photo_latitude": 9.0645, "photo_longitude": 7.4833, "photo_accuracy_m": 12.5})
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["photo_latitude"] == 9.0645 and ok.json()["photo_taken_at"].startswith("2026-11-28T10:00:00")
+
+    # Location unavailable (poor signal) still sends; the missing place is visible to the reader.
+    no_place = await post({"image_url": url, "photo_taken_at": "2026-11-28T10:01:00Z"})
+    assert no_place.status_code == 201 and no_place.json()["photo_latitude"] is None
+
+    listed = (await client.get(f"/orders/{order_id}/messages", headers=cust_headers)).json()
+    assert [m["photo_latitude"] for m in listed] == [9.0645, None]
+    assert all(m["created_at"] for m in listed)                                              # the server's own receive time
 
 
 @pytest.mark.asyncio

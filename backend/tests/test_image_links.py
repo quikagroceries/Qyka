@@ -73,7 +73,7 @@ async def test_chat_images(client, shopping_order):
     for url in BAD[:4]:
         r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"image_url": url})
         assert r.status_code == 422 and "uploaded through Qyka" in r.text, url
-    r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"image_url": OURS})
+    r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"image_url": OURS, "photo_taken_at": "2026-11-28T10:00:00Z"})
     assert r.status_code in (200, 201), r.text
     r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"text": "plain text still fine"})
     assert r.status_code in (200, 201), r.text

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import type { ProofPhoto } from '@/lib/proof';
 import type { Message } from '@/lib/types';
 
 // Chat from the server. There is no push yet, so an open screen asks again every few seconds.
@@ -51,7 +52,12 @@ export function useMessages(orderId: string, ms = 4000) {
       try {
         // A photo goes to Cloudinary first; the message then carries its link.
         const image = item.image_url ? await api.uploadImage(item.image_url) : undefined;
-        const sent = await api.sendMessage(orderId, { ...(item.text ? { text: item.text } : {}), ...(image ? { image_url: image } : {}) });
+        const sent = await api.sendMessage(orderId, {
+          ...(item.text ? { text: item.text } : {}),
+          ...(image && item.photo_taken_at ? { image_url: image, photo_taken_at: item.photo_taken_at } : {}),
+          ...(image && item.photo_latitude != null && item.photo_longitude != null ? { photo_latitude: item.photo_latitude, photo_longitude: item.photo_longitude } : {}),
+          ...(image && item.photo_accuracy_m != null ? { photo_accuracy_m: item.photo_accuracy_m } : {}),
+        });
         setServer((cur) => (cur.some((m) => m.id === sent.id) ? cur : [...cur, sent]));
         setPending((cur) => cur.filter((p) => p.id !== item.id));
       } catch (e) {
@@ -62,13 +68,17 @@ export function useMessages(orderId: string, ms = 4000) {
   );
 
   const send = useCallback(
-    (input: { text?: string; imageUri?: string }) => {
+    (input: { text?: string; imageUri?: string; proof?: ProofPhoto }) => {
       const item: PendingMessage = {
         id: `pending-${++seq.current}`,
         order_id: orderId,
         sender_id: me,
         text: input.text ?? null,
         image_url: input.imageUri ?? null,
+        photo_taken_at: input.proof?.takenAt ?? null,
+        photo_latitude: input.proof?.location?.latitude ?? null,
+        photo_longitude: input.proof?.location?.longitude ?? null,
+        photo_accuracy_m: input.proof?.location?.accuracy ?? null,
         created_at: new Date().toISOString(),
         pending: 'sending',
       };

@@ -180,6 +180,11 @@ export type Message = {
   sender_id: string;
   text: string | null;
   image_url: string | null;
+  /** A photo is always a live camera photo: when it was taken, and where (when location was available). */
+  photo_taken_at?: string | null;
+  photo_latitude?: number | null;
+  photo_longitude?: number | null;
+  photo_accuracy_m?: number | null;
   created_at: string;
 };
 

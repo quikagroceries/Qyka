@@ -1,10 +1,8 @@
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import PhotoSourceSheet from '@/components/PhotoSourceSheet';
 import { Text } from '@/components/Text';
 
 import CallScreen from '@/components/customer/CallScreen';
@@ -13,6 +11,7 @@ import { Avatar, SafeAreaView } from '@/components/ui';
 import { clockTime, dayLabel } from '@/lib/format';
 import { api, type ProposedAgent } from '@/lib/api';
 import { isPending, useMessages } from '@/lib/chat';
+import { captureProof } from '@/lib/proof';
 import { useSession } from '@/lib/session';
 import type { Conversation } from '@/lib/types';
 
@@ -28,6 +27,12 @@ const Icon = ({ paths, color, size = 22, width = 2 }: { paths: string[]; color: 
   </Svg>
 );
 
+/** When a photo was taken and whether its place was recorded: shown under every photo. */
+function photoStamp(m: { photo_taken_at?: string | null; photo_latitude?: number | null }): string {
+  const time = clockTime(m.photo_taken_at ?? '');
+  return m.photo_latitude != null ? `📍 ${time} · Location recorded` : `${time} · Location unavailable`;
+}
+
 const QUICK_REPLIES = ['Hello', 'On it', 'Almost done', 'Thank you'];
 
 /** One order's chat, live from the server. `backTo` is where the back arrow goes only when there is nothing to go back to (e.g. a deep link); otherwise it returns to where you came from; `who` names the other side. */
@@ -40,7 +45,6 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
   const [preview, setPreview] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
-  const [choosingPhoto, setChoosingPhoto] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
@@ -75,29 +79,15 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
     };
   }, []);
 
-  function sendImage(uri: string) {
-    chat.send({ imageUri: uri });
-  }
-
-  async function pick(source: 'camera' | 'library') {
-    try {
-      const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(source === 'camera' ? 'Camera access is off' : 'Photo access is off', 'Turn it on for Qyka in your phone settings to send pictures.');
-        return;
-      }
-      const result =
-        source === 'camera'
-          ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-      if (!result.canceled && result.assets[0]) sendImage(result.assets[0].uri);
-    } catch {
-      Alert.alert(source === 'camera' ? "The camera isn't available" : "Couldn't open your photos", source === 'camera' ? 'Try choosing a photo from your library instead.' : 'Please try again.');
-    }
+  // Photos can only be taken now, with the camera: no library, so no old pictures or screenshots. Each one is kept with the
+  // time and place it was taken (the location is asked for first; without a signal it still sends, marked unavailable).
+  async function takePhoto() {
+    const proof = await captureProof();
+    if (proof) chat.send({ imageUri: proof.uri, proof });
   }
 
   function addPhoto() {
-    setChoosingPhoto(true);
+    void takePhoto();
   }
 
   function send(body: string) {
@@ -177,7 +167,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
                 <View className={(mine ? 'items-end' : 'items-start') + (lastInRun ? ' mb-2' : ' mb-0.5')}>
                   <View
                     className={
-                      'max-w-[80%] rounded-2xl px-3 py-2 ' +
+                      'max-w-[80%] rounded-2xl ' + (m.image_url && !m.text ? 'p-1 ' : 'px-3 py-2 ') +
                       (mine ? 'bg-brand-orange ' + (lastInRun ? 'rounded-br-sm' : '') : 'bg-sunken ' + (lastInRun ? 'rounded-bl-sm' : '')) +
                       (waiting?.pending === 'sending' ? ' opacity-60' : '')
                     }>
@@ -186,6 +176,11 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
                       <Pressable onPress={() => setPreview(m.image_url)} className={m.text ? 'mt-1.5' : ''}>
                         <Image source={{ uri: m.image_url }} className="h-48 w-56 rounded-lg" resizeMode="cover" />
                       </Pressable>
+                    ) : null}
+                    {m.image_url && m.photo_taken_at ? (
+                      <Text className={'text-[11px] font-semibold text-ink/70 ' + (m.text || !m.image_url ? 'mt-1' : 'px-1.5 pb-0.5 pt-1')}>
+                        {photoStamp(m)}
+                      </Text>
                     ) : null}
                   </View>
                   {waiting ? (
@@ -252,14 +247,6 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
       </KeyboardAvoidingView>
 
       {hasProfile ? <CallScreen person={agent} visible={callOpen} onClose={() => setCallOpen(false)} /> : null}
-      <PhotoSourceSheet
-        visible={choosingPhoto}
-        onClose={() => setChoosingPhoto(false)}
-        onPick={(source) => {
-          setChoosingPhoto(false);
-          setTimeout(() => void pick(source), 250); // let the sheet finish closing before the camera or library opens
-        }}
-      />
       {hasProfile ? <AgentProfileSheet person={agent} visible={profileOpen} onClose={() => setProfileOpen(false)} /> : null}
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>

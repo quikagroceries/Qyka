@@ -477,7 +477,7 @@ export const api = {
   /** `asRole` keeps the agent's inbox and the customer's apart for someone who is both. Without it, every chat they are on. */
   getConversations: (asRole?: 'agent' | 'customer') => request<Conversation[]>('/chat/conversations' + (asRole ? `?as_role=${asRole}` : '')),
   getMessages: (orderId: string) => request<Message[]>(`/orders/${orderId}/messages`),
-  sendMessage: (orderId: string, body: { text?: string; image_url?: string }) => request<Message>(`/orders/${orderId}/messages`, { method: 'POST', body }),
+  sendMessage: (orderId: string, body: { text?: string; image_url?: string; photo_taken_at?: string; photo_latitude?: number; photo_longitude?: number; photo_accuracy_m?: number }) => request<Message>(`/orders/${orderId}/messages`, { method: 'POST', body }),
   markChatRead: (orderId: string) => request<null>(`/orders/${orderId}/messages/read`, { method: 'POST' }),
 
   // --- Wallet and paying (the dev wallet top-up only exists on a non-production server) ---

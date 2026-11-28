@@ -25,6 +25,7 @@ async def post_message(
     return await service.send_message(
         db, order_id=order_id, sender_id=user.id,
         text=body.text, image_url=body.image_url,
+        photo=body.model_dump(include={"photo_taken_at", "photo_latitude", "photo_longitude", "photo_accuracy_m"}),
     )
 
 

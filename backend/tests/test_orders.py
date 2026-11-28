@@ -417,7 +417,7 @@ async def test_messages_inbox_unread_counts_are_per_person(client, db_session_fa
 
     await client.post(f"/orders/{order_id}/messages", headers=hc, json={"text": "Hello agent"})
     await client.post(f"/orders/{order_id}/messages", headers=ha, json={"text": "On it"})
-    await client.post(f"/orders/{order_id}/messages", headers=ha, json={"image_url": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/chat/y.jpg"})
+    await client.post(f"/orders/{order_id}/messages", headers=ha, json={"image_url": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/chat/y.jpg", "photo_taken_at": "2026-11-28T10:00:00Z"})
 
     # Customer: two unread from the agent. (Which message is "last" isn't
     # asserted: the SQLite test DB stamps whole seconds, so three messages

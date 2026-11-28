@@ -27,10 +27,11 @@ async def send_message(
     sender_id: uuid.UUID,
     text: str | None,
     image_url: str | None,
+    photo: dict | None = None,
 ) -> Message:
     await load_order_for_participant(db, order_id, sender_id)
     message = Message(
-        order_id=order_id, sender_id=sender_id, text=text, image_url=image_url,
+        order_id=order_id, sender_id=sender_id, text=text, image_url=image_url, **(photo or {}),
     )
     db.add(message)
     await db.flush()
