@@ -22,7 +22,7 @@ export default function Inbox({ chatHref, agent }: { chatHref: (orderId: string)
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
 
-  const { items: all, loaded, error, reload } = useConversations();
+  const { items: all, loaded, error, reload } = useConversations(agent ? 'agent' : 'customer');
   const unread = all.filter((c) => c.unread > 0);
   const shown = filter === 'all' ? all : unread;
   const unreadCount = unread.reduce((n, c) => n + c.unread, 0);

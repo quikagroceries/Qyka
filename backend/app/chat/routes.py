@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
@@ -58,8 +58,10 @@ async def mark_chat_read(
 
 @conversations_router.get("/conversations", response_model=list[ConversationOut])
 async def my_conversations(
+    as_role: str | None = Query(default=None, pattern="^(customer|agent)$"),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ConversationOut]:
-    """The messages inbox for the logged-in customer or agent."""
-    return await service.list_conversations(db, user_id=user.id)
+    """The messages inbox for the logged-in customer or agent. `as_role` keeps
+    the two apart for someone who is both (see service.list_conversations)."""
+    return await service.list_conversations(db, user_id=user.id, as_role=as_role)

@@ -78,16 +78,25 @@ async def mark_read(
     )
 
 
-async def list_conversations(db: AsyncSession, *, user_id: uuid.UUID) -> list[dict]:
-    """The messages inbox: every order this person is on (as customer or as
-    the assigned agent) that has at least one message, newest activity first,
-    each with the other party, the last message, and how many of the other
-    person's messages this user hasn't read yet."""
-    orders = (
-        await db.execute(
-            select(Order).where(or_(Order.customer_id == user_id, Order.agent_id == user_id))
-        )
-    ).scalars().all()
+async def list_conversations(
+    db: AsyncSession, *, user_id: uuid.UUID, as_role: str | None = None
+) -> list[dict]:
+    """The messages inbox: every order this person is on that has at least one
+    message, newest activity first, each with the other party, the last
+    message, and how many of the other person's messages this user hasn't
+    read yet.
+
+    `as_role` says which app is asking. One person can be both a customer
+    (their own shopping) and an agent (other people's), and the two inboxes
+    must not mix: the agent's lists only orders they are shopping for, the
+    customer's only orders they placed. Without it, both are returned."""
+    if as_role == "agent":
+        mine = Order.agent_id == user_id
+    elif as_role == "customer":
+        mine = Order.customer_id == user_id
+    else:
+        mine = or_(Order.customer_id == user_id, Order.agent_id == user_id)
+    orders = (await db.execute(select(Order).where(mine))).scalars().all()
     if not orders:
         return []
     by_id = {o.id: o for o in orders}

@@ -102,6 +102,32 @@ async def test_customer_and_agent_can_post_and_read_messages(client, db_session_
 
 
 @pytest.mark.asyncio
+async def test_someone_who_is_both_customer_and_agent_gets_two_separate_inboxes(client, db_session_factory):
+    """An agent also shops for themselves. Their agent inbox must hold only the orders they are shopping for others,
+    never their own shopping lists; the customer inbox is the reverse."""
+    order_id, cust_headers, agent_headers = await _setup_order(client, db_session_factory)  # the agent shops for someone
+    await client.post(f"/orders/{order_id}/messages", headers=cust_headers, json={"text": "Please get pepper"})
+
+    # The same person, shopping for themselves (the agent role keeps its customer side).
+    r = await client.post("/orders", headers=agent_headers, json={"market_id": str(uuid.uuid4()), "items": [{"description": "rice"}]})
+    assert r.status_code == 201, r.text
+    own_order = r.json()["id"]
+    r = await client.post(f"/orders/{own_order}/messages", headers=agent_headers, json={"text": "My own list: rice"})
+    assert r.status_code == 201, r.text
+
+    as_agent = (await client.get("/chat/conversations?as_role=agent", headers=agent_headers)).json()
+    assert [c["order_id"] for c in as_agent] == [order_id]          # only the order they are shopping for someone
+
+    as_customer = (await client.get("/chat/conversations?as_role=customer", headers=agent_headers)).json()
+    assert [c["order_id"] for c in as_customer] == [own_order]      # only their own shopping
+
+    both = (await client.get("/chat/conversations", headers=agent_headers)).json()
+    assert {c["order_id"] for c in both} == {order_id, own_order}   # no filter: unchanged behaviour
+
+    assert (await client.get("/chat/conversations?as_role=banker", headers=agent_headers)).status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_non_participant_forbidden(client, db_session_factory):
     order_id, cust_headers, _agent_headers = await _setup_order(client, db_session_factory)
     outsider_token = await _login(client, PHONE_OUTSIDER)
