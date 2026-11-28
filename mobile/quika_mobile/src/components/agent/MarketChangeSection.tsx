@@ -20,16 +20,33 @@ export default function MarketChangeSection() {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    api.marketChangeStatus().then((s) => alive && setState(s)).catch(() => undefined);
+    api.marketChangeStatus()
+      .then((s) => {
+        if (!alive) return;
+        setState(s);
+        setLoadError('');
+      })
+      .catch((e: Error) => alive && setLoadError(e.message));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
-  if (!state) return null;
+  if (!state) {
+    return loadError ? (
+      <View className="gap-1.5">
+        <Text className="text-sm text-muted">We couldn’t load your market options. {loadError}</Text>
+        <Pressable onPress={() => { setLoadError(''); setAttempt((n) => n + 1); }} hitSlop={8} accessibilityRole="button">
+          <Text className="text-sm font-bold text-brand-orange-dark">Try again</Text>
+        </Pressable>
+      </View>
+    ) : null;
+  }
   const options = markets.filter((m) => m.id !== state.current_market?.id);
 
   const run = async (fn: () => Promise<MarketChangeStatus>) => {

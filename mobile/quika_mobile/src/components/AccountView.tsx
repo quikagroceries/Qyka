@@ -10,6 +10,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import SegmentedToggle from '@/components/SegmentedToggle';
 import SignOutSheet from '@/components/SignOutSheet';
+import MarketSheet from '@/components/agent/MarketSheet';
 import SwitchViewSheet from '@/components/SwitchViewSheet';
 import EmailReminder from '@/components/EmailReminder';
 import StatTiles from '@/components/StatTiles';
@@ -150,6 +151,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
   const askToSignIn = useSignInPrompt();
   const [switchError, setSwitchError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   // The view they asked to move to, held until they say yes (a stray tap must not switch them).
   const [switchTo, setSwitchTo] = useState<'customer' | 'agent' | null>(null);
@@ -283,7 +285,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
             user?.phone ? <Row key="phone" icon={ICON.phone} label="Phone" value={user.phone} /> : null,
             guest ? null : <Row key="email" icon={ICON.mail} label="Email" value={user?.email ?? (suggestedEmail ? `${suggestedEmail} · not verified` : 'Add your email')} onPress={() => setEditing(true)} />,
             customer ? <Row key="address" icon={ICON.pin} label="Delivery address" value={user?.default_delivery_address ?? 'Not set'} onPress={() => setEditing(true)} /> : null,
-            agent && assignedMarket ? <Row key="market" icon={ICON.pin} label="Assigned market" value={assignedMarket} /> : null,
+            agent && assignedMarket ? <Row key="market" icon={ICON.pin} label="Assigned market" value={assignedMarket} onPress={() => setMarketOpen(true)} /> : null,
             <Row key="language" icon={ICON.globe} label="Language" value={languageName} onPress={() => setPickingLanguage(true)} />,
             <Row
               key="notifications"
@@ -334,6 +336,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
       </ScrollView>
 
       <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
+      <MarketSheet visible={marketOpen} onClose={() => setMarketOpen(false)} current={assignedMarket} />
       <SignOutSheet
         visible={confirmingSignOut}
         onClose={() => setConfirmingSignOut(false)}
