@@ -28,3 +28,12 @@ async def try_xact_lock(db: AsyncSession, name: str) -> bool:
         return True
     result = await db.execute(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": lock_key(name)})
     return bool(result.scalar())
+
+
+async def xact_lock(db: AsyncSession, name: str) -> None:
+    """Take the named lock for the rest of this transaction, WAITING if someone else holds it. Used to make a
+    "check, then insert" step atomic per key (two simultaneous requests for the same thing queue up and the second
+    sees the first's result). A no-op on SQLite, which the tests run on."""
+    if db.get_bind().dialect.name != "postgresql":
+        return
+    await db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": lock_key(name)})

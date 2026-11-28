@@ -209,3 +209,13 @@ async def test_an_email_already_on_another_account_cannot_be_taken(client):
         else:
             assert r.status_code == 409                      # taken: the first account keeps it
     assert (await client.get("/auth/me", headers=mine)).json()["email"] is None
+
+
+@pytest.mark.asyncio
+async def test_email_codes_live_longer_than_text_message_codes(client):
+    email = await client.post("/auth/request-otp", json={"identifier": "slow-inbox@example.com"})
+    assert email.status_code == 200 and email.json()["expires_in_seconds"] >= 600      # email can take minutes to arrive
+
+    sms = await client.post("/auth/request-otp", json={"identifier": "+2348012349999"})
+    assert sms.json()["expires_in_seconds"] < 600                                      # phone keeps the platform setting
+

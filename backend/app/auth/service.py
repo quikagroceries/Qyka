@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import OtpCode, User
-from app.core import roles
+from app.core import locks, roles
 from app.core.config import settings
 from app.platform_settings import service as platform
 from app.core.enums import UserRole, UserStatus
@@ -51,6 +51,16 @@ def _generate_code() -> str:
     return str(secrets.randbelow(900_000) + 100_000)
 
 
+EMAIL_CODE_MINUTES = 10
+
+
+async def otp_lifetime_minutes(db: AsyncSession, channel: str) -> int:
+    """How long a code works. Email can take minutes to arrive, so its codes live at least ten; SMS and calls use
+    the platform setting (an owner can change it)."""
+    minutes = await platform.get(db, "otp_expire_minutes")
+    return max(minutes, EMAIL_CODE_MINUTES) if channel == "email" else minutes
+
+
 async def create_otp(db: AsyncSession, identifier: str, channel: str) -> str:
     """Issue a fresh code, after checking the request-side rate limit.
 
@@ -58,6 +68,9 @@ async def create_otp(db: AsyncSession, identifier: str, channel: str) -> str:
     the endpoint is a free SMS bomb (cost + harassment) once a real provider
     is live.
     """
+    # Two requests for the same address at the same instant (a double tap) must not BOTH pass the checks below and
+    # each send a different code: the second waits here, then sees the first's code and is told one was just sent.
+    await locks.xact_lock(db, f"otp:{identifier}")
     window_start = datetime.now(timezone.utc) - timedelta(hours=1)
     result = await db.execute(
         select(func.count()).select_from(OtpCode).where(
@@ -95,9 +108,7 @@ async def create_otp(db: AsyncSession, identifier: str, channel: str) -> str:
             )
 
     code = _generate_code()
-    expires = datetime.now(timezone.utc) + timedelta(
-        minutes=await platform.get(db, "otp_expire_minutes")
-    )
+    expires = datetime.now(timezone.utc) + timedelta(minutes=await otp_lifetime_minutes(db, channel))
     db.add(OtpCode(identifier=identifier, channel=channel, code=code, expires_at=expires))
     await db.flush()
     # Delivery happens in the route (auth/otp_delivery.py), after this commits.

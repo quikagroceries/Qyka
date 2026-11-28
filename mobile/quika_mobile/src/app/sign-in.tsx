@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
@@ -45,8 +45,12 @@ export default function SignIn() {
   const target = mode === 'phone' ? `+234${identifier.replace(/\D/g, '')}` : identifier.trim();
   const valid = mode === 'phone' ? isNgMobile(identifier) : isEmail(identifier);
 
+  // A second tap in the same instant would ask the server for two codes (two emails, only one of which works).
+  const sending = useRef(false);
   const sendCode = async () => {
+    if (sending.current) return;
     if (!valid) return setError(mode === 'phone' ? 'Enter a valid Nigerian mobile number.' : 'Enter a valid email address.');
+    sending.current = true;
     setBusy(true);
     setError('');
     try {
@@ -59,6 +63,7 @@ export default function SignIn() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

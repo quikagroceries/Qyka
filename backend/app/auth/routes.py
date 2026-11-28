@@ -83,7 +83,7 @@ async def request_otp(
     if id_type == "email" and channel != "email":
         channel = "email"
     code = await service.create_otp(db, identifier, channel)
-    expire_minutes = await platform.get(db, "otp_expire_minutes")
+    expire_minutes = await service.otp_lifetime_minutes(db, channel)
 
     # Phone codes go out over the chosen channel; email codes through Resend.
     # With no provider configured (dev/tests) nothing is sent and the code
