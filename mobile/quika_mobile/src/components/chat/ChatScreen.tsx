@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PhotoSourceSheet from '@/components/PhotoSourceSheet';
@@ -108,7 +108,8 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+      {/* 'padding' on Android too: this app draws edge to edge, so Android does not shrink the screen for the keyboard. */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <View className="flex-row items-center gap-2 border-b border-line bg-canvas px-3 py-2">
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(backTo as never))} hitSlop={8} className="h-10 w-10 items-center justify-center rounded-full active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
