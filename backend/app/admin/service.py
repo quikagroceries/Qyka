@@ -22,6 +22,7 @@ from app.hubs.models import Hub
 from app.jit import service as jit_service
 from app.jit.models import SpendingAuthorization, VendorTransfer
 from app.markets.models import Agent, Market
+from app.auth import sessions as auth_sessions
 from app.core import roles
 from app.orders import service as orders_service
 from app.wallet import service as wallet_service
@@ -592,6 +593,10 @@ async def suspend_user(db: AsyncSession, *, user_id: uuid.UUID, admin_id: uuid.U
     if await roles.has_active(db, user, UserRole.ADMIN):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Remove the admin instead of suspending them")
     user.status = UserStatus.SUSPENDED
+    # Every device they're signed in on stops working now (get_current_user
+    # also refuses a suspended user, but ending the sessions means a refresh
+    # can't bring them back either).
+    await auth_sessions.revoke_all(db, user.id, "suspended")
     await db.flush()
     return user
 

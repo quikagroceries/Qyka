@@ -17,6 +17,7 @@ from app.platform_settings import service as platform
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
+from app.auth import sessions
 from app.core import roles
 from app.core.enums import LedgerDirection, UserRole, UserStatus
 from app.core.phone import normalize_phone
@@ -176,9 +177,9 @@ async def seed(db: AsyncSession = Depends(get_db)):
     await db.flush()
 
     return {
-        "admin_token": create_access_token(admin),
-        "agent_token": create_access_token(agent_user),
-        "customer_token": create_access_token(customer),
+        "admin_token": create_access_token(admin),   # admins have no session
+        "agent_token": (await sessions.issue(db, user=agent_user, device_label="dev seed"))["access_token"],
+        "customer_token": (await sessions.issue(db, user=customer, device_label="dev seed"))["access_token"],
         "market_id": str(primary.id),
         "markets": markets_out,
         "vendors": vendors_out,

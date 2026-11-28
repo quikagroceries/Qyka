@@ -571,7 +571,7 @@ async def test_admin_can_list_every_registered_user_however_they_signed_up(clien
 
 
 @pytest.mark.asyncio
-async def test_admin_tokens_are_short_lived_but_customer_tokens_are_not(client, db_session_factory):
+async def test_admin_tokens_last_an_hour_and_customer_access_tokens_a_quarter_of_one(client, db_session_factory):
     import time
 
     from jose import jwt
@@ -583,8 +583,10 @@ async def test_admin_tokens_are_short_lived_but_customer_tokens_are_not(client, 
         exp = jwt.get_unverified_claims(token)["exp"]
         return (exp - time.time()) / 60
 
-    assert 55 < minutes_left(admin_token) <= 60          # one hour
-    assert minutes_left(cust_token) > 60 * 23            # a day
+    assert 55 < minutes_left(admin_token) <= 60          # one hour, then sign in again
+    # Customers stay signed in by refreshing (auth/sessions.py), so their
+    # access token is short.
+    assert 14 < minutes_left(cust_token) <= 15
 
 
 @pytest.mark.asyncio
@@ -604,9 +606,11 @@ async def test_admin_can_view_suspend_and_reactivate_a_user(client, db_session_f
     r = await client.post(f"/admin/users/{target_id}/suspend", headers=admin_h)
     assert r.status_code == 200 and r.json()["status"] == "suspended"
 
-    # suspended: refused immediately, even with the token already issued
+    # suspended: refused immediately, even with the token already issued. Their
+    # sessions were ended, so the app is told to sign them out (401); the
+    # explanation ("suspended") comes when they try to sign back in, below.
     r = await client.get("/auth/me", headers=target_h)
-    assert r.status_code == 403
+    assert r.status_code == 401
 
     # and can't sign back in either
     r = await client.post("/auth/request-otp", json={"identifier": "+2348070000001"})
@@ -614,11 +618,17 @@ async def test_admin_can_view_suspend_and_reactivate_a_user(client, db_session_f
     r = await client.post("/auth/verify-otp", json={"identifier": "+2348070000001", "code": code})
     assert r.status_code == 403
 
-    # reactivate: the same, already-issued token works again immediately -
-    # proving the block is lifted, not just that a brand new token would work
+    # Suspending also ended their sessions, so the old token stays dead after
+    # reactivation: they sign in again (the old token cannot be refreshed back).
     r = await client.post(f"/admin/users/{target_id}/reactivate", headers=admin_h)
     assert r.status_code == 200 and r.json()["status"] == "active"
     r = await client.get("/auth/me", headers=target_h)
+    assert r.status_code == 401
+    # (SQLite stamps codes to the second, so wait one out to keep "the newest
+    # code" unambiguous; Postgres has microseconds.)
+    import asyncio
+    await asyncio.sleep(1.1)
+    r = await client.get("/auth/me", headers={"Authorization": f"Bearer {await _login(client, '+2348070000001')}"})
     assert r.status_code == 200
 
     # an admin can't suspend themselves or another admin

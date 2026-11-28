@@ -5,6 +5,8 @@ Role-gating (agent-only, admin-only endpoints) builds on top of this via
 `require_role`.
 """
 
+import hashlib
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -15,7 +17,7 @@ from passlib.context import CryptContext
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import RoleGrant, User
+from app.auth.models import AuthSession, RoleGrant, User
 from app.core.config import settings
 from app.core.enums import ApplicationKind, ApplicationStatus, GrantStatus, UserStatus
 from app.core.database import get_db
@@ -38,25 +40,87 @@ def verify_password(password: str, password_hash: str) -> bool:
     return _pwd_context.verify(password, password_hash)
 
 
-def create_access_token(user: User) -> str:
-    """A signed-in token proves WHO someone is, nothing more: no role claim,
-    so a role being granted, suspended or revoked takes effect on the very
-    next request instead of when the token expires (permissions are read from
-    role_grants on every call - see require_role).
+def _kid(key: str) -> str:
+    """A short fingerprint of a signing key, put in the token header so we
+    know which key to verify with after a rotation (never the key itself)."""
+    return hashlib.sha256(key.encode()).hexdigest()[:8]
 
-    The one thing it does look at is how long the token lasts. Admins are
-    exclusive (can_grant never mixes admin with another role), so for them
-    active_role is always admin - and a wrong guess here could only shorten
-    or lengthen a lifetime, never grant access.
+
+def _verification_keys() -> list[str]:
+    previous = [k.strip() for k in settings.jwt_previous_secrets.split(",") if k.strip()]
+    return [settings.jwt_secret, *previous]
+
+
+def decode_token(token: str) -> dict:
+    """Verify an access token against the current signing key, or a previous
+    one still allowed for verification. Raises JWTError if none fit."""
+    try:
+        kid = jwt.get_unverified_header(token).get("kid")
+    except JWTError:
+        raise
+    keys = _verification_keys()
+    ordered = [k for k in keys if _kid(k) == kid] + [k for k in keys if _kid(k) != kid]
+    last: JWTError | None = None
+    for key in ordered:
+        try:
+            return jwt.decode(token, key, algorithms=[settings.jwt_algorithm])
+        except JWTError as exc:
+            last = exc
+    raise last or JWTError("no signing key")
+
+
+def create_access_token(user: User, session_id: uuid.UUID | None = None) -> str:
+    """A signed-in token proves WHO someone is, and which session it belongs
+    to - nothing more. No role claim, so a role being granted, suspended or
+    revoked takes effect on the very next request instead of when the token
+    expires (permissions are read from role_grants on every call - see
+    require_role). Because every request also checks its session, signing out
+    or a suspension ends it immediately too.
+
+    Admins have no session: they sign in with a password, get a one-hour
+    token (`adm`) and sign in again after. Admins are exclusive (can_grant
+    never mixes admin with another role), so active_role is reliably admin
+    for them - and a wrong guess here could only change a lifetime, never
+    grant access (admin endpoints still need an admin RoleGrant).
     """
-    minutes = (
-        settings.admin_token_expire_minutes
-        if user.active_role is UserRole.ADMIN
-        else settings.access_token_expire_minutes
+    is_admin = user.active_role is UserRole.ADMIN
+    minutes = settings.admin_token_expire_minutes if is_admin else settings.access_token_expire_minutes
+    now = datetime.now(timezone.utc)
+    # `jti` makes every token unique, even two minted in the same second.
+    payload: dict = {
+        "sub": str(user.id), "typ": "access", "jti": secrets.token_hex(8),
+        "iat": now, "exp": now + timedelta(minutes=minutes),
+    }
+    if session_id is not None:
+        payload["sid"] = str(session_id)
+    elif is_admin:
+        payload["adm"] = True
+    return jwt.encode(
+        payload, settings.jwt_secret, algorithm=settings.jwt_algorithm, headers={"kid": _kid(settings.jwt_secret)}
     )
-    expire = datetime.now(timezone.utc) + timedelta(minutes=minutes)
-    payload = {"sub": str(user.id), "exp": expire}
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+async def _user_for_token(db: AsyncSession, token: str) -> User | None:
+    """The user a bearer token belongs to, or None if the token is bad:
+    unsigned/expired, not an access token, or its session has ended."""
+    try:
+        payload = decode_token(token)
+        user_id = uuid.UUID(payload["sub"])
+    except (JWTError, KeyError, ValueError):
+        return None
+    if payload.get("typ") != "access":
+        return None
+    sid = payload.get("sid")
+    if sid is not None:
+        try:
+            session = (await db.execute(select(AuthSession).where(AuthSession.id == uuid.UUID(sid)))).scalar_one_or_none()
+        except ValueError:
+            return None
+        if session is None or not session.is_live(user_id):
+            return None
+    elif not payload.get("adm"):
+        return None  # a non-admin token with no session (e.g. from before sessions existed)
+    return (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
 
 
 async def get_current_user(
@@ -70,18 +134,7 @@ async def get_current_user(
     )
     if creds is None:
         raise cred_exc
-    try:
-        payload = jwt.decode(
-            creds.credentials, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
-        )
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise cred_exc
-    except JWTError:
-        raise cred_exc
-
-    result = await db.execute(select(User).where(User.id == uuid.UUID(user_id)))
-    user = result.scalar_one_or_none()
+    user = await _user_for_token(db, creds.credentials)
     if user is None:
         raise cred_exc
     if user.status is UserStatus.SUSPENDED:
@@ -99,18 +152,7 @@ async def get_current_user_optional(
     """Like get_current_user, but returns None when no/invalid token (public routes)."""
     if creds is None:
         return None
-    try:
-        payload = jwt.decode(
-            creds.credentials, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
-        )
-        user_id = payload.get("sub")
-        if user_id is None:
-            return None
-    except JWTError:
-        return None
-
-    result = await db.execute(select(User).where(User.id == uuid.UUID(user_id)))
-    return result.scalar_one_or_none()
+    return await _user_for_token(db, creds.credentials)
 
 
 async def get_customer_user(

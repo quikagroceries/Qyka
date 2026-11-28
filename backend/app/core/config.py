@@ -31,7 +31,20 @@ class Settings(BaseSettings):
     # Auth
     jwt_secret: str = _DEFAULT_JWT_SECRET
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 60 * 24
+    # The access token is short on purpose (15 minutes): staying signed in is
+    # the refresh token's job, and a session can be ended server-side
+    # (auth/sessions.py), which takes effect on the very next request.
+    access_token_expire_minutes: int = 15
+    # A refresh token slides forward with each use, up to the absolute cap.
+    refresh_token_slide_days: int = 60
+    refresh_token_max_days: int = 180
+    # Old signing keys still accepted for VERIFYING (comma-separated), so the
+    # signing secret can be rotated without signing everyone out at once.
+    jwt_previous_secrets: str = ""
+    # Web only: keep the refresh token in an httpOnly cookie instead of
+    # handing it to the page. Needs the site and API to share a registrable
+    # domain (e.g. qyka.com.ng + api.qyka.com.ng) - see the runbook.
+    web_refresh_cookie: bool = False
     # Admin sessions are deliberately short: the sign-in is re-asked after this
     # long, however busy the admin is (customers/agents keep the 24h token above).
     admin_token_expire_minutes: int = 60

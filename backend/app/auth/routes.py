@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import otp_delivery, service
+from app.auth import otp_delivery, service, sessions
 from app.auth.models import User
 from app.auth.schemas import (
     GoogleAuthIn,
@@ -9,9 +11,11 @@ from app.auth.schemas import (
     LinkEmailIn,
     NotificationPreferences,
     NotificationPreferencesIn,
+    RefreshIn,
     RegisterCustomerIn,
     RequestOtpIn,
     RequestOtpOut,
+    SessionOut,
     SetActiveRoleIn,
     TokenOut,
     UpdateProfileIn,
@@ -23,10 +27,40 @@ from app.platform_settings import service as platform
 from app.core.database import get_db
 from app.core import roles
 from app.core.enums import UserRole, UserStatus
-from app.core.security import create_access_token, get_current_user
+from app.core.security import create_access_token, decode_token, get_current_user, get_current_user_optional
 from app.notifications.policy import PREFERENCE_FIELDS
 
 router = APIRouter()
+
+REFRESH_COOKIE = "qyka_refresh"
+CLIENT_HEADER = "X-Qyka-Client"
+
+
+def _client_kind(request: Request) -> str:
+    return "web" if request.headers.get(CLIENT_HEADER, "").lower() == "web" else "mobile"
+
+
+def _set_refresh_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        REFRESH_COOKIE, token,
+        max_age=settings.refresh_token_max_days * 86400,
+        httponly=True,
+        secure=settings.environment != "development",
+        samesite="lax",
+        path="/auth",
+    )
+
+
+async def _sign_in(
+    db: AsyncSession, user: User, request: Request, response: Response, device_label: str | None
+) -> dict:
+    """Start a session and build the token response. For the web (when cookie
+    mode is on) the refresh token goes into an httpOnly cookie and out of the body."""
+    client = _client_kind(request)
+    tokens = await sessions.issue(db, user=user, client=client, device_label=device_label)
+    if client == "web" and settings.web_refresh_cookie:
+        _set_refresh_cookie(response, tokens.pop("refresh_token"))
+    return tokens
 
 
 # Admins sign in with email+password only (POST /admin/login) - every
@@ -84,7 +118,7 @@ async def request_otp(
 
 @router.post("/verify-otp", response_model=TokenOut)
 async def verify_otp(
-    body: VerifyOtpIn, db: AsyncSession = Depends(get_db)
+    body: VerifyOtpIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)
 ) -> TokenOut:
     identifier, id_type = service.normalize_identifier(body.identifier)
     ok = await service.verify_otp(db, identifier, body.code)
@@ -120,13 +154,12 @@ async def verify_otp(
     # no password at all.
     if await roles.has_active(db, user, UserRole.ADMIN):
         raise _admin_use_admin_login()
-    token = create_access_token(user)
-    return TokenOut(access_token=token)
+    return TokenOut(**await _sign_in(db, user, request, response, body.device_label))
 
 
 @router.post("/google", response_model=GoogleAuthOut)
 async def google_auth(
-    body: GoogleAuthIn, db: AsyncSession = Depends(get_db)
+    body: GoogleAuthIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)
 ) -> GoogleAuthOut:
     """Google already verified the identity, so this always completes in one
     step — link an existing account or create one outright (see
@@ -136,8 +169,110 @@ async def google_auth(
     # A Google account on an admin's email would otherwise skip the password.
     if await roles.has_active(db, user, UserRole.ADMIN):
         raise _admin_use_admin_login()
-    token = create_access_token(user)
-    return GoogleAuthOut(access_token=token)
+    return GoogleAuthOut(**await _sign_in(db, user, request, response, body.device_label))
+
+
+def _web_cookie_guard(request: Request) -> None:
+    """A cookie is sent by the browser on any request to us, including ones a
+    hostile page triggers. Refreshing or signing out by cookie therefore needs
+    a custom header that only our own site's script (allowed by CORS) can add."""
+    if _client_kind(request) != "web":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed")
+
+
+@router.post("/refresh", response_model=TokenOut)
+async def refresh(
+    request: Request,
+    response: Response,
+    body: RefreshIn | None = None,
+    db: AsyncSession = Depends(get_db),
+) -> TokenOut:
+    """Trade a refresh token for a new access token (and a new refresh token:
+    each is single-use). Any problem is a plain 401 and the app signs the
+    person out; a refresh token that is replayed ends the whole session."""
+    token = body.refresh_token if body and body.refresh_token else None
+    from_cookie = False
+    if token is None:
+        token = request.cookies.get(REFRESH_COOKIE)
+        from_cookie = token is not None
+    if from_cookie:
+        _web_cookie_guard(request)
+    if not token:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again")
+    user, session, new_refresh = await sessions.rotate(db, token)
+    out = sessions.tokens_for(user, session, new_refresh)
+    if from_cookie:
+        _set_refresh_cookie(response, out.pop("refresh_token"))
+    return TokenOut(**out)
+
+
+def _session_id_of(request: Request) -> uuid.UUID | None:
+    auth = request.headers.get("authorization", "")
+    if not auth.lower().startswith("bearer "):
+        return None
+    try:
+        return uuid.UUID(decode_token(auth[7:]).get("sid", ""))
+    except Exception:  # noqa: BLE001 - an unreadable token just means "no session"
+        return None
+
+
+@router.post("/logout", status_code=204)
+async def logout(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    user: User | None = Depends(get_current_user_optional),
+) -> None:
+    """End this sign-in. Always succeeds (signing out twice is fine), and also
+    clears the web cookie."""
+    if user is not None:
+        sid = _session_id_of(request)
+        if sid is not None:
+            session = await sessions.get(db, sid)
+            if session is not None and session.user_id == user.id:
+                await sessions.revoke(db, session, "logout")
+    response.delete_cookie(REFRESH_COOKIE, path="/auth")
+
+
+@router.post("/logout-all", status_code=204)
+async def logout_all(
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    """Sign out everywhere, this device included."""
+    await sessions.revoke_all(db, user.id, "logout_all")
+    response.delete_cookie(REFRESH_COOKIE, path="/auth")
+
+
+@router.get("/sessions", response_model=list[SessionOut])
+async def list_sessions(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[SessionOut]:
+    """Where this account is signed in right now."""
+    current = _session_id_of(request)
+    return [
+        SessionOut(
+            id=str(s.id), device_label=s.device_label, client=s.client,
+            created_at=s.created_at, last_used_at=s.last_used_at, current=s.id == current,
+        )
+        for s in await sessions.active_for(db, user.id)
+    ]
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+async def end_session(
+    session_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    """Sign out one device. Someone else's session is a plain 404."""
+    session = await sessions.get(db, session_id)
+    if session is None or session.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Session not found")
+    await sessions.revoke(db, session, "logout")
 
 
 @router.get("/me", response_model=UserOut)

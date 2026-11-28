@@ -45,6 +45,8 @@ class VerifyOtpIn(BaseModel):
     # spin up an agent/rider test account without hand-editing the DB. The
     # mobile app never sends it: new accounts are always customers.
     role: UserRole | None = Field(default=None, examples=["agent"])
+    # "iPhone 13 · Qyka 1.2.0", shown in the signed-in devices list.
+    device_label: str | None = Field(default=None, max_length=120)
 
 
 class SetActiveRoleIn(BaseModel):
@@ -52,19 +54,46 @@ class SetActiveRoleIn(BaseModel):
 
 
 class TokenOut(BaseModel):
+    """A signed-in session. `access_token` is short-lived (see expires_in);
+    `refresh_token` (POST /auth/refresh) keeps the person signed in. The web
+    app may receive the refresh token as an httpOnly cookie instead, in which
+    case it is absent here."""
+
     access_token: str
     token_type: str = "bearer"
+    refresh_token: str | None = None
+    expires_in: int | None = None
+    session_id: str | None = None
+
+
+class RefreshIn(BaseModel):
+    # Mobile sends it in the body; the web's cookie is read from the request.
+    refresh_token: str | None = Field(default=None, max_length=200)
+
+
+class SessionOut(BaseModel):
+    id: str
+    device_label: str | None
+    client: str
+    created_at: datetime
+    last_used_at: datetime
+    current: bool
 
 
 class GoogleAuthIn(BaseModel):
     # The ID token credential from Google Identity Services (google.accounts.id).
     credential: str
+    device_label: str | None = Field(default=None, max_length=120)
 
 
 class GoogleAuthOut(BaseModel):
     # Google vouches for the email itself, so this always logs in or creates
     # an account outright — no separate phone/OTP bridge needed.
     access_token: str
+    token_type: str = "bearer"
+    refresh_token: str | None = None
+    expires_in: int | None = None
+    session_id: str | None = None
 
 
 class UpdateProfileIn(BaseModel):

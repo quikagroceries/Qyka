@@ -20,6 +20,11 @@ def _no_otp_resend_cooldown(monkeypatch):
     monkeypatch.setattr(settings, "otp_resend_cooldown_seconds", 0)
     monkeypatch.setattr(settings, "sms_api_key", "")
     monkeypatch.setattr(settings, "email_api_key", "")
+    # Whatever the developer's .env says, tests see the real defaults.
+    monkeypatch.setattr(settings, "access_token_expire_minutes", 15)
+    monkeypatch.setattr(settings, "cloudinary_api_key", "")
+    monkeypatch.setattr(settings, "cloudinary_api_secret", "")
+    monkeypatch.setattr(settings, "web_refresh_cookie", False)
 
 
 @pytest.fixture(autouse=True)

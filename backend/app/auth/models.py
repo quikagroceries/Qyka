@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, DateTime, Enum, Float, Integer, String, Text, UniqueConstraint, false, func
 from sqlalchemy.dialects.postgresql import UUID
@@ -121,6 +121,57 @@ class RoleGrant(Base):
     suspended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     suspended_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     suspension_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class AuthSession(Base):
+    """One sign-in on one device. The short-lived access token proves WHO you
+    are; this row is what lets you stay signed in (via the refresh token) and
+    what lets you - or an admin - end it. Revoking it kills the access token
+    within one request, because every request looks the session up.
+
+    The refresh token itself is never stored, only its SHA-256. It is rotated
+    on every use: `refresh_hash` is the current one and `previous_hash` the one
+    it replaced, so a stolen-and-replayed old token is recognised (and the
+    whole session ended) rather than silently accepted.
+    """
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), index=True)
+    refresh_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    previous_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_used_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    # When the refresh token was last swapped (to tell a harmless double-send
+    # from a replay of a stolen token).
+    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Slides forward with use; absolute_expires_at never moves.
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    absolute_expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_reason: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # "iPhone 13 · Qyka 1.2.0" - shown in "signed-in devices". No IP address.
+    device_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    client: Mapped[str] = mapped_column(String(10), default="mobile")
+    # Refresh attempts in the current hour (a stuck app mustn't hammer us).
+    refresh_window_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_count: Mapped[int] = mapped_column(Integer, default=0)
+
+    def is_live(self, user_id: uuid.UUID) -> bool:
+        """Whether this session may still back an access token for `user_id`:
+        theirs, not revoked, and inside both the sliding and absolute expiry."""
+        if self.user_id != user_id or self.revoked_at is not None:
+            return False
+        now = datetime.now(timezone.utc)
+        aware = lambda ts: ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)  # noqa: E731 (SQLite is naive)
+        return aware(self.expires_at) > now and aware(self.absolute_expires_at) > now
 
 
 class OtpCode(Base):

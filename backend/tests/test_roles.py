@@ -78,7 +78,9 @@ async def test_new_account_is_a_customer_with_exactly_one_grant(client):
 async def test_the_token_proves_who_not_what(client):
     token = await _sign_in(client, PHONE)
     claims = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-    assert set(claims) == {"sub", "exp"}  # no role claim to go stale
+    # Who (sub) and which session (sid) - and nothing about roles to go stale.
+    assert set(claims) == {"sub", "sid", "typ", "jti", "iat", "exp"}
+    assert not any("role" in k for k in claims)
 
 
 @pytest.mark.asyncio
