@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import PhotoSourceSheet from '@/components/PhotoSourceSheet';
 import { Text } from '@/components/Text';
 
 import CallScreen from '@/components/customer/CallScreen';
@@ -39,6 +40,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
   const [preview, setPreview] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
+  const [choosingPhoto, setChoosingPhoto] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
@@ -95,11 +97,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
   }
 
   function addPhoto() {
-    Alert.alert('Send a photo', undefined, [
-      { text: 'Take a photo', onPress: () => pick('camera') },
-      { text: 'Choose from library', onPress: () => pick('library') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    setChoosingPhoto(true);
   }
 
   function send(body: string) {
@@ -253,6 +251,14 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
       </KeyboardAvoidingView>
 
       {hasProfile ? <CallScreen person={agent} visible={callOpen} onClose={() => setCallOpen(false)} /> : null}
+      <PhotoSourceSheet
+        visible={choosingPhoto}
+        onClose={() => setChoosingPhoto(false)}
+        onPick={(source) => {
+          setChoosingPhoto(false);
+          setTimeout(() => void pick(source), 250); // let the sheet finish closing before the camera or library opens
+        }}
+      />
       {hasProfile ? <AgentProfileSheet person={agent} visible={profileOpen} onClose={() => setProfileOpen(false)} /> : null}
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
