@@ -103,7 +103,7 @@ async def summary(db: AsyncSession, user: User) -> dict:
 
 
 async def set_account(db: AsyncSession, user: User, *, bank_code: str, account_number: str) -> PayoutAccount:
-    bank_name = banks.BY_CODE.get(bank_code)
+    bank_name = await banks.name_for(bank_code)
     if bank_name is None:
         raise _bad("Choose a bank from the list")
     if not (account_number.isdigit() and len(account_number) == 10):

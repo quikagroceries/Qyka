@@ -21,6 +21,10 @@ def _no_otp_resend_cooldown(monkeypatch):
 
     monkeypatch.setattr(settings, "otp_resend_cooldown_seconds", 0)
     monkeypatch.setattr(settings, "sms_api_key", "")
+    # No live bank list in tests (a test that wants one sets a key and a mock transport).
+    monkeypatch.setattr(settings, "paystack_secret_key", "")
+    from app.payouts import banks as _banks
+    _banks.reset_cache()
     monkeypatch.setattr(settings, "email_api_key", "")
     # Whatever the developer's .env says, tests see the real defaults.
     monkeypatch.setattr(settings, "access_token_expire_minutes", 15)
