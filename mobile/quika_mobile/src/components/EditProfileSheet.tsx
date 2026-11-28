@@ -6,6 +6,7 @@ import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
 import { Avatar, Button, Field } from '@/components/ui';
+import MarketChangeSection from '@/components/agent/MarketChangeSection';
 import { api, uploadImage } from '@/lib/api';
 import { DEV_TOOLS } from '@/lib/devFlags';
 import { pickPhoto } from '@/lib/pickPhoto';
@@ -228,7 +229,9 @@ function Form({ onClose }: { onClose: () => void }) {
         <View>
           <Label>Assigned market</Label>
           <LockedField value={assignedMarket} />
-          <Text className="ml-2 mt-1.5 text-xs text-faint">Qyka sets your market. Contact support to change it.</Text>
+          <View className="mt-2">
+            <MarketChangeSection />
+          </View>
         </View>
       ) : null}
 

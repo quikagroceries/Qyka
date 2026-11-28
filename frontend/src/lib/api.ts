@@ -358,6 +358,10 @@ export const api = {
     kind: "agent" | "rider" | "shopkeeper"; full_name: string; phone: string;
     market_id?: string; area?: string; vehicle?: string; note?: string;
   }) => request("/agent-applications/public", { method: "POST", body }),
+  // Agents asking to move to another market: the queue, and the two decisions (a decline needs a reason the agent will see).
+  getMarketChanges: (status?: string) => request(`/admin/market-changes${status ? `?status=${status}` : ""}`),
+  approveMarketChange: (id: string, note?: string) => request(`/admin/market-changes/${id}/approve`, { method: "POST", body: { note: note || null } }),
+  declineMarketChange: (id: string, note: string) => request(`/admin/market-changes/${id}/decline`, { method: "POST", body: { note } }),
   listRiders: () => request("/admin/riders"),
   linkRiderAccount: (riderId: string) =>
     request(`/admin/riders/${riderId}/link-account`, { method: "POST" }),

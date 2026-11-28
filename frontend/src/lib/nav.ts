@@ -46,6 +46,7 @@ export const RIDER_NAV = [
 export const ADMIN_NAV = [
   { key: "dashboard", label: "Overview", icon: "chart", href: "/admin", group: "Overview" },
   { key: "applications", label: "Applications", icon: "check", href: "/admin/applications", group: "Operations" },
+  { key: "market-changes", label: "Market changes", icon: "pin", href: "/admin/market-changes", group: "Operations" },
   { key: "orders", label: "Orders", icon: "basket", href: "/admin/orders", group: "Operations" },
   { key: "markets", label: "Markets", icon: "store", href: "/admin/markets", group: "Operations" },
   { key: "hubs", label: "Hubs", icon: "pin", href: "/admin/hubs", group: "Operations" },

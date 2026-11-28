@@ -9,6 +9,7 @@ from app.admin import service as admin_service
 from app.orders import fee_settings, fees
 from app.admin.routes import router as admin_router
 from app.agent.routes import router as agent_router
+from app.market_changes.routes import admin_router as market_changes_admin_router, router as market_changes_router
 from app.agent_applications.routes import router as agent_applications_router
 from app.auth.routes import router as auth_router
 from app.payouts.routes import admin_router as payouts_admin_router, router as payouts_router
@@ -193,6 +194,8 @@ app.include_router(ratings_router, prefix="/orders", tags=["ratings"])
 app.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
 app.include_router(admin_router, prefix="/admin", tags=["admin"])
 app.include_router(agent_router, prefix="/agent", tags=["agent"])
+app.include_router(market_changes_router, prefix="/agent/market-change", tags=["agent"])
+app.include_router(market_changes_admin_router, prefix="/admin/market-changes", tags=["admin"])
 app.include_router(hubs_router, prefix="/hubs", tags=["hubs"])
 app.include_router(content_router, prefix="/content", tags=["content"])
 app.include_router(investors_router, prefix="/investors", tags=["investors"])

@@ -167,6 +167,18 @@ export type ServerUser = {
   has_customer_side: boolean;
 };
 
+/** An agent's request to move to another market, and what they can do about it right now. */
+export type MarketChangeStatus = {
+  current_market: { id: string; name: string } | null;
+  open_request: { id: string; reason: string; to_market: { id: string; name: string } | null; created_at: string } | null;
+  last_decision: { status: 'approved' | 'declined'; to_market: { id: string; name: string } | null; decision_note: string | null; decided_at: string | null } | null;
+  can_request: boolean;
+  /** Why they can't ask right now (an open request, an order in progress, the wait after a decision). */
+  blocked_reason: string | null;
+  can_request_after: string | null;
+  cooldown_days: number;
+};
+
 export type OtpChannel = 'sms' | 'whatsapp' | 'voice' | 'email';
 export type OtpSent = { detail: string; channel: OtpChannel; dev_otp: string | null; expires_in_seconds: number };
 
@@ -371,6 +383,9 @@ export const api = {
   startKycUpload: (purpose: KycPurpose) => request<KycUploadStart>('/kyc-uploads', { method: 'POST', body: { purpose } }),
   confirmKycUpload: (id: string, url?: string) => request<{ id: string; confirmed: boolean }>(`/kyc-uploads/${id}/confirm`, { method: 'POST', body: url ? { url } : {} }),
   me: () => request<ServerUser>('/auth/me'),
+  marketChangeStatus: () => request<MarketChangeStatus>('/agent/market-change'),
+  requestMarketChange: (market_id: string, reason: string) => request<MarketChangeStatus>('/agent/market-change', { method: 'POST', body: { market_id, reason } }),
+  cancelMarketChange: (id: string) => request<MarketChangeStatus>(`/agent/market-change/${id}/cancel`, { method: 'POST' }),
   /** Attaches an email to this account once its one-time code (from requestOtp(email)) is right. */
   linkEmail: (email: string, code: string) => request<ServerUser>('/auth/link-email', { method: 'POST', body: { email, code } }),
   updateProfile: (body: { avatar_url?: string | null; full_name?: string; default_delivery_address?: string | null; default_delivery_landmark?: string | null; default_delivery_latitude?: number | null; default_delivery_longitude?: number | null }) => request<ServerUser>('/auth/me', { method: 'PATCH', body }),

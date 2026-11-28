@@ -24,3 +24,4 @@ from app.content.models import SiteContent  # noqa: F401
 from app.investors.models import InvestorLink  # noqa: F401
 from app.payouts.models import Payout, PayoutAccount  # noqa: F401
 from app.jobs.models import JobRun  # noqa: F401
+from app.market_changes.models import MarketChangeRequest  # noqa: F401

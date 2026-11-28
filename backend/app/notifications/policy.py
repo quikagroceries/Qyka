@@ -32,6 +32,7 @@ KIND_CATEGORY = {
     "overage_approval": ORDER_UPDATES,
     "agent_message": AGENT_MESSAGES,
     "offer": OFFERS,
+    "market_change": ORDER_UPDATES,
 }
 
 CRITICAL_KINDS = frozenset({"payment_due", "out_for_delivery"})
