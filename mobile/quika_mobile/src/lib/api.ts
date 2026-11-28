@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import { accessExpiresInMs, clearTokens, fireUnauthorized, getRefreshToken, getToken, setTokens, type Tokens } from '@/lib/token';
 import type { AgentOrder, ApplicationSummary, Conversation, Earnings, Grant, HubOrder, Market, Message, Purchase, Role, RiderJob, User } from '@/lib/types';
 
@@ -210,9 +211,15 @@ const CLOUDINARY_CLOUD = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || 'k19bf
 const CLOUDINARY_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'quika_chat';
 
 /** Uploads a photo from this phone and returns its link. */
+/**
+ * A photo as a form-data part. The app's fetch (Expo's) can't send React Native's old `{ uri, name, type }` object
+ * ("Unsupported FormDataPart implementation"): it wants a real file, which carries its own name and type.
+ */
+const photoPart = (uri: string) => new File(uri) as unknown as Blob;
+
 export async function uploadImage(uri: string): Promise<string> {
   const form = new FormData();
-  form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  form.append('file', photoPart(uri));
   form.append('upload_preset', CLOUDINARY_PRESET);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 60000);
@@ -243,7 +250,7 @@ async function uploadKycPhoto(uri: string, purpose: KycPurpose): Promise<string>
     await api.confirmKycUpload(start.id, await uploadImage(uri));
   } else {
     const form = new FormData();
-    form.append('file', { uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+    form.append('file', photoPart(uri));
     form.append('api_key', start.api_key);
     form.append('timestamp', String(start.timestamp));
     form.append('public_id', start.public_id);
@@ -253,10 +260,17 @@ async function uploadKycPhoto(uri: string, purpose: KycPurpose): Promise<string>
     const timer = setTimeout(() => controller.abort(), 60000);
     try {
       const res = await fetch(start.upload_url, { method: 'POST', body: form, signal: controller.signal });
-      if (!res.ok) throw new ApiError(res.status, "Couldn't upload the photo. Please try again.");
+      if (!res.ok) {
+        // While developing, say what the storage service answered; people get the plain version.
+        let why = '';
+        if (__DEV__) why = await res.text().then((t) => { try { return (JSON.parse(t).error?.message as string) || t; } catch { return t; } }).catch(() => '');
+        throw new ApiError(res.status, "Couldn't upload the photo. Please try again." + (why ? ` [${res.status}: ${why.slice(0, 160)}]` : ''));
+      }
     } catch (e) {
+      if (__DEV__) console.warn('[kyc upload] failed:', e);
       if (e instanceof ApiError) throw e;
-      throw new ApiError(0, "Couldn't upload the photo. Check your connection and try again.");
+      const why = __DEV__ && e instanceof Error ? ` [${e.name}: ${e.message.slice(0, 120)}]` : '';
+      throw new ApiError(0, "Couldn't upload the photo. Check your connection and try again." + why);
     } finally {
       clearTimeout(timer);
     }
