@@ -20,3 +20,14 @@ Someone signed in without a hub is told to use the Qyka app instead.
 - `src/app/(app)/notifications.tsx`, `payouts.tsx`: opened from the header, Account and Earnings.
 - `src/lib/session.tsx`, `src/lib/home.ts`: who is signed in, and whether the hub is open or paused.
 - `src/components`, `src/lib`: copies of the shared pieces from `quika_mobile`. The two apps no longer share code.
+
+## Firebase (push on Android)
+
+`google-services.json` is not committed (it's in `.gitignore`). Get it from the Firebase console (project
+`qyka-c9d7f` › Project settings › Your apps) and put it next to `app.json`. EAS builds don't see ignored files, so
+it's also stored in EAS as a file variable, once per app (and again whenever the file changes):
+
+```
+npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json \
+  --visibility secret --environment development --environment preview --environment production
+```
