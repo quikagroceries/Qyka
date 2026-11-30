@@ -1,6 +1,6 @@
 # Qyka mobile (Expo)
 
-React Native app for customers, agents, riders and shopkeepers. **UI only:**
+React Native app for customers, agents and riders (hub shopkeepers have their own app in `../qyka_shopkeeper`). **UI only:**
 there is no backend, network, storage, camera or payment code. Every screen
 renders static sample data from `src/lib/mock.ts`, and actions only change
 local screen state. Admin and the investor view stay on the web.
@@ -22,3 +22,14 @@ Nothing is checked or saved.
 - `src/components/chat`: order chat and inbox, shared by customer and agent.
 - `src/lib/types.ts`: the data shapes the screens render.
 - `src/lib/mock.ts`: the static sample data.
+
+## Firebase (push on Android)
+
+`google-services.json` is not committed (it's in `.gitignore`). Get it from the Firebase console (project
+`qyka-c9d7f` › Project settings › Your apps) and put it next to `app.json`. EAS builds don't see ignored files, so
+it's also stored in EAS as a file variable, once per app (and again whenever the file changes):
+
+```
+npx eas-cli@latest env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json \
+  --visibility secret --environment development --environment preview --environment production
+```

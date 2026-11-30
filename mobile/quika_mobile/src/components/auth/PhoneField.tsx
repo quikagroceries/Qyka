@@ -17,10 +17,10 @@ export function formatNgPhone(input: string): string {
 const ALIGN = { includeFontPadding: false, textAlignVertical: 'center' } as const;
 
 /** A Nigerian phone number. Looks like `Field`: fixed +234 on the left, the number formatted as you type. */
-export default function PhoneField({ value, onChange }: { value: string; onChange: (formatted: string) => void }) {
+export default function PhoneField({ value, onChange, locked = false }: { value: string; onChange: (formatted: string) => void; locked?: boolean }) {
   const [focused, setFocused] = useState(false);
   return (
-    <View className={'h-[54px] flex-row items-center rounded-full border bg-surface pl-5 pr-4 ' + (focused ? 'border-brand-orange' : 'border-line')}>
+    <View className={'h-[54px] flex-row items-center rounded-full border pl-5 pr-4 ' + (locked ? 'border-line bg-line/30' : 'bg-surface ') + (focused && !locked ? 'border-brand-orange' : 'border-line')}>
       <View className="flex-row items-center gap-2">
         <Text className="text-lg" style={ALIGN}>🇳🇬</Text>
         <Text className="text-base text-ink" style={ALIGN}>+234</Text>
@@ -28,6 +28,7 @@ export default function PhoneField({ value, onChange }: { value: string; onChang
       <View className="mx-3 h-5 w-px bg-line-strong" />
       <TextInput
         value={value}
+        editable={!locked}
         onChangeText={(t) => onChange(formatNgPhone(t))}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}

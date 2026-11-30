@@ -1,17 +1,18 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
+import BankPicker from '@/components/BankPicker';
 import { api, type Bank } from '@/lib/api';
 import { clockTime, dayLabel, errMsg, naira } from '@/lib/format';
 import { STATUS_LABEL, usePayouts } from '@/lib/payouts';
 
-/** Take earnings out to a bank account. Shared by the agent, the rider and the shopkeeper. */
+/** Take earnings out to a bank account. Shared by the agent and the rider. */
 export default function Payouts() {
   const router = useRouter();
   const { summary, history, error, loaded, reload } = usePayouts();
@@ -51,11 +52,11 @@ export default function Payouts() {
   });
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-12 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <View className="h-11 w-11" />
@@ -76,7 +77,7 @@ export default function Payouts() {
               </Text>
             </Animated.View>
 
-            <Animated.View entering={FadeInDown.delay(110).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+            <Animated.View entering={FadeInDown.delay(110).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
               <View className="flex-row items-center justify-between">
                 <Text className="text-lg font-extrabold tracking-tight text-ink">Bank account</Text>
                 {summary.account && !editing ? (
@@ -104,7 +105,7 @@ export default function Payouts() {
             </Animated.View>
 
             {summary.account && !editing ? (
-              <Animated.View entering={FadeInDown.delay(160).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+              <Animated.View entering={FadeInDown.delay(160).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
                 <Text className="text-lg font-extrabold tracking-tight text-ink">Withdraw</Text>
                 <Field value={amount} onChangeText={(t) => setAmount(t.replace(/\D/g, ''))} placeholder="Amount in ₦" keyboardType="number-pad" />
                 <View className="flex-row flex-wrap gap-2">
@@ -132,7 +133,7 @@ export default function Payouts() {
                 days.map((day) => (
                   <View key={day.label} className="gap-2">
                     <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">{day.label}</Text>
-                    <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+                    <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
                       {day.rows.map((p, i) => {
                         const st = STATUS_LABEL[p.status] ?? { text: p.status, tone: 'wait' as const };
                         return (
@@ -163,24 +164,10 @@ export default function Payouts() {
 
 /** Pick a bank and type the account number. The server looks up the account name, which is shown back once saved. */
 function AccountForm({ onSaved, onCancel }: { onSaved: () => void | Promise<void>; onCancel?: () => void }) {
-  const [banks, setBanks] = useState<Bank[] | null>(null);
   const [bank, setBank] = useState<Bank | null>(null);
   const [number, setNumber] = useState('');
-  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-
-  const openPicker = async () => {
-    setPicking(true);
-    if (!banks) {
-      try {
-        setBanks(await api.payoutBanks());
-      } catch (e) {
-        setProblem(errMsg(e));
-        setPicking(false);
-      }
-    }
-  };
 
   const save = async () => {
     if (!bank) return setProblem('Choose your bank.');
@@ -199,36 +186,12 @@ function AccountForm({ onSaved, onCancel }: { onSaved: () => void | Promise<void
 
   return (
     <View className="gap-3">
-      <Pressable onPress={openPicker} className="flex-row items-center justify-between rounded-full border border-line bg-surface px-5 py-4 active:bg-sunken">
-        <Text className={bank ? 'text-base text-ink' : 'text-base text-faint'}>{bank ? bank.name : 'Choose your bank'}</Text>
-        <Text className="text-muted">▾</Text>
-      </Pressable>
+      <BankPicker value={bank?.code ?? ''} onChange={setBank} placeholder="Choose your bank" />
       <Field value={number} onChangeText={(t) => setNumber(t.replace(/\D/g, '').slice(0, 10))} placeholder="10-digit account number" keyboardType="number-pad" />
       {problem ? <Text className="text-sm font-semibold text-red-700">{problem}</Text> : null}
       <Button label="Save account" busy={busy} onPress={save} />
       {onCancel ? <Button label="Cancel" variant="outline" onPress={onCancel} /> : null}
 
-      <Modal visible={picking} transparent animationType="slide" onRequestClose={() => setPicking(false)}>
-        <Pressable onPress={() => setPicking(false)} className="flex-1 justify-end bg-black/40">
-          <View className="max-h-[70%] rounded-t-3xl bg-canvas px-5 pb-8 pt-4">
-            <Text className="mb-2 text-lg font-extrabold text-ink">Choose your bank</Text>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {(banks ?? []).map((b) => (
-                <Pressable
-                  key={b.code}
-                  onPress={() => {
-                    setBank(b);
-                    setPicking(false);
-                  }}
-                  className="border-b border-line py-3.5 active:bg-sunken">
-                  <Text className="text-base text-ink">{b.name}</Text>
-                </Pressable>
-              ))}
-              {!banks ? <Text className="py-6 text-center text-muted">Loading…</Text> : null}
-            </ScrollView>
-          </View>
-        </Pressable>
-      </Modal>
     </View>
   );
 }

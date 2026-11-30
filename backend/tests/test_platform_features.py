@@ -12,6 +12,9 @@ PHONE_CUST = "+2348010000001"
 PHONE_AGENT = "+2348020000002"
 
 
+from tests.conftest import set_role
+
+
 async def _login(client, phone):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -33,9 +36,9 @@ async def test_order_auto_assigns_available_agent(client, db_session_factory):
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == PHONE_AGENT))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         cust = (await s.execute(select(User).where(User.phone == PHONE_CUST))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         market = Market(name="Test Market", city="PH", state="Rivers")
         s.add(market)
@@ -84,7 +87,7 @@ async def test_no_agent_leaves_order_unassigned(client, db_session_factory):
     cust_token = await _login(client, PHONE_CUST)
     async with db_session_factory() as s:
         cust = (await s.execute(select(User).where(User.phone == PHONE_CUST))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         await s.commit()
     admin_h = {"Authorization": f"Bearer {cust_token}"}
@@ -116,9 +119,9 @@ async def test_customer_notified_when_shopping_done(client, db_session_factory, 
     agent_token = await _login(client, PHONE_AGENT)
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == PHONE_AGENT))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         cust = (await s.execute(select(User).where(User.phone == PHONE_CUST))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         market = Market(name="M", city="PH", state="Rivers")
         s.add(market); await s.flush()
@@ -169,9 +172,9 @@ async def test_agent_freed_after_shopping(client, db_session_factory, monkeypatc
     agent_token = await _login(client, PHONE_AGENT)
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == PHONE_AGENT))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         cust = (await s.execute(select(User).where(User.phone == PHONE_CUST))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         market = Market(name="M", city="PH", state="Rivers")
         s.add(market); await s.flush()
@@ -224,7 +227,7 @@ async def test_admin_float_and_inflight_views(client, db_session_factory):
     cust_token = await _login(client, PHONE_CUST)
     async with db_session_factory() as s:
         cust = (await s.execute(select(User).where(User.phone == PHONE_CUST))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         await float_service.record_movement(
             s, direction=LedgerDirection.CREDIT, amount=Decimal("100000"), note="seed")
@@ -258,7 +261,7 @@ async def test_admin_float_recent_movements_scoped_to_requested_market(client, d
     admin_token = await _login(client, admin_phone)
     async with db_session_factory() as s:
         admin_u = (await s.execute(select(User).where(User.phone == admin_phone))).scalar_one()
-        admin_u.role = UserRole.ADMIN
+        await set_role(s, admin_u, UserRole.ADMIN)
         admin_u.admin_level = AdminLevel.OWNER
         await s.commit()
     admin_h = {"Authorization": f"Bearer {admin_token}"}

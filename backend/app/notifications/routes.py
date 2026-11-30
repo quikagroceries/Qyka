@@ -8,7 +8,8 @@ from app.auth.models import User
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.notifications.models import Notification
-from app.notifications.schemas import NotificationOut
+from app.notifications import push
+from app.notifications.schemas import NotificationOut, PushTokenIn, PushTokenOutIn
 
 router = APIRouter()
 
@@ -25,6 +26,23 @@ async def my_notifications(
         .limit(50)
     )
     return list(result.scalars().all())
+
+
+@router.post("/push-token", status_code=204)
+async def register_push_token(
+    body: PushTokenIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    """The app's Expo push token for this phone, sent after every sign-in (and on start)."""
+    await push.register(db, user_id=user.id, token=body.token, app=body.app, platform=body.platform)
+
+
+@router.post("/push-token/remove", status_code=204)
+async def remove_push_token(body: PushTokenOutIn, db: AsyncSession = Depends(get_db)) -> None:
+    """Sent on sign-out, so this phone stops getting that person's notifications. No sign-in needed: it races the
+    sign-out itself, and only the phone knows its token (all anyone could do with it is stop pushes to that phone)."""
+    await push.unregister(db, token=body.token)
 
 
 @router.post("/read-all", status_code=204)

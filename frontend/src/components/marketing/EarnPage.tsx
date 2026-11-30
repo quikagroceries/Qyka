@@ -1,7 +1,7 @@
 "use client";
 
 import { usePricing } from "@/lib/usePricing";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api } from "@/lib/api";
 import { getToken } from "@/lib/session";
@@ -14,6 +14,10 @@ import { Reveal, Stagger, StaggerItem } from "@/components/marketing/motion";
 import { Float, PopIn } from "@/components/marketing/anim";
 import squiggle1 from "@/assets/illustrations/decorative-squiggle-1.webp";
 import squiggle2 from "@/assets/illustrations/decorative-squiggle-2.webp";
+import LaunchSlip from "@/components/marketing/LaunchSlip";
+import StoreButtons from "@/components/marketing/StoreButtons";
+import { isLive, type Platform } from "@/lib/appLinks";
+import { useT } from "@/lib/locale";
 
 export type EarnConfig = {
   eyebrow: string;
@@ -39,6 +43,8 @@ export type EarnConfig = {
   };
   // Earnings estimate: `pay` picks which live figure (set by Qyka, see Admin > Platform and Delivery pay) it multiplies.
   estimator?: { pay: "agent" | "rider"; unit: string; min: number; max: number; start: number; footnote: string };
+  // Applying happens in the Qyka app (the full registration, saved as you go); the website form is the fallback.
+  app: { body: string; webTitle: string; webBody: string };
   other: { label: string; href: string; art: StaticImageData; blurb: string };
 };
 
@@ -117,7 +123,7 @@ function ApplyForm({ cfg }: { cfg: EarnConfig["form"] }) {
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!getToken("customer")) return;
+    if (!getToken()) return;
     let live = true;
     api.me()
       .then((u: any) => {
@@ -279,6 +285,53 @@ function Faq({ items }: { items: { q: string; a: string }[] }) {
         );
       })}
     </div>
+  );
+}
+
+function ApplySection({ cfg }: { cfg: EarnConfig }) {
+  const t = useT();
+  const [platform, setPlatform] = useState<Platform | null>(null);
+  const slip = useRef<HTMLInputElement>(null);
+  const live = isLive("qyka");
+  return (
+    <section id="apply" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-24">
+      <Reveal scale={0.98}>
+        <div className="relative overflow-hidden rounded-[2rem] bg-brand-orange p-5 sm:p-10 lg:p-12">
+          <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-white/15 blur-3xl" />
+          <div className={"relative grid items-start gap-8 " + (live ? "" : "lg:grid-cols-2")}>
+            <div>
+              <h2 className="font-display text-[clamp(2rem,4.5vw,3.25rem)] font-extrabold leading-tight tracking-tight text-[#1A1A1A]">
+                Apply in the Qyka app.
+              </h2>
+              <p className="mt-3 max-w-md text-[#1A1A1A]/80">{cfg.app.body}</p>
+              <StoreButtons
+                app="qyka"
+                onComingSoon={(p) => { setPlatform(p); slip.current?.focus(); }}
+                className="mt-7"
+              />
+              <div className="mt-7 hidden max-w-sm rounded-3xl bg-surface p-3 lg:block">
+                <Float amp={4} dur={5}>
+                  <Image src={cfg.form.art} alt="" aria-hidden className="h-40 w-full object-contain" />
+                </Float>
+              </div>
+            </div>
+            {live ? null : (
+              <LaunchSlip ref={slip} app="qyka" title={t.app.slipTitle} platform={platform} onPlatform={setPlatform} className="lg:rotate-[1.5deg]" />
+            )}
+          </div>
+        </div>
+      </Reveal>
+
+      <Reveal>
+        <div className="mt-5 grid gap-6 rounded-[2rem] border border-line bg-surface p-5 shadow-sm sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
+          <div>
+            <h3 className="font-display text-2xl font-extrabold leading-tight text-ink">{cfg.app.webTitle}</h3>
+            <p className="mt-2 max-w-md text-muted">{cfg.app.webBody}</p>
+          </div>
+          <div>{cfg.form.kind === "rider" ? <RiderApplyCta heading="Register on the website" /> : <ApplyForm cfg={cfg.form} />}</div>
+        </div>
+      </Reveal>
+    </section>
   );
 }
 
@@ -457,32 +510,8 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
           </Reveal>
         </section>
 
-        {/* APPLY */}
-        <section id="apply" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-16 sm:px-6 sm:pb-24">
-          <Reveal scale={0.98}>
-            <div className="relative overflow-hidden rounded-[2rem] bg-brand-orange p-6 sm:p-10 lg:p-12">
-              <div className="pointer-events-none absolute -left-16 -top-16 h-56 w-56 rounded-full bg-white/15 blur-3xl" />
-              <div className="relative grid items-center gap-8 lg:grid-cols-2">
-                <Reveal x={-20} y={0}>
-                  <h2 className="font-display text-[clamp(2rem,4.5vw,3.25rem)] font-extrabold leading-tight tracking-tight text-[#1A1A1A]">
-                    Ready? Tell us about you.
-                  </h2>
-                  <p className="mt-3 max-w-md text-[#1A1A1A]/80">
-                    Send your details and our team will reach out to verify you and get you started.
-                  </p>
-                  <div className="mt-6 hidden rounded-3xl bg-surface p-3 lg:block">
-                    <Float amp={4} dur={5}>
-                      <Image src={cfg.form.art} alt="" aria-hidden className="h-44 w-full object-contain" />
-                    </Float>
-                  </div>
-                </Reveal>
-                <Reveal x={20} y={0} className="rounded-3xl bg-surface p-5 shadow-lg sm:p-7">
-                  {cfg.form.kind === "rider" ? <RiderApplyCta heading={cfg.form.heading} /> : <ApplyForm cfg={cfg.form} />}
-                </Reveal>
-              </div>
-            </div>
-          </Reveal>
-        </section>
+        {/* APPLY: in the app first; the website form underneath for anyone who can't wait */}
+        <ApplySection cfg={cfg} />
 
         {/* CROSS-LINK */}
         <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">

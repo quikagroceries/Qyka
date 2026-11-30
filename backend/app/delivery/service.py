@@ -72,7 +72,7 @@ async def drop_at_hub(
         )
 
     hubs = list((await db.execute(
-        select(Hub).where(Hub.market_id == order.market_id, Hub.is_active.is_(True))
+        select(Hub).where(Hub.market_id == order.market_id, Hub.live())
     )).scalars().all())
     if hub_id is not None:
         hub = next((h for h in hubs if h.id == hub_id), None)

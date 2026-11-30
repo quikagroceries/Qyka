@@ -55,7 +55,6 @@ export default function Notifications() {
     const role = user?.role;
     if (role === 'rider') router.push('/rider');
     else if (role === 'agent') router.push(`/agent/orders/${n.order_id}`);
-    else if (role === 'shopkeeper') router.push(`/shopkeeper/orders/${n.order_id}`);
     else router.push(`/customer/orders/${n.order_id}`);
   };
 
@@ -68,11 +67,11 @@ export default function Notifications() {
   });
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-12 pt-3" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           {unread > 0 ? (
@@ -93,7 +92,7 @@ export default function Notifications() {
           days.map((day, di) => (
             <Animated.View key={day.label} entering={FadeInDown.delay(di * 60).duration(400)} className="gap-2">
               <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">{day.label}</Text>
-              <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+              <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
                 {day.rows.map((n, i) => (
                   <Pressable key={n.id} onPress={() => open(n)} className={'flex-row items-start gap-3 px-4 py-3.5 active:bg-sunken ' + (i > 0 ? 'border-t border-dashed border-line-strong' : '')}>
                     <View className={'mt-1.5 h-2.5 w-2.5 rounded-full ' + (n.is_read ? 'bg-transparent' : 'bg-brand-orange')} />
@@ -111,7 +110,7 @@ export default function Notifications() {
 
         <View className="gap-2">
           <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">What you get</Text>
-          <View className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+          <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
             {PREFS.map((p, i) => (
               <View key={p.key} className={'flex-row items-center gap-3 px-4 py-3.5 ' + (i > 0 ? 'border-t border-line' : '')}>
                 <View className="flex-1">

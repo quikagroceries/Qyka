@@ -22,7 +22,7 @@ router = APIRouter()
 
 @router.get("/banks", response_model=list[BankOut])
 async def list_banks(_: User = Depends(earner)) -> list[dict]:
-    return [{"code": c, "name": n} for c, n in banks.BANKS]
+    return [{"code": c, "name": n} for c, n in await banks.get_banks()]
 
 
 @router.get("/summary", response_model=SummaryOut)

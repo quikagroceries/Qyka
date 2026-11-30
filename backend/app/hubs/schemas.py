@@ -13,6 +13,25 @@ class HubOut(BaseModel):
     market_id: uuid.UUID
     name: str
     is_active: bool
+    # None until the shopkeeper finishes the setup checklist; the hub takes no drop-offs until then.
+    setup_completed_at: datetime | None = None
+
+
+class HubSetupOut(BaseModel):
+    """The Qyka Hub setup checklist, as the server sees it. `done` means the
+    hub is set up (and live, unless an admin has switched it off)."""
+
+    hub_name: str
+    market_name: str
+    photo: bool        # a profile photo, so agents and riders know who they're meeting
+    bank: bool         # a payout account, so hub pay can be withdrawn
+    done: bool
+    setup_completed_at: datetime | None
+
+
+class HubSetupIn(BaseModel):
+    # Ticked at the end of the "how a hub works" walkthrough.
+    understood: bool
 
 
 class HubItemOut(BaseModel):

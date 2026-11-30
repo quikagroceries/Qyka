@@ -14,6 +14,9 @@ PHONE_CUST = "+2348040000001"
 PHONE_AGENT = "+2348040000002"
 
 
+from tests.conftest import set_role
+
+
 async def _login(client, phone):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -38,7 +41,7 @@ async def _completed_order(client, db_session_factory, monkeypatch):
     agent_token = await _login(client, PHONE_AGENT)
     async with db_session_factory() as s:
         agent = (await s.execute(select(User).where(User.phone == PHONE_AGENT))).scalar_one()
-        agent.role = UserRole.AGENT
+        await set_role(s, agent, UserRole.AGENT)
         market = Market(name="M", city="PH", state="Rivers")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent.id, assigned_market_id=market.id, is_available=True))
@@ -121,7 +124,7 @@ async def test_cannot_rate_before_completion(client, db_session_factory):
     agent_token = await _login(client, "+2348040000011")
     async with db_session_factory() as s:
         agent = (await s.execute(select(User).where(User.phone == "+2348040000011"))).scalar_one()
-        agent.role = UserRole.AGENT
+        await set_role(s, agent, UserRole.AGENT)
         market = Market(name="M", city="PH", state="Rivers")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent.id, assigned_market_id=market.id, is_available=True))

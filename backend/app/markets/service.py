@@ -241,34 +241,22 @@ async def get_my_agent_status(db: AsyncSession, *, user_id: uuid.UUID) -> Agent:
 async def set_duty(db: AsyncSession, *, user_id: uuid.UUID, on_duty: bool) -> Agent:
     """Flip an agent between their agent view (on_duty) and customer view.
 
-    Going off-duty is refused while the agent has a live order (assigned or
-    actively shopping) - the agent-side analog of "you can't clock out
-    mid-delivery". Auto-assignment (orders.assignment.find_available_agent)
-    already requires on_duty, so once this succeeds the agent is out of the
-    pool and can never be handed a new order - including one they place
-    themselves while shopping as a customer.
+    This is the agent-side of core.roles.set_active_role, which owns the
+    rules: going off-duty is refused while the agent has a live order
+    (assigned or actively shopping) - the analog of "you can't clock out
+    mid-delivery" - and for someone who never registered as a customer.
+    Auto-assignment (orders.assignment.find_available_agent) requires
+    on_duty, so once this succeeds the agent is out of the pool and can never
+    be handed a new order - including one they place themselves while
+    shopping as a customer.
     """
+    from app.core import roles
+    from app.core.enums import UserRole
+
     agent = await _get_agent(db, user_id)
-    if not on_duty:
-        user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
-        if not user.has_customer_side:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "Register as a customer in Settings to switch to customer mode",
-            )
-        from app.core.enums import OrderStatus
-        from app.orders.models import Order
-        result = await db.execute(
-            select(Order.id).where(
-                Order.agent_id == user_id,
-                Order.status.in_([OrderStatus.AGENT_ASSIGNED, OrderStatus.SHOPPING]),
-            ).limit(1)
-        )
-        if result.scalar_one_or_none() is not None:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                "Finish or release your current order before switching to customer mode",
-            )
-    agent.on_duty = on_duty
-    await db.flush()
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one()
+    await roles.set_active_role(
+        db, user=user, role=UserRole.AGENT if on_duty else UserRole.CUSTOMER
+    )
+    await db.refresh(agent)
     return agent

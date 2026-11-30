@@ -22,7 +22,7 @@ export default function Inbox({ chatHref, agent }: { chatHref: (orderId: string)
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>('all');
 
-  const { items: all, loaded, error, reload } = useConversations();
+  const { items: all, loaded, error, reload } = useConversations(agent ? 'agent' : 'customer');
   const unread = all.filter((c) => c.unread > 0);
   const shown = filter === 'all' ? all : unread;
   const unreadCount = unread.reduce((n, c) => n + c.unread, 0);
@@ -91,7 +91,7 @@ export default function Inbox({ chatHref, agent }: { chatHref: (orderId: string)
             <Animated.View key={c.order_id} entering={FadeInDown.delay(i * 80).duration(450)}>
               <Pressable
                 onPress={() => router.push(chatHref(c.order_id) as never)}
-                className={'gap-3 rounded-3xl bg-surface p-4 shadow-sm active:bg-surface-2 ' + (fresh ? 'border-2 border-brand-orange/60' : 'border border-line')}
+                className={'gap-3 rounded-3xl bg-surface p-4 ios:shadow-sm active:bg-surface-2 ' + (fresh ? 'border-2 border-brand-orange/60' : 'border border-line')}
                 style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <View className="flex-row items-center gap-4">
                   <View className="rounded-full bg-brand-orange/15 p-1">

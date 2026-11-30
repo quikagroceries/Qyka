@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, Switch, View, type ImageSourcePropType } from 'react-native';
+import { Image, Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -10,6 +10,9 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import SegmentedToggle from '@/components/SegmentedToggle';
 import SignOutSheet from '@/components/SignOutSheet';
+import MarketSheet from '@/components/agent/MarketSheet';
+import SwitchViewSheet from '@/components/SwitchViewSheet';
+import EmailReminder from '@/components/EmailReminder';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
 import { Avatar, Button, SafeAreaView } from '@/components/ui';
@@ -19,7 +22,9 @@ import { useAssignedMarket } from '@/lib/agentData';
 import { useOrders } from '@/lib/orderStore';
 import { useWallet, useWalletSync } from '@/lib/wallet';
 import { isHistory } from '@/lib/orderStatus';
+import { hasActiveRole, openApplication, rejectedApplication } from '@/lib/home';
 import { useSession } from '@/lib/session';
+import { useSuggestedEmail } from '@/lib/useSuggestedEmail';
 import { useSignInPrompt } from '@/lib/signInPrompt';
 
 const ICON = {
@@ -75,7 +80,7 @@ function ApplyCard({ title, blurb, image, tint, onPress }: { title: string; blur
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-4 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-sm active:bg-surface-2"
+      className="flex-row items-center gap-4 overflow-hidden rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
       style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <View className={`h-[72px] w-[72px] items-center justify-center rounded-2xl ${tint}`}>
         <Image source={image} resizeMode="contain" className="h-[58px] w-[58px]" />
@@ -89,25 +94,79 @@ function ApplyCard({ title, blurb, image, tint, onPress }: { title: string; blur
   );
 }
 
+// One way to earn (agent or rider), shown by where the person's application for it stands (as the server sees it): not started,
+// being filled in, waiting for review, sent back to fix, or turned down.
+function EarnCard({ kind, title, blurb, image, tint }: { kind: 'agent' | 'rider'; title: string; blurb: string; image: ImageSourcePropType; tint: string }) {
+  const router = useRouter();
+  const { user, setPreferCustomer } = useSession();
+  const open = openApplication(user, kind);
+  const turnedDown = rejectedApplication(user, kind);
+  const apply = () => router.push({ pathname: '/apply', params: { role: kind } });
+  // Their application lives on its own dashboard (locked until they're approved).
+  const openDashboard = () => {
+    setPreferCustomer(false);
+    router.replace('/');
+  };
+
+  if (open) {
+    const copy = {
+      draft: { badge: 'In progress', text: 'Your answers are saved. Finish your registration and send it in.', cta: 'Continue registration', go: apply },
+      pending: { badge: 'Under review', text: "We're checking your documents and calling your guarantors. You'll be able to start once you're approved.", cta: 'See where it stands', go: openDashboard },
+      changes_requested: { badge: 'Needs changes', text: open.review_note ? `We need you to fix something: ${open.review_note}` : 'We need you to change something before we can approve you.', cta: 'Edit and send again', go: apply },
+    }[open.status as 'draft' | 'pending' | 'changes_requested'];
+    return (
+      <View className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 ios:shadow-sm">
+        <View className="flex-row items-center justify-between gap-2">
+          <Text className="text-lg font-extrabold tracking-tight text-ink">{kind === 'agent' ? 'Agent' : 'Rider'} application</Text>
+          <View className="rounded-full bg-brand-orange/15 px-2.5 py-0.5">
+            <Text className="text-xs font-bold text-brand-orange-dark">{copy.badge}</Text>
+          </View>
+        </View>
+        <Text className="text-sm leading-5 text-muted">{copy.text}</Text>
+        <Button label={copy.cta} variant="outline" onPress={copy.go} />
+      </View>
+    );
+  }
+  return (
+    <View className="gap-2">
+      {turnedDown ? (
+        <View className="rounded-2xl bg-brand-orange/10 px-4 py-3">
+          <Text className="text-sm font-semibold leading-5 text-ink">
+            Your last {kind} application wasn&apos;t approved{turnedDown.review_note ? `: ${turnedDown.review_note}` : '.'} You can apply again after a short wait.
+          </Text>
+        </View>
+      ) : null}
+      <ApplyCard title={turnedDown ? `Apply again as ${kind === 'agent' ? 'an agent' : 'a rider'}` : title} blurb={blurb} image={image} tint={tint} onPress={apply} />
+    </View>
+  );
+}
+
 // The account page for every role: who you are, your settings, and (for customers) your wallet
 // and the ways to start earning with Qyka.
 export default function AccountView({ fallbackName }: { fallbackName: string }) {
-  const { user, guest, signOut, agentStatus, agentMarket, switchRole } = useSession();
+  const { user, guest, signOut, switchRole } = useSession();
+  const suggestedEmail = useSuggestedEmail(user);
   const { language } = useLanguage();
   const router = useRouter();
   const askToSignIn = useSignInPrompt();
   const [switchError, setSwitchError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [marketOpen, setMarketOpen] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  // The view they asked to move to, held until they say yes (a stray tap must not switch them).
+  const [switchTo, setSwitchTo] = useState<'customer' | 'agent' | null>(null);
+  const [switching, setSwitching] = useState(false);
   const [pickingLanguage, setPickingLanguage] = useState(false);
 
   const name = guest ? 'Guest' : user?.full_name || fallbackName;
   const contact = guest ? 'Browsing as a guest' : user?.phone || user?.email || '';
   const customer = user?.role === 'customer' && !guest;
   const agent = user?.role === 'agent';
-  const assignedMarket = useAssignedMarket(agent) ?? agentMarket;
-  // An approved agent is also a customer, and can switch between the two.
-  const canSwitch = agentStatus === 'approved' && user?.has_customer_side !== false && (user?.role === 'customer' || user?.role === 'agent');
+  const assignedMarket = useAssignedMarket(agent);
+  // An approved agent who is also a customer can switch between the two.
+  const canSwitch = hasActiveRole(user, 'agent') && hasActiveRole(user, 'customer') && (user?.role === 'customer' || user?.role === 'agent');
+  // Someone who already holds (or has paused) a job can't take a second one, so the "earn" cards are for everyone else.
+  const hasJob = !!user?.roles?.some((g) => (g.role === 'agent' || g.role === 'rider' || g.role === 'shopkeeper'));
   const orders = useOrders();
   useWalletSync(30000);
   const { balance } = useWallet();
@@ -121,8 +180,10 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
         <PageHeader top="Your" accent="account" subtitle="Your details and settings" />
 
+        <EmailReminder />
+
         {guest ? null : (
-          <Animated.View entering={FadeInDown.delay(60).duration(450)} className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(60).duration(450)} className="flex-row items-center gap-4 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
             <Pressable onPress={() => setEditing(true)} accessibilityRole="button" accessibilityLabel="Change profile photo" className="rounded-full bg-brand-orange/15 p-1.5">
               <Avatar uri={user?.avatar_url} name={name} className="h-[68px] w-[68px]" />
               <View className="absolute -bottom-0.5 -right-0.5 h-7 w-7 items-center justify-center rounded-full border-2 border-surface bg-brand-orange">
@@ -156,7 +217,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         )}
 
         {guest ? (
-          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border-2 border-brand-orange bg-surface p-5 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border-2 border-brand-orange bg-surface p-5 ios:shadow-sm">
             <View className="items-center">
               <Image source={require('../../assets/illustrations/phone-shopping-list.webp')} resizeMode="contain" style={{ width: 150, height: 110 }} />
             </View>
@@ -167,20 +228,17 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         ) : null}
 
         {canSwitch ? (
-          <Animated.View entering={FadeInDown.delay(100).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(100).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
             <View className="gap-0.5">
               <Text className="text-base font-extrabold tracking-tight text-ink">{agent ? 'You’re working as an agent' : 'You’re shopping as a customer'}</Text>
               <Text className="text-sm leading-5 text-muted">{agent ? 'Switch to place your own orders.' : 'Switch to pick up orders as a Qyka agent.'}</Text>
             </View>
             <SegmentedToggle
               value={agent ? 'agent' : 'customer'}
-              onChange={async (role) => {
+              onChange={(role) => {
+                if ((role === 'agent') === agent) return; // already there
                 setSwitchError('');
-                try {
-                  await switchRole(role);
-                } catch (e) {
-                  setSwitchError((e as Error).message);
-                }
+                setSwitchTo(role as 'customer' | 'agent');
               }}
               segments={[
                 { id: 'customer', label: 'Customer', icon: BAG },
@@ -222,12 +280,12 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
           />
         ) : null}
 
-        <Animated.View entering={FadeInDown.delay(180).duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface shadow-sm">
+        <Animated.View entering={FadeInDown.delay(180).duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
           {[
             user?.phone ? <Row key="phone" icon={ICON.phone} label="Phone" value={user.phone} /> : null,
-            guest ? null : <Row key="email" icon={ICON.mail} label="Email" value={user?.email ?? 'Add your email'} onPress={() => setEditing(true)} />,
+            guest ? null : <Row key="email" icon={ICON.mail} label="Email" value={user?.email ?? (suggestedEmail ? `${suggestedEmail} · not verified` : 'Add your email')} onPress={() => setEditing(true)} />,
             customer ? <Row key="address" icon={ICON.pin} label="Delivery address" value={user?.default_delivery_address ?? 'Not set'} onPress={() => setEditing(true)} /> : null,
-            agent && assignedMarket ? <Row key="market" icon={ICON.pin} label="Assigned market" value={assignedMarket} /> : null,
+            agent && assignedMarket ? <Row key="market" icon={ICON.pin} label="Assigned market" value={assignedMarket} onPress={() => setMarketOpen(true)} /> : null,
             <Row key="language" icon={ICON.globe} label="Language" value={languageName} onPress={() => setPickingLanguage(true)} />,
             <Row
               key="notifications"
@@ -240,39 +298,25 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
             .map((row, i) => (i === 0 ? cloneElement(row, { first: true }) : row))}
         </Animated.View>
 
-        {customer ? (
+        {customer && !hasJob ? (
           <Animated.View entering={FadeInDown.delay(240).duration(450)} className="gap-3">
             <View className="gap-0.5">
               <Text className="text-lg font-extrabold tracking-tight text-ink">Earn with Qyka</Text>
               <Text className="text-sm text-muted">Your details are filled in for you.</Text>
             </View>
-            {agentStatus === 'pending' ? (
-              <View className="gap-1.5 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 shadow-sm">
-                <View className="flex-row items-center justify-between gap-2">
-                  <Text className="text-lg font-extrabold tracking-tight text-ink">Agent application</Text>
-                  <View className="rounded-full bg-brand-orange/15 px-2.5 py-0.5">
-                    <Text className="text-xs font-bold text-brand-orange-dark">Under review</Text>
-                  </View>
-                </View>
-                <Text className="text-sm leading-5 text-muted">
-                  {agentMarket ? `For ${agentMarket}. ` : ''}We&apos;ll call your guarantors and check your documents. Once you&apos;re approved, you can switch to agent mode right here.
-                </Text>
-              </View>
-            ) : agentStatus === 'none' ? (
-              <ApplyCard
-                title="Become an agent"
-                blurb="Shop the market for customers and earn on every order."
-                image={require('../../assets/illustrations/scene-agent-laptop-delivery.webp')}
-                tint="bg-brand-green/15"
-                onPress={() => router.push({ pathname: '/customer/apply', params: { role: 'agent' } })}
-              />
-            ) : null}
-            <ApplyCard
+            <EarnCard
+              kind="agent"
+              title="Become an agent"
+              blurb="Shop the market for customers and earn on every order."
+              image={require('../../assets/illustrations/scene-agent-laptop-delivery.webp')}
+              tint="bg-brand-green/15"
+            />
+            <EarnCard
+              kind="rider"
               title="Become a rider"
               blurb="Deliver orders from a market hub and claim jobs when you want."
               image={require('../../assets/illustrations/char-rider-scooter.webp')}
               tint="bg-gold/40"
-              onPress={() => router.push({ pathname: '/customer/apply', params: { role: 'rider' } })}
             />
           </Animated.View>
         ) : null}
@@ -292,12 +336,36 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
       </ScrollView>
 
       <EditProfileSheet visible={editing} onClose={() => setEditing(false)} />
+      <MarketSheet visible={marketOpen} onClose={() => setMarketOpen(false)} current={assignedMarket} />
       <SignOutSheet
         visible={confirmingSignOut}
         onClose={() => setConfirmingSignOut(false)}
         onConfirm={() => {
           setConfirmingSignOut(false);
           signOut();
+        }}
+      />
+      <SwitchViewSheet
+        to={switchTo}
+        busy={switching}
+        error={switchError}
+        onClose={() => {
+          if (switching) return;
+          setSwitchTo(null);
+          setSwitchError('');
+        }}
+        onConfirm={async () => {
+          if (!switchTo) return;
+          setSwitchError('');
+          setSwitching(true);
+          try {
+            await switchRole(switchTo);
+            setSwitchTo(null);
+          } catch (e) {
+            setSwitchError((e as Error).message); // e.g. refused while an order is in progress: shown in the sheet
+          } finally {
+            setSwitching(false);
+          }
         }}
       />
       <LanguageSheet visible={pickingLanguage} onClose={() => setPickingLanguage(false)} />

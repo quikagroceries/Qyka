@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 
 import AppLoading from '@/components/AppLoading';
+import DialogHost from '@/components/DialogHost';
 import SplashOverlay from '@/components/SplashOverlay';
 import { LanguageProvider } from '@/lib/language';
 import { SplashProvider, useSplash } from '@/lib/splash';
@@ -65,6 +66,7 @@ export default function RootLayout() {
           <SignInPromptProvider>
             <StatusBar style="dark" />
             <Navigator fontsReady={fontsReady} />
+            <DialogHost />
           </SignInPromptProvider>
         </SplashProvider>
       </SessionProvider>

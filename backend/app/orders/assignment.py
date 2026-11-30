@@ -11,6 +11,8 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.models import RoleGrant
+from app.core.enums import GrantStatus, UserRole
 from app.markets.models import Agent
 from app.platform_settings import service as platform
 
@@ -37,6 +39,13 @@ async def find_available_agent(
         Agent.assigned_market_id == market_id,
         Agent.is_available.is_(True),
         Agent.on_duty.is_(True),
+        # The grant is the authority: a suspended (or ended) agent is never
+        # handed an order, whatever their profile row still says.
+        Agent.user_id.in_(
+            select(RoleGrant.user_id).where(
+                RoleGrant.role == UserRole.AGENT, RoleGrant.status == GrantStatus.ACTIVE
+            )
+        ),
     )
     # An owner can require every agent to be ID-verified before getting work.
     if await platform.get(db, "require_verified_agents"):

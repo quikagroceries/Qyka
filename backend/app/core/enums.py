@@ -12,10 +12,13 @@ class UserRole(str, enum.Enum):
 
 
 class AdminLevel(str, enum.Enum):
-    """What an admin may do. OWNER can do everything, including money rules,
-    other admins and the audit log. SUPPORT runs day-to-day operations (orders,
-    people, hubs) but can't touch money settings or who else is an admin."""
+    """What an admin may do. SUPER is above everyone: the only level that adds,
+    promotes, demotes or removes admins (and resets their 2FA); the account in
+    BOOTSTRAP_ADMIN_EMAIL is always one. OWNER can do everything else, money
+    rules and the audit log included. SUPPORT runs day-to-day operations
+    (orders, people, hubs) but can't touch money settings."""
 
+    SUPER = "super"
     OWNER = "owner"
     SUPPORT = "support"
 
@@ -31,10 +34,51 @@ class UserStatus(str, enum.Enum):
     SUSPENDED = "suspended"
 
 
+class GrantStatus(str, enum.Enum):
+    """Where one role stands for one person (see core/roles.py). A grant is
+    the ONLY thing that says someone may act in a role; UserRole on the
+    account (active_role) just says which app opens."""
+
+    ACTIVE = "active"
+    # Paused by an admin: the role is still theirs, but every action in it is
+    # refused until reactivated. It still counts as holding the role, so a
+    # suspended agent can't pick up a second staff role to get round it.
+    SUSPENDED = "suspended"
+    # Taken away for good (an admin ended the role). Kept as history; a fresh
+    # grant later reactivates the same row.
+    REVOKED = "revoked"
+
+
 class ApplicationStatus(str, enum.Enum):
+    # Being filled in: saved on the server so the form survives closing the app.
+    DRAFT = "draft"
     PENDING = "pending"
+    # An admin sent it back with a note; the applicant edits and resubmits.
+    CHANGES_REQUESTED = "changes_requested"
     APPROVED = "approved"
     REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+
+
+# Applications that are still live: one per person per kind at a time.
+OPEN_APPLICATION_STATUSES = (
+    ApplicationStatus.DRAFT,
+    ApplicationStatus.PENDING,
+    ApplicationStatus.CHANGES_REQUESTED,
+)
+
+
+class KycPurpose(str, enum.Enum):
+    """What a private KYC upload is for (see app/kyc)."""
+
+    ID_DOCUMENT = "id_document"
+    SELFIE = "selfie"
+    ADDRESS_PROOF = "address_proof"
+    GUARANTOR_ADDRESS_PROOF = "guarantor_address_proof"
+    DRIVERS_LICENCE = "drivers_licence"
+    VEHICLE_PAPERS = "vehicle_papers"
+    VEHICLE_PHOTO = "vehicle_photo"
+    STALL_PHOTO = "stall_photo"   # a hub applicant's stall, front and inside
 
 
 class ApplicationKind(str, enum.Enum):

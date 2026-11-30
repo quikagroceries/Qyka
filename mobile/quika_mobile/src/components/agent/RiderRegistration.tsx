@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
-import AnglePhotos, { type Slot } from '@/components/agent/AnglePhotos';
-import { AgreeCard, Bullet, ChoiceCard, FormCard, FormField, UploadField } from '@/components/agent/formParts';
-import GuarantorStep, { emptyGuarantor, validateGuarantors, type Errors, type Guarantor } from '@/components/agent/GuarantorSection';
+import AnglePhotos, { type AnglePhoto, type Slot } from '@/components/agent/AnglePhotos';
+import DraftGate, { type ApplicationDraft } from '@/components/agent/DraftGate';
+import { AgreeCard, Bullet, ChoiceCard, FormCard, FormField, SaveStatus, UploadField } from '@/components/agent/formParts';
+import GuarantorStep, { validateGuarantors, type Errors, type Guarantor } from '@/components/agent/GuarantorSection';
 import RegistrationDone from '@/components/agent/RegistrationDone';
 import SignStep, { validateSign } from '@/components/agent/SignStep';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
@@ -12,14 +13,15 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import StepDots from '@/components/StepDots';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
-import type { ProofPhoto } from '@/lib/proof';
+import { mapServerErrors, type ErrorTable } from '@/components/agent/serverErrors';
+import { ApiError, type ServerForm } from '@/lib/api';
+import { useMarkets } from '@/lib/catalog';
 import { useSession } from '@/lib/session';
+import type { User } from '@/lib/types';
+import { useApplicationDraft } from '@/lib/useApplicationDraft';
 import { isAccountNumber, isEmail, isNgMobile, isNin, isPlate, today } from '@/lib/validate';
 
 const STEPS = ['Your details', 'Vehicle', 'Area & pay', 'Guarantors', 'Terms', 'Sign'];
-
-// The hubs riders collect from.
-const HUBS = ['Utako Ultra Modern Market', 'Wuse Market', 'Dutse Market', 'Lokogoma Market', 'Gudu Market', 'Ebeano Supermarket', 'Maitama Market'];
 
 const VEHICLES = [
   { id: 'bicycle', label: 'Bicycle', motor: false },
@@ -95,10 +97,11 @@ type Form = {
   emergencyRelationship: string;
   vehicle: VehicleId | '';
   plate: string;
-  vehiclePhotos: Record<string, ProofPhoto | undefined>;
+  vehiclePhotos: Record<string, AnglePhoto | undefined>;
   licenceNo: string;
   licencePhoto: string | null;
   papersPhoto: string | null;
+  /** The id of the market whose hub they collect from. */
   hub: string;
   areas: string;
   bank: string;
@@ -165,64 +168,163 @@ function validate(step: number, f: Form): Errors {
   return e;
 }
 
+const toServer = (f: Form): ServerForm => ({
+  full_name: f.fullName,
+  phone: f.phone,
+  email: f.email,
+  address: f.address,
+  address_proof: f.addressProof,
+  nin: f.nin,
+  id_document: f.idPhoto,
+  selfie: f.selfie,
+  market_id: f.hub || null,
+  emergency_contact: { name: f.emergencyName, phone: f.emergencyPhone, relationship: f.emergencyRelationship },
+  vehicle: {
+    type: f.vehicle || null,
+    plate: f.plate,
+    licence_number: f.licenceNo,
+    licence_photo: f.licencePhoto,
+    papers_photo: f.papersPhoto,
+    photos: Object.fromEntries(Object.entries(f.vehiclePhotos).flatMap(([angle, p]) => (p ? [[angle, p.id]] : []))),
+  },
+  areas: f.areas,
+  bank: { bank_name: f.bank, account_number: f.accountNumber, account_name: f.accountName },
+  guarantors: [f.g1, f.g2].map((g) => ({ name: g.name, phone: g.phone, relationship: g.relationship, address: g.address, address_proof: g.billPhoto })),
+  agreements: { engagement: f.agreeEngagement, job: f.agreeJob, conduct: f.agreeConduct },
+  signature: { name: f.signature, date: f.date, agree_all: f.agreeAll },
+});
+
+/** The saved form (or an empty one) as the screen's own shape. Whatever hasn't been filled in yet starts from what we know about them. */
+function fromServer(s: ServerForm, user: User | null): Form {
+  const guarantor = (i: number): Guarantor => {
+    const g = s.guarantors?.[i];
+    return { name: g?.name ?? '', phone: g?.phone ?? '', relationship: g?.relationship ?? '', address: g?.address ?? '', billPhoto: g?.address_proof ?? null };
+  };
+  const vehicle = VEHICLES.find((v) => v.id === s.vehicle?.type)?.id ?? '';
+  return {
+    fullName: s.full_name ?? user?.full_name ?? '',
+    phone: user?.phone ? formatNgPhone(user.phone) : (s.phone ?? ''),
+    email: s.email ?? user?.email ?? '',
+    address: s.address ?? user?.default_delivery_address ?? '',
+    addressProof: s.address_proof ?? null,
+    nin: s.nin ?? '',
+    idPhoto: s.id_document ?? null,
+    selfie: s.selfie ?? null,
+    emergencyName: s.emergency_contact?.name ?? '',
+    emergencyPhone: s.emergency_contact?.phone ?? '',
+    emergencyRelationship: s.emergency_contact?.relationship ?? '',
+    vehicle,
+    plate: s.vehicle?.plate ?? '',
+    // A photo taken on another phone has no local copy: it shows as "Added".
+    vehiclePhotos: Object.fromEntries(Object.entries(s.vehicle?.photos ?? {}).map(([angle, id]) => [angle, { id }])),
+    licenceNo: s.vehicle?.licence_number ?? '',
+    licencePhoto: s.vehicle?.licence_photo ?? null,
+    papersPhoto: s.vehicle?.papers_photo ?? null,
+    hub: s.market_id ?? '',
+    areas: s.areas ?? '',
+    bank: s.bank?.bank_name ?? '',
+    accountNumber: s.bank?.account_number ?? '',
+    accountName: s.bank?.account_name ?? '',
+    g1: guarantor(0),
+    g2: guarantor(1),
+    agreeEngagement: !!s.agreements?.engagement,
+    agreeJob: !!s.agreements?.job,
+    agreeConduct: !!s.agreements?.conduct,
+    signature: s.signature?.name ?? '',
+    date: s.signature?.date ?? today(),
+    agreeAll: !!s.signature?.agree_all,
+  };
+}
+
+// Where each thing the server can complain about shows up here: [this form's key, the step it's on].
+const ERROR_TABLE: ErrorTable = {
+  full_name: ['fullName', 0], phone: ['phone', 0], email: ['email', 0], address: ['address', 0], address_proof: ['addressProof', 0],
+  nin: ['nin', 0], id_document: ['idPhoto', 0], selfie: ['selfie', 0],
+  emergency_name: ['emergencyName', 0], emergency_phone: ['emergencyPhone', 0], emergency_relationship: ['emergencyRelationship', 0],
+  vehicle: ['vehicle', 1], plate: ['plate', 1], licence_number: ['licenceNo', 1], licence_photo: ['licencePhoto', 1], papers_photo: ['papersPhoto', 1], vehicle_photos: ['vehiclePhotos', 1],
+  market_id: ['hub', 2], areas: ['areas', 2], bank: ['bank', 2], account_number: ['accountNumber', 2], account_name: ['accountName', 2],
+  g1_name: ['g1Name', 3], g1_phone: ['g1Phone', 3], g1_relationship: ['g1Relationship', 3], g1_address: ['g1Address', 3], g1_address_proof: ['g1Bill', 3],
+  g2_name: ['g2Name', 3], g2_phone: ['g2Phone', 3], g2_relationship: ['g2Relationship', 3], g2_address: ['g2Address', 3], g2_address_proof: ['g2Bill', 3],
+  agree_engagement: ['agreeEngagement', 4], agree_job: ['agreeJob', 4], agree_conduct: ['agreeConduct', 4],
+  signature: ['signature', 5], date: ['date', 5], agree_all: ['agreeAll', 5],
+};
+
 /**
  * The delivery rider registration: your details and ID, your vehicle and papers, where you'll ride and how you're paid,
- * two guarantors, the terms (each accepted on its own), then an e-signature. UI only: nothing is sent anywhere.
+ * two guarantors, the terms (each accepted on its own), then an e-signature. It lives on the server as a draft, saved as you
+ * type, so you can stop and carry on later (even on another phone); sending it in puts it in front of our team for review.
  */
-export default function RiderRegistration({ onExit }: { onExit: () => void }) {
+export default function RiderRegistration({ onExit, onDone }: { onExit: () => void; onDone: () => void }) {
+  const draft = useApplicationDraft('rider');
+  return <DraftGate draft={draft} onExit={onExit}>{(initial) => <RiderForm initial={initial} draft={draft} onExit={onExit} onDone={onDone} />}</DraftGate>;
+}
+
+function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; draft: ApplicationDraft; onExit: () => void; onDone: () => void }) {
   const { user } = useSession();
+  const { markets } = useMarkets();
   const scroller = useRef<ScrollViewInstance>(null);
   const [step, setStep] = useState(0);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
-  const [f, setF] = useState<Form>({
-    fullName: user?.full_name ?? '',
-    phone: formatNgPhone(user?.phone ?? ''),
-    email: user?.email ?? '',
-    address: user?.default_delivery_address ?? '',
-    addressProof: null,
-    nin: '',
-    idPhoto: null,
-    selfie: null,
-    emergencyName: '',
-    emergencyPhone: '',
-    emergencyRelationship: '',
-    vehicle: '',
-    plate: '',
-    vehiclePhotos: {},
-    licenceNo: '',
-    licencePhoto: null,
-    papersPhoto: null,
-    hub: '',
-    areas: '',
-    bank: '',
-    accountNumber: '',
-    accountName: '',
-    g1: emptyGuarantor(),
-    g2: emptyGuarantor(),
-    agreeEngagement: false,
-    agreeJob: false,
-    agreeConduct: false,
-    signature: '',
-    date: today(),
-    agreeAll: false,
-  });
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((cur) => ({ ...cur, [k]: v }));
-  const setG = (k: 'g1' | 'g2', patch: Partial<Guarantor>) => setF((cur) => ({ ...cur, [k]: { ...cur[k], ...patch } }));
+  const [f, setF] = useState<Form>(() => fromServer(initial, user));
+  const [submitting, setSubmitting] = useState(false);
+  const [serverErrors, setServerErrors] = useState<Errors>({});
+  const [submitError, setSubmitError] = useState('');
 
-  const errors = tried ? validate(step, f) : {};
+  // Every change is saved to the server a moment later (not the very first render: nothing has changed yet).
+  const untouched = useRef(true);
+  useEffect(() => {
+    if (untouched.current) {
+      untouched.current = false;
+      return;
+    }
+    draft.save(toServer(f));
+  }, [f, draft.save]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => {
+    setServerErrors({});
+    setF((cur) => ({ ...cur, [k]: v }));
+  };
+  const setG = (k: 'g1' | 'g2', patch: Partial<Guarantor>) => {
+    setServerErrors({});
+    setF((cur) => ({ ...cur, [k]: { ...cur[k], ...patch } }));
+  };
+
+  const errors = { ...(tried ? validate(step, f) : {}), ...serverErrors };
   const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
-  const next = () => {
+  const next = async () => {
     if (Object.keys(validate(step, f)).length > 0) {
       setTried(true);
       toTop();
       return;
     }
     setTried(false);
-    if (step === STEPS.length - 1) setDone(true);
-    else setStep(step + 1);
-    toTop();
+    setSubmitError('');
+    if (step < STEPS.length - 1) {
+      void draft.flush().catch(() => undefined); // save what's been filled in so far
+      setStep(step + 1);
+      toTop();
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await draft.submit();
+      setDone(true);
+    } catch (e) {
+      const err = e as ApiError;
+      // The server checks everything again. If it found something, show it where it belongs and jump there.
+      const { errors: found, firstStep } = mapServerErrors(err.fields, ERROR_TABLE);
+      if (firstStep !== null) {
+        setServerErrors(found);
+        setStep(firstStep);
+        setTried(true);
+      }
+      setSubmitError(firstStep !== null ? '' : err.message);
+      toTop();
+    } finally {
+      setSubmitting(false);
+    }
   };
   const back = () => {
     if (step === 0) onExit();
@@ -237,10 +339,8 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
     return (
       <RegistrationDone
         name={f.fullName.trim().split(' ')[0]}
-        fullName={f.fullName}
-        linkCode={`RDR-${(f.nin || '00000000000').slice(-5)}`}
-        assignLine={`You'll collect from ${f.hub} and start delivering.`}
-        onExit={onExit}
+        assignLine={`You'll collect from ${markets.find((m) => m.id === f.hub)?.name ?? 'your hub'} and start delivering.`}
+        onExit={onDone}
       />
     );
   }
@@ -261,12 +361,20 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
       <OrderBackdrop />
       <ScrollView ref={scroller} contentContainerClassName="gap-5 px-5 pb-12 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
-          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+          <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <StepDots labels={STEPS} index={step} onGo={(i) => { setTried(false); setStep(i); toTop(); }} />
           <View className="h-11 w-11" />
         </Animated.View>
+
+        <SaveStatus state={draft.saveState} />
+
+        {submitError ? (
+          <View className="rounded-2xl bg-red-50 px-4 py-3">
+            <Text className="text-sm font-semibold text-red-700">{submitError}</Text>
+          </View>
+        ) : null}
 
         {hasErrors ? (
           <View className="rounded-2xl bg-red-50 px-4 py-3">
@@ -283,7 +391,7 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
                 <Field value={f.fullName} onChangeText={(t) => set('fullName', t)} placeholder="As on your ID" autoCapitalize="words" textContentType="name" />
               </FormField>
               <FormField label="Phone number" error={errors.phone}>
-                <PhoneField value={f.phone} onChange={(t) => set('phone', t)} />
+                <PhoneField value={f.phone} onChange={(t) => set('phone', t)} locked={!!user?.phone} />
               </FormField>
               <FormField label="Email address" error={errors.email}>
                 <Field value={f.email} onChangeText={(t) => set('email', t)} placeholder="you@example.com" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress" />
@@ -294,18 +402,18 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
               <FormField label="Residential address" error={errors.address}>
                 <Field value={f.address} onChangeText={(t) => set('address', t)} placeholder="Street, area, landmark" multiline className="min-h-[88px]" textAlignVertical="top" />
               </FormField>
-              <UploadField label="Proof of address" hint="A photo of a utility bill, or a picture that shows your address." uri={f.addressProof} onChange={(u) => set('addressProof', u)} error={errors.addressProof} />
+              <UploadField label="Proof of address" hint="A photo of a utility bill, or a picture that shows your address." purpose="address_proof" value={f.addressProof} onChange={(u) => set('addressProof', u)} error={errors.addressProof} />
             </FormCard>
 
             <FormCard title="Your identity" subtitle="Your NIN and a valid ID, so we know it's you.">
               <FormField label="NIN (National Identification Number)" error={errors.nin} hint="11 digits">
                 <Field value={f.nin} onChangeText={(t) => set('nin', t.replace(/\D/g, '').slice(0, 11))} placeholder="12345678901" keyboardType="number-pad" maxLength={11} />
               </FormField>
-              <UploadField label="NIN card, slip or valid ID" hint="Your NIN card or slip, a driver's licence or a voter's card." uri={f.idPhoto} onChange={(u) => set('idPhoto', u)} error={errors.idPhoto} />
+              <UploadField label="NIN card, slip or valid ID" hint="Your NIN card or slip, a driver's licence or a voter's card." purpose="id_document" value={f.idPhoto} onChange={(u) => set('idPhoto', u)} error={errors.idPhoto} />
             </FormCard>
 
             <FormCard title="A recent selfie" subtitle="Taken now, facing the camera, so it matches your ID.">
-              <UploadField selfie label="Selfie" uri={f.selfie} onChange={(u) => set('selfie', u)} error={errors.selfie} />
+              <UploadField selfie label="Selfie" purpose="selfie" value={f.selfie} onChange={(u) => set('selfie', u)} error={errors.selfie} />
             </FormCard>
 
             <FormCard title="Emergency contact" subtitle="Someone we can reach if something happens while you're on the road.">
@@ -354,8 +462,8 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
                 <FormField label="Driver's licence number" error={errors.licenceNo}>
                   <Field value={f.licenceNo} onChangeText={(t) => set('licenceNo', t.toUpperCase())} placeholder="Licence number" autoCapitalize="characters" autoCorrect={false} />
                 </FormField>
-                <UploadField label="Driver's licence" hint="A clear photo of the front of your licence." uri={f.licencePhoto} onChange={(u) => set('licencePhoto', u)} error={errors.licencePhoto} />
-                <UploadField label="Vehicle papers" hint="The registration papers for this vehicle." uri={f.papersPhoto} onChange={(u) => set('papersPhoto', u)} error={errors.papersPhoto} />
+                <UploadField label="Driver's licence" hint="A clear photo of the front of your licence." purpose="drivers_licence" value={f.licencePhoto} onChange={(u) => set('licencePhoto', u)} error={errors.licencePhoto} />
+                <UploadField label="Vehicle papers" hint="The registration papers for this vehicle." purpose="vehicle_papers" value={f.papersPhoto} onChange={(u) => set('papersPhoto', u)} error={errors.papersPhoto} />
               </FormCard>
             ) : null}
           </>
@@ -367,8 +475,8 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
 
             <FormCard title="Your hub" subtitle="Where you collect orders from.">
               <View className="gap-2">
-                {HUBS.map((h) => (
-                  <ChoiceCard key={h} label={h} selected={f.hub === h} onPress={() => set('hub', h)} />
+                {markets.map((m) => (
+                  <ChoiceCard key={m.id} label={m.name} selected={f.hub === m.id} onPress={() => set('hub', m.id)} />
                 ))}
               </View>
               {errors.hub ? <Text className="ml-2 text-xs font-semibold text-red-700">{errors.hub}</Text> : null}
@@ -432,7 +540,7 @@ export default function RiderRegistration({ onExit }: { onExit: () => void }) {
         {step === 5 ? <SignStep f={f} fullName={f.fullName} onChange={(patch) => setF((cur) => ({ ...cur, ...patch }))} errors={errors} agreement="Qyka Delivery Rider Agreement" /> : null}
 
         <View className="gap-2 pt-1">
-          <Button label={step === STEPS.length - 1 ? 'Submit registration' : 'Continue'} onPress={next} />
+          <Button label={step === STEPS.length - 1 ? 'Submit registration' : 'Continue'} busy={submitting} onPress={next} />
           {step > 0 ? (
             <Pressable onPress={back} hitSlop={8} className="items-center py-2">
               <Text className="text-sm font-bold text-brand-orange-dark">Back</Text>

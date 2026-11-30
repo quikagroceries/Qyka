@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import AuthBackdrop from '@/components/auth/AuthBackdrop';
@@ -11,27 +11,27 @@ import PhoneField from '@/components/auth/PhoneField';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
-import { postSignIn } from '@/lib/postSignIn';
+import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import type { Role } from '@/lib/types';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 const ROLE_COPY: Record<string, { label: string; headline: string; art: number }> = {
   customer: { label: 'Customer', headline: 'Welcome back', art: require('../../assets/illustrations/person-shopping-list.webp') },
   agent: { label: 'Agent', headline: "Let's get you shopping the market", art: require('../../assets/illustrations/scene-agent-laptop-delivery.webp') },
   rider: { label: 'Rider', headline: "Let's get you riding", art: require('../../assets/illustrations/char-rider-scooter.webp') },
-  shopkeeper: { label: 'Shopkeeper', headline: "Let's open your hub", art: require('../../assets/illustrations/map-pin-storefront.webp') },
 };
 
 // Real sign-in: a one-time code is sent to your phone or email, and verifying it signs you in. The account's own role decides
 // which app opens. A brand-new account is always a customer; if an agent or rider option was picked on Welcome, the app
-// then opens that registration form (see postSignIn). In development builds the server returns the code so it can be filled in.
+// then starts that application (see acceptTokens). In development builds the server returns the code so it can be filled in.
 export default function SignIn() {
   const router = useRouter();
   const { role: roleParam } = useLocalSearchParams<{ role?: string }>();
   const picked = (roleParam && ROLE_COPY[roleParam] ? roleParam : 'customer') as Role;
   const copy = ROLE_COPY[picked];
-  const { acceptToken } = useSession();
+  const { acceptTokens } = useSession();
   const [identifier, setIdentifier] = useState('');
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
@@ -44,13 +44,17 @@ export default function SignIn() {
   const target = mode === 'phone' ? `+234${identifier.replace(/\D/g, '')}` : identifier.trim();
   const valid = mode === 'phone' ? isNgMobile(identifier) : isEmail(identifier);
 
+  // A second tap in the same instant would ask the server for two codes (two emails, only one of which works).
+  const sending = useRef(false);
   const sendCode = async () => {
+    if (sending.current) return;
     if (!valid) return setError(mode === 'phone' ? 'Enter a valid Nigerian mobile number.' : 'Enter a valid email address.');
+    sending.current = true;
     setBusy(true);
     setError('');
     try {
       const sent = await api.requestOtp(target);
-      if (__DEV__ && sent.dev_otp) {
+      if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
       }
@@ -58,6 +62,7 @@ export default function SignIn() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -67,11 +72,10 @@ export default function SignIn() {
     setBusy(true);
     setError('');
     try {
-      postSignIn.set(picked === 'agent' || picked === 'rider' ? picked : null);
-      const { access_token } = await api.verifyOtp(target, code, {});
-      await acceptToken(access_token);
+      const tokens = await api.verifyOtp(target, code, { device_label: deviceLabel() });
+      // What they picked on Welcome ("I shop the market") opens that application, so they land on its dashboard.
+      await acceptTokens(tokens, picked === 'agent' || picked === 'rider' ? { apply: picked } : undefined);
     } catch (e) {
-      postSignIn.clear();
       setError((e as Error).message);
       setBusy(false);
     }
@@ -80,13 +84,13 @@ export default function SignIn() {
   return (
     <SafeAreaView className="flex-1 bg-canvas">
       <AuthBackdrop />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <ScrollView contentContainerClassName="gap-6 px-5 pb-8 pt-6" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
             <Pressable
               onPress={() => (step === 'code' ? setStep('identify') : router.canGoBack() ? router.back() : router.replace('/welcome'))}
               hitSlop={10}
-              className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+              className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
               <Text className="text-2xl text-ink">‹</Text>
             </Pressable>
             <Logo height={34} />
@@ -138,14 +142,14 @@ export default function SignIn() {
               <>
                 <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} />
                 {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
-                {__DEV__ && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
+                {DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
                 <Button label="Verify" busy={busy} onPress={verify} />
                 <ResendCode
                   onResend={async () => {
                     const sent = await api.requestOtp(target);
                     setError('');
-                    setCode(__DEV__ && sent.dev_otp ? sent.dev_otp : '');
-                    if (__DEV__ && sent.dev_otp) setDevCode(sent.dev_otp);
+                    setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
+                    if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
                   }}
                 />
               </>
@@ -166,14 +170,6 @@ export default function SignIn() {
               <Pressable onPress={() => router.dismissTo('/welcome')} hitSlop={8}>
                 <Text className="text-sm font-bold text-brand-orange-dark">Choose a different option</Text>
               </Pressable>
-              {picked !== 'shopkeeper' ? (
-                <>
-                  <Text className="text-sm text-faint">|</Text>
-                  <Pressable onPress={() => router.replace({ pathname: '/sign-in', params: { role: 'shopkeeper' } })} hitSlop={8}>
-                    <Text className="text-sm font-bold text-ink">Shopkeeper</Text>
-                  </Pressable>
-                </>
-              ) : null}
             </View>
             <Text className="mt-4 max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
           </View>

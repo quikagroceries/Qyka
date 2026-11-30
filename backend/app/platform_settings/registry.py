@@ -67,6 +67,8 @@ SPECS: list[Spec] = [
     # --- Safety limits (immediately) ------------------------------------
     Spec("payment_window_minutes", "Safety limits", "Payment window", "How long a customer has to pay the balance after shopping finishes before the order is cancelled.",
          "int", 45, 5, 1440, "min", env_attr="payment_window_minutes"),
+    Spec("payment_grace_minutes", "Safety limits", "Grace after the payment window", "A customer whose bank payment is still unresolved when the window closes gets this long before the order is cancelled. (A payment that does arrive after cancelling is returned to their wallet.)",
+         "int", 15, 0, 120, "min"),
     Spec("default_basket_cap_naira", "Safety limits", "New customer spending cap", "The most a new or unverified customer can have on one order.",
          "int", 5000, 0, 1_000_000, "₦"),
     Spec("max_transfer_naira", "Safety limits", "Largest single vendor transfer", "No single payment to a vendor may exceed this.",
@@ -105,6 +107,10 @@ SPECS: list[Spec] = [
          "int", 30, 0, 600, "sec", env_attr="otp_resend_cooldown_seconds"),
     Spec("otp_fallback_after_seconds", "Sign-in codes", "Offer another way after", "How long before the app offers WhatsApp or a call instead of SMS.",
          "int", 45, 0, 600, "sec", env_attr="otp_fallback_after_seconds"),
+
+    # --- Agent and rider applications (immediately) ---------------------
+    Spec("application_reapply_cooldown_days", "Applications", "Wait before reapplying", "After an application is rejected, how many days before the same person may apply for that role again. 0 means no wait.",
+         "int", 30, 0, 365, "days"),
 
     # --- Stuck-order alerts (immediately) -------------------------------
     Spec("stuck_after_hours", "Stuck-order alerts", "Any order, overall", "An order still in flight this long after it was placed is flagged as stuck.",

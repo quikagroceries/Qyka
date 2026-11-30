@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.admin import audit, ops
+from app.admin import audit, ops, two_factor
 from app.content.models import SiteContent
 from app.investors.models import InvestorLink
 from app.investors.routes import hash_token, link_is_live
@@ -28,6 +28,10 @@ from app.admin.schemas import (
     AdminLevelIn,
     ContentIn,
     AdminLoginIn,
+    AdminLoginOut,
+    AdminVerifyIn,
+    TwoFactorCodeIn,
+    TwoFactorDisableIn,
     AdminPasswordChangeIn,
     DeliveryFeesIn,
     HubCreateIn,
@@ -46,11 +50,12 @@ from app.admin.schemas import (
     WalletAdjustIn,
 )
 from app.admin.guards import AuditedRoute, require_admin
-from app.auth.models import User
-from app.auth.schemas import TokenOut
+from app.auth.models import RoleGrant, User
+from app.core import roles
 from app.core.database import get_db
-from app.core.enums import OrderStatus, UserRole, UserStatus
-from app.core.security import create_access_token, get_current_user, require_role
+from app.core.enums import GrantStatus, OrderStatus, UserRole, UserStatus
+from app.core.config import settings
+from app.core.security import create_access_token, get_current_user, require_role, verify_password
 from app.float import service as float_service
 from app.orders import fee_settings, fees as order_fees
 from app.markets.models import Market
@@ -60,13 +65,17 @@ from app.orders.models import Order
 router = APIRouter(route_class=AuditedRoute)
 
 
-@router.post("/login", response_model=TokenOut)
+@router.post("/login", response_model=AdminLoginOut, response_model_exclude_none=True)
 async def admin_login(
     body: AdminLoginIn, request: Request, db: AsyncSession = Depends(get_db)
-) -> TokenOut:
-    """Admin sign-in — email+password only, never phone/OTP like every other
-    role (see admin.service.authenticate_admin). Sign-ins, and failed
-    attempts against a real admin account, go in the audit log."""
+) -> AdminLoginOut:
+    """Admin sign-in, step one: email + password (never phone/OTP like every
+    other role - see admin.service.authenticate_admin). With two-factor on,
+    the right password only earns a short-lived challenge; the code from the
+    authenticator app finishes it at POST /admin/login/verify. An admin who
+    hasn't set 2FA up (and it's required) gets the secret to add to their app
+    instead. Sign-ins, and failed attempts against a real admin account, go in
+    the audit log."""
     email = body.email.strip().lower()
     try:
         user = await admin_service.authenticate_admin(db, email=body.email, password=body.password)
@@ -75,15 +84,114 @@ async def admin_login(
         # addresses can't fill the log. Committed here because the request
         # is about to fail and roll back.
         known = (await db.execute(
-            select(User).where(User.email == email, User.role == UserRole.ADMIN)
+            admin_service.admin_accounts().where(User.email == email)
         )).scalar_one_or_none()
         if known is not None:
             await audit.record(db, admin=None, email=email, action="admin.login_failed", request=request)
             await db.commit()
         raise
+    if user.totp_enabled_at is not None:
+        return AdminLoginOut(two_factor="code", challenge=two_factor.challenge(user, "code"))
+    if settings.admin_2fa_required:
+        secret = two_factor.new_secret()
+        user.totp_secret_encrypted = two_factor.seal(secret)
+        return AdminLoginOut(
+            two_factor="setup", challenge=two_factor.challenge(user, "setup"),
+            secret=secret, otpauth_url=two_factor.otpauth_url(secret, user.email or ""),
+        )
     await audit.record(db, admin=user, action="admin.login", request=request)
-    token = create_access_token(user.id, user.role)
-    return TokenOut(access_token=token)
+    return AdminLoginOut(access_token=create_access_token(user))
+
+
+@router.post("/login/verify", response_model=AdminLoginOut, response_model_exclude_none=True)
+async def admin_login_verify(
+    body: AdminVerifyIn, request: Request, db: AsyncSession = Depends(get_db)
+) -> AdminLoginOut:
+    """Admin sign-in, step two: the code from the authenticator app (or a
+    recovery code). After a first-time setup this also switches 2FA on and
+    returns the recovery codes, once. Five wrong codes lock it for 15 minutes."""
+    user, mode = await two_factor.from_challenge(db, body.challenge)
+    over = HTTPException(401, "Your sign-in timed out. Enter your password again.")
+    if not await roles.has_active(db, user, UserRole.ADMIN) or user.status in (UserStatus.LOCKED, UserStatus.SUSPENDED):
+        raise over
+    codes = None
+    if mode == "setup":
+        if user.totp_enabled_at is not None:
+            raise over
+        await two_factor.check(db, user, body.code, allow_recovery=False)
+        codes = two_factor.enable(user)
+        await audit.record(db, admin=user, action="admin.2fa_enabled", request=request)
+    else:
+        if user.totp_enabled_at is None:
+            raise over
+        await two_factor.check(db, user, body.code)
+    await audit.record(db, admin=user, action="admin.login", request=request)
+    return AdminLoginOut(access_token=create_access_token(user), recovery_codes=codes)
+
+
+# --- An admin's own two-factor sign-in ------------------------------------------------
+
+
+@router.get("/me/2fa")
+async def my_two_factor(admin: User = Depends(require_admin())) -> dict:
+    return {
+        "enabled": admin.totp_enabled_at is not None,
+        "required": settings.admin_2fa_required,
+        "recovery_codes_left": two_factor.recovery_codes_left(admin),
+    }
+
+
+@router.post("/me/2fa/setup")
+async def start_two_factor(db: AsyncSession = Depends(get_db), admin: User = Depends(require_admin("admin.2fa_setup"))) -> dict:
+    """A new secret to add to an authenticator app; confirmed by /me/2fa/enable."""
+    if admin.totp_enabled_at is not None:
+        raise HTTPException(409, "Two-factor sign-in is already on")
+    secret = two_factor.new_secret()
+    admin.totp_secret_encrypted = two_factor.seal(secret)
+    await db.flush()
+    return {"secret": secret, "otpauth_url": two_factor.otpauth_url(secret, admin.email or "")}
+
+
+@router.post("/me/2fa/enable")
+async def enable_two_factor(
+    body: TwoFactorCodeIn, db: AsyncSession = Depends(get_db), admin: User = Depends(require_admin("admin.2fa_enabled")),
+) -> dict:
+    if admin.totp_enabled_at is not None:
+        raise HTTPException(409, "Two-factor sign-in is already on")
+    if not admin.totp_secret_encrypted:
+        raise HTTPException(409, "Start the setup first")
+    await two_factor.check(db, admin, body.code, allow_recovery=False)
+    codes = two_factor.enable(admin)
+    await db.flush()
+    return {"recovery_codes": codes}
+
+
+@router.post("/me/2fa/recovery-codes")
+async def new_recovery_codes(
+    body: TwoFactorCodeIn, db: AsyncSession = Depends(get_db), admin: User = Depends(require_admin("admin.2fa_recovery_codes")),
+) -> dict:
+    """Fresh recovery codes (the old ones stop working). Needs a code from the app."""
+    if admin.totp_enabled_at is None:
+        raise HTTPException(409, "Two-factor sign-in isn't on")
+    await two_factor.check(db, admin, body.code, allow_recovery=False)
+    codes = two_factor.new_recovery_codes(admin)
+    await db.flush()
+    return {"recovery_codes": codes}
+
+
+@router.post("/me/2fa/disable", status_code=204)
+async def disable_two_factor(
+    body: TwoFactorDisableIn, db: AsyncSession = Depends(get_db), admin: User = Depends(require_admin("admin.2fa_disabled")),
+) -> None:
+    if settings.admin_2fa_required:
+        raise HTTPException(409, "Two-factor sign-in is required for every admin")
+    if admin.totp_enabled_at is None:
+        raise HTTPException(409, "Two-factor sign-in isn't on")
+    if not admin.password_hash or not verify_password(body.password, admin.password_hash):
+        raise HTTPException(400, "Current password is incorrect")
+    await two_factor.check(db, admin, body.code)
+    two_factor.reset(admin)
+    await db.flush()
 
 
 @router.post("/me/password", status_code=204)
@@ -113,7 +221,7 @@ async def list_admins(
 async def create_admin(
     body: AdminCreateIn,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_admin("admins.create", owner_only=True)),
+    admin: User = Depends(require_admin("admins.create", super_only=True)),
 ) -> dict:
     """Add an admin on a temporary password - share it with them privately;
     they must replace it at first sign-in."""
@@ -128,9 +236,9 @@ async def set_admin_level(
     user_id: uuid.UUID,
     body: AdminLevelIn,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_admin("admins.set_level", owner_only=True)),
+    admin: User = Depends(require_admin("admins.set_level", super_only=True)),
 ) -> dict:
-    """Change an admin between owner and support."""
+    """Change an admin between super, owner and support."""
     return await admin_service.set_admin_level(db, user_id=user_id, level=body.level, actor=admin)
 
 
@@ -138,9 +246,21 @@ async def set_admin_level(
 async def remove_admin(
     user_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-    admin: User = Depends(require_admin("admins.remove", owner_only=True)),
+    admin: User = Depends(require_admin("admins.remove", super_only=True)),
 ) -> None:
     await admin_service.remove_admin(db, user_id=user_id, actor=admin)
+
+
+@router.post("/admins/{user_id}/reset-2fa")
+async def reset_admin_two_factor(
+    user_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("admins.reset_2fa", super_only=True)),
+) -> dict:
+    """For an admin who lost their phone and their recovery codes: 2FA is
+    switched off, and (where it's required) they set it up again at their next
+    sign-in. Not for yourself - use a recovery code."""
+    return await admin_service.reset_admin_two_factor(db, user_id=user_id, actor=admin)
 
 # Statuses that mean an order is still "in flight" (not finished/dead).
 _ACTIVE = [
@@ -311,7 +431,14 @@ async def list_users(
     limit = max(1, min(limit, 200))
     filters = []
     if role is not None:
-        filters.append(User.role == role)
+        # "has an active grant of that role" - one person can hold several.
+        filters.append(
+            User.id.in_(
+                select(RoleGrant.user_id).where(
+                    RoleGrant.role == role, RoleGrant.status == GrantStatus.ACTIVE
+                )
+            )
+        )
     if q and q.strip():
         like = f"%{q.strip().lower()}%"
         filters.append(
@@ -324,18 +451,35 @@ async def list_users(
     total = (await db.execute(select(func.count()).select_from(User).where(*filters))).scalar_one()
     by_role = {
         r.value: n
-        for r, n in (await db.execute(select(User.role, func.count()).group_by(User.role))).all()
+        for r, n in (await db.execute(
+            select(RoleGrant.role, func.count())
+            .where(RoleGrant.status == GrantStatus.ACTIVE)
+            .group_by(RoleGrant.role)
+        )).all()
     }
     result = await db.execute(
         select(User).where(*filters).order_by(User.created_at.desc()).limit(limit).offset(offset)
     )
+    page = list(result.scalars().all())
+    roles_by_user: dict = {}
+    if page:
+        grant_rows = await db.execute(
+            select(RoleGrant).where(
+                RoleGrant.user_id.in_([u.id for u in page]), RoleGrant.status != GrantStatus.REVOKED
+            )
+        )
+        for g in grant_rows.scalars().all():
+            roles_by_user.setdefault(g.user_id, []).append({"role": g.role.value, "status": g.status.value})
     users = [
         {
             "id": str(u.id),
             "full_name": u.full_name,
             "email": u.email,
             "phone": u.phone,
-            "role": u.role.value,
+            # The job they hold (an agent stays "agent" while they have the customer app open).
+            "role": roles.primary_role({UserRole(g["role"]) for g in roles_by_user.get(u.id, [])}, u.active_role).value,
+            "active_role": u.active_role.value,
+            "roles": roles_by_user.get(u.id, []),
             "status": u.status.value,
             "is_email_verified": u.is_email_verified,
             "is_phone_verified": u.is_phone_verified,
@@ -343,9 +487,48 @@ async def list_users(
             "must_prepay": u.must_prepay,
             "created_at": u.created_at.isoformat() if u.created_at else None,
         }
-        for u in result.scalars().all()
+        for u in page
     ]
     return {"total": total, "by_role": by_role, "users": users}
+
+
+@router.get("/jobs")
+async def background_jobs(
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin(owner_only=True)),
+) -> list[dict]:
+    """What the background worker has been doing: each job, how often it should
+    run, its latest run and latest success. `overdue` is true when it hasn't
+    finished a run in three times its interval - i.e. the worker is probably down."""
+    from datetime import datetime, timezone
+
+    from app.jobs.models import JobRun
+    from app.jobs.registry import JOBS
+
+    now = datetime.now(timezone.utc)
+
+    def aware(ts):
+        return ts if ts is None or ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
+
+    out = []
+    for job in JOBS:
+        runs = select(JobRun).where(JobRun.job == job.name).order_by(JobRun.started_at.desc())
+        last = (await db.execute(runs.limit(1))).scalar_one_or_none()
+        last_ok = (await db.execute(runs.where(JobRun.ok.is_(True)).limit(1))).scalar_one_or_none()
+        finished = aware(last.finished_at) if last else None
+        out.append({
+            "job": job.name,
+            "what": job.what,
+            "every_seconds": int(job.every.total_seconds()),
+            "last_run": None if last is None else {
+                "started_at": aware(last.started_at).isoformat(),
+                "finished_at": finished.isoformat() if finished else None,
+                "ok": last.ok, "processed": last.processed, "error": last.error,
+            },
+            "last_success_at": aware(last_ok.finished_at).isoformat() if last_ok and last_ok.finished_at else None,
+            "overdue": finished is None or (now - finished).total_seconds() > 3 * job.every.total_seconds(),
+        })
+    return out
 
 
 @router.get("/users/flagged")
@@ -800,7 +983,7 @@ async def system_status(
     }
 
 
-# --- Hubs: shopkeepers are only ever created here -------------------------
+# --- Hubs: approving a shopkeeper application creates one; an owner can also set one up directly ---
 
 @router.post("/hubs", status_code=201)
 async def create_hub(
@@ -808,9 +991,10 @@ async def create_hub(
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin("hub.create", owner_only=True)),
 ) -> dict:
-    """Set up a hub and its shopkeeper in one step. The shopkeeper signs in
-    with a code sent to this phone number - there's no public application,
-    because a hub holds other people's goods."""
+    """Set up a hub and its shopkeeper in one step, skipping the application
+    (owner only - for someone already vetted in person). The shopkeeper signs
+    in to Qyka Hub with this phone number and works through the setup
+    checklist before the hub takes drop-offs."""
     hub = await ops.create_hub(
         db, full_name=body.full_name, phone=body.phone, market_id=body.market_id, hub_name=body.hub_name
     )
@@ -826,6 +1010,18 @@ async def replace_shopkeeper(
 ) -> dict:
     """Hand a hub to a different shopkeeper (only while nothing is in it)."""
     await ops.replace_shopkeeper(db, hub_id=hub_id, full_name=body.full_name, phone=body.phone)
+    return next(h for h in await admin_service.list_hubs(db) if h["id"] == str(hub_id))
+
+
+@router.post("/hubs/{hub_id}/invite-sent")
+async def hub_invite_sent(
+    hub_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("hub.invite")),
+) -> dict:
+    """Record that our team sent the shopkeeper the WhatsApp invite to Qyka Hub
+    (the admin screen opens WhatsApp with the message written; this notes it)."""
+    await ops.mark_hub_invited(db, hub_id=hub_id)
     return next(h for h in await admin_service.list_hubs(db) if h["id"] == str(hub_id))
 
 
@@ -950,7 +1146,39 @@ async def end_staff_role(
     ordinary customer again; nothing of theirs is deleted."""
     user = await ops.end_staff_role(db, user_id=user_id, note=body.note)
     audit.note(request, note=body.note)
-    return {"id": str(user.id), "role": user.role.value}
+    return {"id": str(user.id), "role": user.active_role.value}
+
+
+@router.post("/users/{user_id}/roles/{role}/suspend")
+async def suspend_role(
+    user_id: uuid.UUID,
+    role: UserRole,
+    body: NoteIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("role.suspend")),
+) -> dict:
+    """Pause one role on someone's account (say, an agent under review). Every
+    action in that role is refused straight away - even on a sign-in they
+    already hold - while the rest of their account keeps working. Reversible."""
+    user = await admin_service._get_user(db, user_id)
+    grant = await roles.suspend(db, user=user, role=role, by=admin, reason=body.note)
+    audit.note(request, note=body.note, role=role.value)
+    return {"user_id": str(user.id), "role": role.value, "status": grant.status.value}
+
+
+@router.post("/users/{user_id}/roles/{role}/reactivate")
+async def reactivate_role(
+    user_id: uuid.UUID,
+    role: UserRole,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("role.reactivate")),
+) -> dict:
+    user = await admin_service._get_user(db, user_id)
+    grant = await roles.reactivate(db, user=user, role=role, by=admin)
+    audit.note(request, role=role.value)
+    return {"user_id": str(user.id), "role": role.value, "status": grant.status.value}
 
 
 @router.patch("/users/{user_id}")

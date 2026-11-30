@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import AuthBackdrop from '@/components/auth/AuthBackdrop';
@@ -11,14 +11,17 @@ import Logo from '@/components/Logo';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import { api } from '@/lib/api';
+import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
+import type { Tokens } from '@/lib/token';
 import { isNgMobile } from '@/lib/validate';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 // Real sign-up: a new account needs a name and a phone number. A one-time code is texted to the phone, and verifying it creates the
 // account. A short confirmation then leads straight into writing a first list (the account is opened when you tap Start my list).
 export default function SignUp() {
   const router = useRouter();
-  const { acceptToken } = useSession();
+  const { acceptTokens } = useSession();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -26,8 +29,8 @@ export default function SignUp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [devCode, setDevCode] = useState('');
-  // The token from verifying the code. The account opens when they tap "Start my list", after the confirmation.
-  const [token, setToken] = useState('');
+  // The tokens from verifying the code. The account opens when they tap "Start my list", after the confirmation.
+  const [tokens, setTokens] = useState<Tokens | null>(null);
 
   const target = `+234${phone.replace(/\D/g, '')}`;
 
@@ -38,7 +41,7 @@ export default function SignUp() {
     setError('');
     try {
       const sent = await api.requestOtp(target);
-      if (__DEV__ && sent.dev_otp) {
+      if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
       }
@@ -55,8 +58,8 @@ export default function SignUp() {
     setBusy(true);
     setError('');
     try {
-      const res = await api.verifyOtp(target, code, { full_name: name.trim() });
-      setToken(res.access_token);
+      const res = await api.verifyOtp(target, code, { full_name: name.trim(), device_label: deviceLabel() });
+      setTokens(res);
       setStep('done');
     } catch (e) {
       setError((e as Error).message);
@@ -68,7 +71,7 @@ export default function SignUp() {
   const start = async () => {
     setBusy(true);
     try {
-      await acceptToken(token);
+      if (tokens) await acceptTokens(tokens);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -81,7 +84,7 @@ export default function SignUp() {
   return (
     <SafeAreaView className="flex-1 bg-canvas">
       <AuthBackdrop />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <ScrollView contentContainerClassName="gap-6 px-5 pb-8 pt-6" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
             {done ? (
@@ -90,7 +93,7 @@ export default function SignUp() {
               <Pressable
                 onPress={() => (step === 'code' ? setStep('details') : router.canGoBack() ? router.back() : router.replace('/welcome'))}
                 hitSlop={10}
-                className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+                className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
                 <Text className="text-2xl text-ink">‹</Text>
               </Pressable>
             )}
@@ -127,14 +130,14 @@ export default function SignUp() {
               <>
                 <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} />
                 {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
-                {__DEV__ && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
+                {DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
                 <Button label="Verify and create account" busy={busy} onPress={verify} />
                 <ResendCode
                   onResend={async () => {
                     const sent = await api.requestOtp(target);
                     setError('');
-                    setCode(__DEV__ && sent.dev_otp ? sent.dev_otp : '');
-                    if (__DEV__ && sent.dev_otp) setDevCode(sent.dev_otp);
+                    setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
+                    if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
                   }}
                 />
               </>

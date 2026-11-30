@@ -15,6 +15,9 @@ PHONE_AGENT = "+2348020000102"
 OURS = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/hub/received.jpg"
 
 
+from tests.conftest import set_role
+
+
 async def _login(client, phone):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -38,9 +41,9 @@ async def _paid_order(client, db_session_factory, monkeypatch, descriptions=("pe
     agent_token = await _login(client, agent_phone)
     async with db_session_factory() as s:
         agent = (await s.execute(select(User).where(User.phone == agent_phone))).scalar_one()
-        agent.role = UserRole.AGENT
+        await set_role(s, agent, UserRole.AGENT)
         cust = (await s.execute(select(User).where(User.phone == cust_phone))).scalar_one()
-        cust.role = UserRole.ADMIN
+        await set_role(s, cust, UserRole.ADMIN)
         cust.admin_level = AdminLevel.OWNER
         await s.commit()
         agent_id = agent.id
@@ -178,7 +181,7 @@ async def test_only_the_assigned_agent_can_drop(client, db_session_factory, monk
     other_token = await _login(client, "+2348020000199")
     async with db_session_factory() as s:
         other = (await s.execute(select(User).where(User.phone == "+2348020000199"))).scalar_one()
-        other.role = UserRole.AGENT
+        await set_role(s, other, UserRole.AGENT)
         await s.commit()
     r = await client.post(f"/delivery/orders/{oid}/drop-at-hub",
                           headers={"Authorization": f"Bearer {other_token}"})

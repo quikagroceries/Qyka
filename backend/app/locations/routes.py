@@ -62,11 +62,26 @@ async def search_places(
     request: Request,
     q: str = Query(..., max_length=200),
     session: str = Query(..., min_length=8, max_length=64),
+    lat: float | None = Query(default=None, ge=-90, le=90),
+    lng: float | None = Query(default=None, ge=-180, le=180),
     user: User | None = Depends(get_current_user_optional),
 ) -> list[dict]:
-    """Address suggestions as the customer types. Open to guests."""
+    """Address suggestions as the customer types. Open to guests. `lat`/`lng` (the market being ordered from)
+    favour suggestions near it."""
     _throttle(request, user)
-    return await places.search(q, session)
+    return await places.search(q, session, near=(lat, lng) if lat is not None and lng is not None else None)
+
+
+@router.get("/reverse")
+async def reverse_geocode(
+    request: Request,
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    user: User | None = Depends(get_current_user_optional),
+) -> dict:
+    """The address nearest a pin the customer dropped on the map (or null if there isn't a good one)."""
+    _throttle(request, user)
+    return await places.reverse(lat, lng)
 
 
 @router.get("/place", response_model=PlaceOut)

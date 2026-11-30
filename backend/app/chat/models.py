@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, Float, ForeignKey, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -23,6 +23,13 @@ class Message(Base):
     # neither. Enforced in schemas.MessageIn, not here.
     text: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # A photo is a LIVE camera photo, recorded with when and where it was taken (as the phone reported them; the
+    # trusted time is created_at, which the server sets on arrival). Location is optional: poor signal in a market
+    # must not stop someone sending a photo, but its absence is visible to whoever reads the chat.
+    photo_taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    photo_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    photo_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    photo_accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

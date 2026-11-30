@@ -1,11 +1,30 @@
 export type Role = 'customer' | 'agent' | 'rider' | 'shopkeeper' | 'admin';
 
+/** One role a person holds: `active` means they may act in it now, `suspended` means it is paused by Qyka. */
+export type Grant = { role: Role; status: 'active' | 'suspended' };
+
+/** Where an agent or rider application stands. The form itself is never part of this. */
+export type ApplicationStatus = 'draft' | 'pending' | 'changes_requested' | 'approved' | 'rejected' | 'withdrawn';
+export type ApplicationSummary = {
+  id: string;
+  kind: 'agent' | 'rider';
+  status: ApplicationStatus;
+  /** What an admin asked for (changes requested) or why not (rejected). */
+  review_note: string | null;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+};
+
 export type User = {
   id: string;
   phone: string | null;
   email: string | null;
   full_name: string | null;
+  /** Which app is open (the server's `active_role`). It says nothing about what the person may do: that is `roles`. */
   role: Role;
+  /** Every role they hold, from the server. Absent for a guest. */
+  roles?: Grant[];
+  applications?: ApplicationSummary[];
   status: string;
   default_delivery_address?: string | null;
   default_delivery_landmark?: string | null;
@@ -161,6 +180,11 @@ export type Message = {
   sender_id: string;
   text: string | null;
   image_url: string | null;
+  /** A photo is always a live camera photo: when it was taken, and where (when location was available). */
+  photo_taken_at?: string | null;
+  photo_latitude?: number | null;
+  photo_longitude?: number | null;
+  photo_accuracy_m?: number | null;
   created_at: string;
 };
 

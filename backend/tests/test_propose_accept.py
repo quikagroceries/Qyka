@@ -33,7 +33,7 @@ async def _make_agent(client, db_session_factory, phone, market_id):
     token = await _login(client, phone, role="agent")
     async with db_session_factory() as s:
         user = (await s.execute(select(User).where(User.phone == phone))).scalar_one()
-        assert user.role is UserRole.AGENT
+        assert user.active_role is UserRole.AGENT
         s.add(Agent(user_id=user.id, assigned_market_id=market_id, is_available=True))
         await s.commit()
         agent_id = user.id

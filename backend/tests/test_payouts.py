@@ -170,3 +170,77 @@ async def test_only_earners_can_use_it_and_only_see_their_own(client, db_session
     assert (await client.get("/payouts", headers=b)).json() == []
     async with db_session_factory() as s:
         assert len((await s.execute(select(Payout))).scalars().all()) == 1
+
+
+# --- the bank list comes from Paystack, with the built-in list as the fallback ----------------------------------
+
+
+def _paystack_banks(monkeypatch, handler):
+    import httpx
+    from app.core.config import settings
+    from app.payouts import banks
+    monkeypatch.setattr(settings, "paystack_secret_key", "sk_test_x")
+    monkeypatch.setattr(banks, "_transport", httpx.MockTransport(handler))
+    banks.reset_cache()
+
+
+@pytest.mark.asyncio
+async def test_the_bank_list_is_paystacks_current_list_remembered_for_a_day(client, db_session_factory, monkeypatch):
+    import httpx
+    calls = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(dict(req.url.params))
+        if "next" not in req.url.params:           # two pages, to prove paging works
+            return httpx.Response(200, json={"data": [
+                {"name": "Zenith Bank", "code": "057", "active": True, "is_deleted": False},
+                {"name": "Brand New Microfinance Bank", "code": "90999", "active": True, "is_deleted": False},
+                {"name": "Closed Bank", "code": "111", "active": False, "is_deleted": False},
+            ], "meta": {"next": "abc"}})
+        return httpx.Response(200, json={"data": [
+            {"name": "Zenith Bank", "code": "057", "active": True, "is_deleted": False},      # duplicate: listed once
+            {"name": "Another Wallet", "code": "99001", "active": True, "is_deleted": False},
+        ], "meta": {"next": None}})
+
+    _paystack_banks(monkeypatch, handler)
+    h = await make_rider(client, db_session_factory, phone="+2348066600777")
+    got = (await client.get("/payouts/banks", headers=h)).json()
+    names = [b["name"] for b in got]
+    assert names == sorted(names, key=str.lower) and "Brand New Microfinance Bank" in names and "Another Wallet" in names
+    assert "Closed Bank" not in names and names.count("Zenith Bank") == 1
+    assert len(calls) == 2 and calls[0]["country"] == "nigeria"
+
+    await client.get("/payouts/banks", headers=h)
+    assert len(calls) == 2                                                      # remembered: no second trip to Paystack
+
+
+@pytest.mark.asyncio
+async def test_if_paystack_is_down_the_built_in_list_answers(client, db_session_factory, monkeypatch):
+    import httpx
+
+    def down(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route")
+
+    h = await make_rider(client, db_session_factory, phone="+2348066600777")
+    _paystack_banks(monkeypatch, down)
+    got = (await client.get("/payouts/banks", headers=h)).json()
+    assert {"code": "058", "name": "Guaranty Trust Bank"} in got and len(got) >= 20     # never an empty picker
+
+    def junk(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": []})
+    _paystack_banks(monkeypatch, junk)
+    assert len((await client.get("/payouts/banks", headers=h)).json()) >= 20
+
+
+@pytest.mark.asyncio
+async def test_an_account_can_be_saved_at_a_bank_only_the_live_list_knows(client, db_session_factory, monkeypatch):
+    import httpx
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [{"name": "Brand New Microfinance Bank", "code": "90999", "active": True, "is_deleted": False}]})
+
+    _paystack_banks(monkeypatch, handler)
+    h = await make_rider(client, db_session_factory, phone="+2348066600777")
+    r = await client.put("/payouts/account", headers=h, json={"bank_code": "90999", "account_number": "0123456789"})
+    assert r.status_code == 200 and r.json()["bank_name"] == "Brand New Microfinance Bank"
+    assert (await client.put("/payouts/account", headers=h, json={"bank_code": "000", "account_number": "0123456789"})).status_code == 400

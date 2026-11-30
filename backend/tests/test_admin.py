@@ -15,6 +15,9 @@ TARGET_PHONE = "+2348040000002"
 _ADMIN_PASSWORD = "test-admin-password"
 
 
+from tests.conftest import add_user, set_role
+
+
 async def _login(client, phone, role=None):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -25,19 +28,14 @@ async def _login(client, phone, role=None):
     return r.json()["access_token"]
 
 
-async def _login_admin(client, db_session_factory, email):
+async def _login_admin(client, db_session_factory, email, level=AdminLevel.OWNER):
     """Admins sign in with email+password only, never phone/OTP - seed the
     account directly, the same way bootstrap_admin would in a real deploy."""
     async with db_session_factory() as s:
-        s.add(
-            User(
-                email=email,
-                password_hash=hash_password(_ADMIN_PASSWORD),
-                role=UserRole.ADMIN,
-                admin_level=AdminLevel.OWNER,
-                status=UserStatus.ACTIVE,
-                is_email_verified=True,
-            )
+        await add_user(
+            s, UserRole.ADMIN, customer=False, email=email,
+            password_hash=hash_password(_ADMIN_PASSWORD), admin_level=level,
+            status=UserStatus.ACTIVE, is_email_verified=True,
         )
         await s.commit()
     r = await client.post("/admin/login", json={"email": email, "password": _ADMIN_PASSWORD})
@@ -225,7 +223,7 @@ async def test_admin_sees_forfeited_deposits_as_losses(client, db_session_factor
 
     async with db_session_factory() as s:
         agent = (await s.execute(select(User).where(User.phone == "+2348070000003"))).scalar_one()
-        agent.role = UserRole.AGENT
+        await set_role(s, agent, UserRole.AGENT)
         await s.commit()
         agent_id = agent.id
         market_id = uuid.uuid4()
@@ -298,7 +296,7 @@ async def test_admin_lists_agents_with_earnings(client, db_session_factory):
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348080000003"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Agents Test Market", city="Lagos", state="Lagos")
         s.add(market)
         await s.flush()
@@ -402,7 +400,7 @@ async def test_admin_analytics_reflects_recorded_data(client, db_session_factory
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348080000009"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Analytics Test Market", city="Lagos", state="Lagos")
         s.add(market)
         await s.flush()
@@ -467,7 +465,7 @@ async def test_admin_analytics_is_admin_only(client):
 
 @pytest.mark.asyncio
 async def test_admin_adds_admin_who_must_change_temporary_password(client, db_session_factory):
-    admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com')}"}
+    admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com', AdminLevel.SUPER)}"}
 
     r = await client.post("/admin/admins", headers=admin_h, json={
         "email": " Ops@Qyka.com ", "full_name": "Ops Lead", "temporary_password": "temp-pass-123",
@@ -515,8 +513,8 @@ async def test_admin_removes_admin_but_not_self_or_bootstrap_owner(client, db_se
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "bootstrap_admin_email", "owner@qyka.com")
-    owner_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com')}"}
-    other_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'second@qyka.com')}"}
+    owner_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com', AdminLevel.SUPER)}"}
+    other_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'second@qyka.com', AdminLevel.SUPER)}"}
 
     admins = (await client.get("/admin/admins", headers=owner_h)).json()
     ids = {a["email"]: a["id"] for a in admins}
@@ -525,7 +523,7 @@ async def test_admin_removes_admin_but_not_self_or_bootstrap_owner(client, db_se
     r = await client.delete(f"/admin/admins/{ids['owner@qyka.com']}", headers=owner_h)
     assert r.status_code == 400  # self
     r = await client.delete(f"/admin/admins/{ids['owner@qyka.com']}", headers=other_h)
-    assert r.status_code == 400  # bootstrap owner
+    assert r.status_code == 400  # the bootstrap account, even for another super admin
 
     r = await client.delete(f"/admin/admins/{ids['second@qyka.com']}", headers=owner_h)
     assert r.status_code == 204, r.text
@@ -538,7 +536,7 @@ async def test_admin_removes_admin_but_not_self_or_bootstrap_owner(client, db_se
 @pytest.mark.asyncio
 async def test_existing_admin_cannot_sign_in_with_otp(client, db_session_factory):
     async with db_session_factory() as s:
-        s.add(User(phone="+2348040000099", role=UserRole.ADMIN, admin_level=AdminLevel.OWNER, status=UserStatus.ACTIVE))
+        await add_user(s, UserRole.ADMIN, phone="+2348040000099", admin_level=AdminLevel.OWNER, status=UserStatus.ACTIVE)
         await s.commit()
     r = await client.post("/auth/request-otp", json={"identifier": "+2348040000099"})
     r = await client.post("/auth/verify-otp", json={"identifier": "+2348040000099", "code": r.json()["dev_otp"]})
@@ -573,7 +571,7 @@ async def test_admin_can_list_every_registered_user_however_they_signed_up(clien
 
 
 @pytest.mark.asyncio
-async def test_admin_tokens_are_short_lived_but_customer_tokens_are_not(client, db_session_factory):
+async def test_admin_tokens_last_an_hour_and_customer_access_tokens_a_quarter_of_one(client, db_session_factory):
     import time
 
     from jose import jwt
@@ -585,8 +583,10 @@ async def test_admin_tokens_are_short_lived_but_customer_tokens_are_not(client, 
         exp = jwt.get_unverified_claims(token)["exp"]
         return (exp - time.time()) / 60
 
-    assert 55 < minutes_left(admin_token) <= 60          # one hour
-    assert minutes_left(cust_token) > 60 * 23            # a day
+    assert 55 < minutes_left(admin_token) <= 60          # one hour, then sign in again
+    # Customers stay signed in by refreshing (auth/sessions.py), so their
+    # access token is short.
+    assert 14 < minutes_left(cust_token) <= 15
 
 
 @pytest.mark.asyncio
@@ -606,9 +606,11 @@ async def test_admin_can_view_suspend_and_reactivate_a_user(client, db_session_f
     r = await client.post(f"/admin/users/{target_id}/suspend", headers=admin_h)
     assert r.status_code == 200 and r.json()["status"] == "suspended"
 
-    # suspended: refused immediately, even with the token already issued
+    # suspended: refused immediately, even with the token already issued. Their
+    # sessions were ended, so the app is told to sign them out (401); the
+    # explanation ("suspended") comes when they try to sign back in, below.
     r = await client.get("/auth/me", headers=target_h)
-    assert r.status_code == 403
+    assert r.status_code == 401
 
     # and can't sign back in either
     r = await client.post("/auth/request-otp", json={"identifier": "+2348070000001"})
@@ -616,11 +618,17 @@ async def test_admin_can_view_suspend_and_reactivate_a_user(client, db_session_f
     r = await client.post("/auth/verify-otp", json={"identifier": "+2348070000001", "code": code})
     assert r.status_code == 403
 
-    # reactivate: the same, already-issued token works again immediately -
-    # proving the block is lifted, not just that a brand new token would work
+    # Suspending also ended their sessions, so the old token stays dead after
+    # reactivation: they sign in again (the old token cannot be refreshed back).
     r = await client.post(f"/admin/users/{target_id}/reactivate", headers=admin_h)
     assert r.status_code == 200 and r.json()["status"] == "active"
     r = await client.get("/auth/me", headers=target_h)
+    assert r.status_code == 401
+    # (SQLite stamps codes to the second, so wait one out to keep "the newest
+    # code" unambiguous; Postgres has microseconds.)
+    import asyncio
+    await asyncio.sleep(1.1)
+    r = await client.get("/auth/me", headers={"Authorization": f"Bearer {await _login(client, '+2348070000001')}"})
     assert r.status_code == 200
 
     # an admin can't suspend themselves or another admin
@@ -678,8 +686,12 @@ async def test_admin_sees_failed_vendor_transfers_and_can_acknowledge_one(client
     admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'admin-vt@qyka.com')}"}
     agent_h = {"Authorization": f"Bearer {await _login(client, '+2348070000003')}"}
     async with db_session_factory() as s:
+        # This scenario places the order as the admin account too, so it
+        # needs a customer side (real admins stand alone; set_role bypasses that).
+        admin_u = (await s.execute(select(User).where(User.email == "admin-vt@qyka.com"))).scalar_one()
+        await set_role(s, admin_u, UserRole.ADMIN)
         agent_u = (await s.execute(select(User).where(User.phone == "+2348070000003"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="VT Market", city="Lagos", state="Lagos")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent_u.id, assigned_market_id=market.id, is_available=True))
@@ -738,7 +750,7 @@ async def test_admin_can_raise_a_customers_spending_cap(client, db_session_facto
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348070000007"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Cap Market", city="Lagos", state="Lagos")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent_u.id, assigned_market_id=market.id, is_available=True))
@@ -783,7 +795,7 @@ async def test_admin_can_cancel_a_paid_order_and_refund_the_wallet(client, db_se
 
     async with db_session_factory() as s:
         agent_u = (await s.execute(select(User).where(User.phone == "+2348070000005"))).scalar_one()
-        agent_u.role = UserRole.AGENT
+        await set_role(s, agent_u, UserRole.AGENT)
         market = Market(name="Cancel Market", city="Lagos", state="Lagos")
         s.add(market); await s.flush()
         s.add(Agent(user_id=agent_u.id, assigned_market_id=market.id, is_available=True))

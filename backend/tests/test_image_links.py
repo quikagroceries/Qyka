@@ -9,7 +9,8 @@ from app.core.config import settings
 from app.core.media import is_our_cloudinary_url
 from tests.test_jit import _order_shopping, _setup
 
-OURS = f"https://res.cloudinary.com/{settings.cloudinary_cloud_name}/image/upload/v1/receipts/r1.jpg"
+# conftest pins the server's cloud to y0vuqbu5, whatever a developer's .env says.
+OURS = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/r1.jpg"
 
 BAD = [
     "https://evil.example.com/x.jpg",                                           # not Cloudinary at all
@@ -72,7 +73,7 @@ async def test_chat_images(client, shopping_order):
     for url in BAD[:4]:
         r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"image_url": url})
         assert r.status_code == 422 and "uploaded through Qyka" in r.text, url
-    r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"image_url": OURS})
+    r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"image_url": OURS, "photo_taken_at": "2026-11-28T10:00:00Z"})
     assert r.status_code in (200, 201), r.text
     r = await client.post(f"/orders/{oid}/messages", headers=admin_h, json={"text": "plain text still fine"})
     assert r.status_code in (200, 201), r.text

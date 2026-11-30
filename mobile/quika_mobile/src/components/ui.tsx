@@ -1,3 +1,4 @@
+import Svg, { Circle, Path } from 'react-native-svg';
 import { ActivityIndicator, Image, Pressable, TextInput, View, type ImageSourcePropType, type TextInputProps } from 'react-native';
 import { Text } from '@/components/Text';
 import { cssInterop } from 'nativewind';
@@ -58,7 +59,7 @@ export function Button({
 
 export function Card({ children, className, accent }: { children: ReactNode; className?: string; accent?: boolean }) {
   return (
-    <Animated.View entering={FadeInDown.duration(380)} className={cx('gap-2 rounded-3xl border bg-surface p-5 shadow-sm', accent ? 'border-2 border-brand-orange' : 'border-line', className)}>
+    <Animated.View entering={FadeInDown.duration(380)} className={cx('gap-2 rounded-3xl border bg-surface p-5 ios:shadow-sm', accent ? 'border-2 border-brand-orange' : 'border-line', className)}>
       {children}
     </Animated.View>
   );
@@ -90,7 +91,7 @@ export function Hero({
   children?: ReactNode;
 }) {
   return (
-    <Animated.View entering={FadeInDown.duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface p-6 shadow-sm">
+    <Animated.View entering={FadeInDown.duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface p-6 ios:shadow-sm">
       <View className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-brand-orange/10" />
       <View className="absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-[#F9E0CC]/50" />
       {eyebrow ? (
@@ -189,9 +190,18 @@ export function StatusBadge({ status }: { status: string }) {
 /** Photo, or the person's initial on a sunken disc (web's Avatar fallback). */
 export function Avatar({ uri, name, className }: { uri?: string | null; name?: string | null; className?: string }) {
   if (uri) return <Image source={{ uri }} className={cx('h-10 w-10 rounded-full bg-sunken', className)} />;
+  const initial = (name || '').trim().charAt(0).toUpperCase();
   return (
     <View className={cx('h-10 w-10 items-center justify-center rounded-full bg-brand-orange/15', className)}>
-      <Text className="text-base font-bold text-brand-orange-dark">{(name || '?').trim().charAt(0).toUpperCase()}</Text>
+      {initial ? (
+        <Text className="text-base font-bold text-brand-orange-dark">{initial}</Text>
+      ) : (
+        // No name and no photo yet: a plain person, not a question mark.
+        <Svg width="50%" height="50%" viewBox="0 0 24 24" fill="none" stroke="#D9702F" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+          <Path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <Circle cx={12} cy={7} r={4} />
+        </Svg>
+      )}
     </View>
   );
 }

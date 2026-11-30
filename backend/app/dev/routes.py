@@ -1,4 +1,4 @@
-"""Dev-only helpers. Disabled entirely when environment == 'production'.
+"""Dev-only helpers. Disabled entirely on any deployed server (production or staging).
 
 The seed endpoint solves the testing hassle: one call returns ready-to-use
 admin, agent, and customer tokens (verified, roles set, an agent record and a
@@ -17,6 +17,8 @@ from app.platform_settings import service as platform
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
+from app.auth import sessions
+from app.core import roles
 from app.core.enums import LedgerDirection, UserRole, UserStatus
 from app.core.phone import normalize_phone
 from app.core.security import create_access_token
@@ -29,7 +31,9 @@ router = APIRouter()
 
 
 def _guard() -> None:
-    if settings.environment == "production":
+    # /dev/seed hands out an admin token: never on a server anyone can reach
+    # (production or staging), only on a developer's machine.
+    if settings.is_deployed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
 
 
@@ -41,21 +45,25 @@ async def _make_user(
     user = result.scalar_one_or_none()
     if user is None:
         user = User(
-            phone=phone, role=role, status=UserStatus.ACTIVE,
+            phone=phone, active_role=role, status=UserStatus.ACTIVE,
             is_phone_verified=True, basket_cap_kobo=await platform.default_basket_cap_kobo(db),
             full_name=full_name, default_delivery_address=default_delivery_address,
         )
         db.add(user)
         await db.flush()
-    else:
-        user.role = role
-        # Backfill so personas seeded before this field existed also skip
-        # the frontend's onboarding redirect (AuthProvider sends anyone
-        # without a full_name to /setup).
-        if full_name and not user.full_name:
-            user.full_name = full_name
-        if default_delivery_address and not user.default_delivery_address:
-            user.default_delivery_address = default_delivery_address
+    # Real grants, the same call an approval makes: a dev agent also has a
+    # customer side (like any normal sign-up); an admin stands alone.
+    if role is not UserRole.ADMIN:
+        await roles.grant(db, user=user, role=UserRole.CUSTOMER, make_active=role is UserRole.CUSTOMER)
+    if role is not UserRole.CUSTOMER:
+        await roles.grant(db, user=user, role=role)
+    # Backfill so personas seeded before this field existed also skip
+    # the frontend's onboarding redirect (AuthProvider sends anyone
+    # without a full_name to /setup).
+    if full_name and not user.full_name:
+        user.full_name = full_name
+    if default_delivery_address and not user.default_delivery_address:
+        user.default_delivery_address = default_delivery_address
     return user
 
 
@@ -171,9 +179,9 @@ async def seed(db: AsyncSession = Depends(get_db)):
     await db.flush()
 
     return {
-        "admin_token": create_access_token(admin.id, admin.role),
-        "agent_token": create_access_token(agent_user.id, agent_user.role),
-        "customer_token": create_access_token(customer.id, customer.role),
+        "admin_token": create_access_token(admin),   # admins have no session
+        "agent_token": (await sessions.issue(db, user=agent_user, device_label="dev seed"))["access_token"],
+        "customer_token": (await sessions.issue(db, user=customer, device_label="dev seed"))["access_token"],
         "market_id": str(primary.id),
         "markets": markets_out,
         "vendors": vendors_out,

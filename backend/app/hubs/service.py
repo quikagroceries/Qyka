@@ -14,6 +14,8 @@ from app.auth.models import User
 from app.core.enums import OrderStatus
 from app.core.media import is_our_cloudinary_url
 from app.hubs.models import Hub
+from app.markets.models import Market
+from app.payouts.models import PayoutAccount
 from app.notifications import service as notif_service
 from app.orders.models import Order
 from app.orders.state_machine import IllegalTransition, assert_can_transition
@@ -33,6 +35,44 @@ async def hub_for_shopkeeper(db: AsyncSession, user: User) -> Hub:
     if hub is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No hub is linked to this account")
     return hub
+
+
+async def setup_status(db: AsyncSession, user: User) -> dict:
+    hub = await hub_for_shopkeeper(db, user)
+    market = (await db.execute(select(Market).where(Market.id == hub.market_id))).scalar_one_or_none()
+    bank = (await db.execute(select(PayoutAccount.id).where(PayoutAccount.user_id == user.id))).first()
+    photo, has_bank = bool(user.avatar_url), bank is not None
+    return {
+        "hub_name": hub.name,
+        "market_name": market.name if market else "",
+        "photo": photo,
+        "bank": has_bank,
+        "done": hub.setup_completed_at is not None,
+        "setup_completed_at": hub.setup_completed_at,
+    }
+
+
+async def complete_setup(db: AsyncSession, user: User, *, understood: bool) -> dict:
+    """The hub goes live once the shopkeeper has a photo, a payout account,
+    and has been through how a hub works. Idempotent."""
+    hub = await hub_for_shopkeeper(db, user)
+    status_now = await setup_status(db, user)
+    if hub.setup_completed_at is None:
+        missing = {}
+        if not status_now["photo"]:
+            missing["photo"] = "Add a profile photo"
+        if not status_now["bank"]:
+            missing["bank"] = "Add the bank account your hub pay goes to"
+        if not understood:
+            missing["understood"] = "Go through how a hub works"
+        if missing:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={"message": "A few setup steps are left", "errors": missing},
+            )
+        hub.setup_completed_at = datetime.now(timezone.utc)
+        await db.flush()
+    return await setup_status(db, user)
 
 
 def _bought(order: Order) -> list:

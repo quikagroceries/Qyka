@@ -146,3 +146,49 @@ async def test_no_pin_or_no_market_coordinates_means_flat_fee(client, db_session
     mid = await _market(db_session_factory, lat=None, lng=None)
     q = (await client.get("/locations/delivery-quote", params={"market_id": mid, "lat": 7.38, "lng": 3.9})).json()
     assert q["deliverable"] and q["distance_km"] is None
+
+
+@pytest.mark.asyncio
+async def test_search_understands_words_and_favours_places_near_the_market(client):
+    h = await _h(client)
+    # Partial words in any order still find it, and an Abuja market is no longer invisible.
+    r = await client.get("/locations/search", params={"q": "wus mar", "session": "abcdefgh"}, headers=h)
+    assert r.json()[0]["title"] == "Wuse Market"
+    # With a market's coordinates, the nearest place comes first.
+    near_abuja = await client.get("/locations/search", params={"q": "market", "session": "abcdefgh", "lat": 9.06, "lng": 7.48}, headers=h)
+    assert near_abuja.json()[0]["title"] in ("Wuse Market", "Garki Market", "Utako Market")
+    near_lagos = await client.get("/locations/search", params={"q": "market", "session": "abcdefgh", "lat": 6.6, "lng": 3.39}, headers=h)
+    assert near_lagos.json()[0]["title"] in ("Mile 12 Market", "Balogun Market")
+
+
+@pytest.mark.asyncio
+async def test_a_dropped_pin_is_turned_into_an_address(client):
+    h = await _h(client)
+    r = await client.get("/locations/reverse", params={"lat": 9.0646, "lng": 7.4835}, headers=h)
+    assert r.status_code == 200 and r.json()["address"].startswith("Wuse Market")
+    far = await client.get("/locations/reverse", params={"lat": 0.0, "lng": 0.0}, headers=h)
+    assert far.json()["address"] is None                       # nothing close: no made-up address
+    assert (await client.get("/locations/reverse", params={"lat": 120, "lng": 0}, headers=h)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_google_search_is_biased_to_the_market_and_reverse_uses_geocoding(client, monkeypatch):
+    monkeypatch.setattr(settings, "google_maps_api_key", "k")
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        if req.url.path.endswith("places:autocomplete"):
+            return httpx.Response(200, json={"suggestions": []})
+        return httpx.Response(200, json={"results": [{"formatted_address": "Wuse Zone 5, Abuja"}]})
+
+    monkeypatch.setattr(places, "_transport", httpx.MockTransport(handler))
+    h = await _h(client)
+    await client.get("/locations/search", params={"q": "wuse", "session": "abcdefgh", "lat": 9.06, "lng": 7.48}, headers=h)
+    import json as _json
+    body = _json.loads(seen[0].content)
+    assert body["locationBias"]["circle"]["center"] == {"latitude": 9.06, "longitude": 7.48} and body["includedRegionCodes"] == ["ng"]
+    await client.get("/locations/search", params={"q": "wuse", "session": "abcdefgh"}, headers=h)
+    assert "locationBias" not in _json.loads(seen[1].content)         # no market: all of Nigeria, no Lagos pull
+    rev = await client.get("/locations/reverse", params={"lat": 9.06, "lng": 7.48}, headers=h)
+    assert rev.json()["address"] == "Wuse Zone 5, Abuja" and "geocode" in str(seen[2].url)

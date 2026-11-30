@@ -6,10 +6,13 @@ import CodeBoxes from '@/components/auth/CodeBoxes';
 import PhoneField from '@/components/auth/PhoneField';
 import ResendCode from '@/components/auth/ResendCode';
 import { Text } from '@/components/Text';
+import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { Button, Field } from '@/components/ui';
 import { api } from '@/lib/api';
+import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 type Step = 'phone' | 'code' | 'name';
 
@@ -18,7 +21,8 @@ type Step = 'phone' | 'code' | 'name';
  * name. When it's done `onSignedIn` runs, so the thing the person was about to do carries straight on. Nothing they typed is lost.
  */
 export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { visible: boolean; reason: string; onClose: () => void; onSignedIn: () => void }) {
-  const { acceptToken, updateUser } = useSession();
+  const bottomPad = useSheetBottomPad();
+  const { acceptTokens, updateUser } = useSession();
   const [step, setStep] = useState<Step>('phone');
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
   const [phone, setPhone] = useState('');
@@ -37,7 +41,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
     setError('');
     try {
       const sent = await api.requestOtp(target);
-      if (__DEV__ && sent.dev_otp) {
+      if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
       }
@@ -54,8 +58,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
     setBusy(true);
     setError('');
     try {
-      const { access_token } = await api.verifyOtp(target, code);
-      const who = await acceptToken(access_token);
+      const who = await acceptTokens(await api.verifyOtp(target, code, { device_label: deviceLabel() }));
       if (who.role !== 'customer') return onClose(); // an agent or rider account: the app opens their own home
       if (!who.full_name) {
         setStep('name');
@@ -95,7 +98,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
       <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
         <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Animated.View entering={SlideInDown.duration(320)} className="gap-4 rounded-t-[32px] bg-canvas px-5 pb-8 pt-3">
+          <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">
             <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
             <View className="items-center gap-1.5">
               <Text className="text-center text-[24px] font-extrabold leading-[30px] tracking-tight text-ink">{title}</Text>
@@ -125,7 +128,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
             {step === 'name' ? <Field value={name} onChangeText={(t) => { setName(t); setError(''); }} placeholder="Your name" autoCapitalize="words" textContentType="name" /> : null}
 
             {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
-            {step === 'code' && __DEV__ && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
+            {step === 'code' && DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
 
             <Button label={step === 'phone' ? 'Send me a code' : step === 'code' ? 'Verify and continue' : 'Continue'} busy={busy} onPress={step === 'phone' ? sendCode : step === 'code' ? verify : saveName} />
             {step === 'code' ? (
@@ -134,8 +137,8 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
                   onResend={async () => {
                     const sent = await api.requestOtp(target);
                     setError('');
-                    setCode(__DEV__ && sent.dev_otp ? sent.dev_otp : '');
-                    if (__DEV__ && sent.dev_otp) setDevCode(sent.dev_otp);
+                    setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
+                    if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
                   }}
                 />
                 <Pressable onPress={() => { setStep('phone'); setCode(''); setError(''); }} hitSlop={8} className="items-center">

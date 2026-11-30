@@ -3,6 +3,7 @@ import { Image, Pressable, View } from 'react-native';
 
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
+import { api, kycPreview, type KycPurpose } from '@/lib/api';
 import { pickPhoto } from '@/lib/pickPhoto';
 
 /** A label above a field, with the error (if any) under it in red. */
@@ -19,7 +20,7 @@ export function FormField({ label, error, hint, children }: { label: string; err
 /** A white section card with a title, like the cards across the app. */
 export function FormCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
-    <View className="gap-4 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+    <View className="gap-4 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
       <View className="gap-0.5">
         <Text className="text-lg font-extrabold tracking-tight text-ink">{title}</Text>
         {subtitle ? <Text className="text-sm leading-5 text-muted">{subtitle}</Text> : null}
@@ -29,51 +30,73 @@ export function FormCard({ title, subtitle, children }: { title: string; subtitl
   );
 }
 
-/** A photo the person must provide. Documents can be photographed or picked; a selfie is live from the front camera only. */
+/**
+ * A photo the person must provide. Documents can be photographed or picked; a selfie is live from the front camera only.
+ * The photo goes straight to Qyka's private storage (nothing public) and the field holds its id, not a picture: the
+ * preview is the local copy, or "Added" when the form was picked up on another phone.
+ */
 export function UploadField({
   label,
   hint,
-  uri,
+  value,
   onChange,
   error,
   selfie,
+  purpose,
 }: {
   label: string;
   hint?: string;
-  uri: string | null;
-  onChange: (uri: string | null) => void;
+  value: string | null;
+  onChange: (id: string | null) => void;
   error?: string;
   selfie?: boolean;
+  purpose: KycPurpose;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'picking' | 'uploading' | null>(null);
+  const [failed, setFailed] = useState('');
   const take = async (source: 'camera' | 'library') => {
-    setBusy(true);
+    setFailed('');
+    setBusy('picking');
     const picked = await pickPhoto(source, { front: selfie });
-    setBusy(false);
-    if (picked) onChange(picked);
+    if (!picked) return setBusy(null);
+    setBusy('uploading');
+    try {
+      onChange(await api.uploadKycPhoto(picked, purpose));
+    } catch (e) {
+      setFailed((e as Error).message);
+    }
+    setBusy(null);
   };
+  const preview = kycPreview(value);
+  const shape = selfie ? 'h-20 w-20 rounded-full bg-sunken' : 'h-20 w-20 rounded-xl bg-sunken';
   return (
-    <FormField label={label} error={error} hint={hint}>
-      {uri ? (
+    <FormField label={label} error={failed || error} hint={hint}>
+      {value ? (
         <View className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface-2 p-2.5">
-          <Image source={{ uri }} className={selfie ? 'h-20 w-20 rounded-full bg-sunken' : 'h-20 w-20 rounded-xl bg-sunken'} />
+          {preview ? (
+            <Image source={{ uri: preview }} className={shape} />
+          ) : (
+            <View className={shape + ' items-center justify-center'}>
+              <Text className="text-2xl text-brand-army">✓</Text>
+            </View>
+          )}
           <View className="flex-1 gap-2">
-            <Text className="text-sm font-semibold text-brand-army">✓ Added</Text>
+            <Text className="text-sm font-semibold text-brand-army">{busy === 'uploading' ? 'Uploading…' : '✓ Added'}</Text>
             <View className="flex-row gap-2">
-              <Pressable onPress={() => take('camera')} className="rounded-full border border-line-strong bg-surface px-3 py-1.5 active:bg-sunken">
+              <Pressable disabled={busy !== null} onPress={() => take('camera')} className="rounded-full border border-line-strong bg-surface px-3 py-1.5 active:bg-sunken">
                 <Text className="text-xs font-bold text-ink">{selfie ? 'Retake' : 'Retake photo'}</Text>
               </Pressable>
-              <Pressable onPress={() => onChange(null)} className="rounded-full border border-line-strong bg-surface px-3 py-1.5 active:bg-sunken">
+              <Pressable disabled={busy !== null} onPress={() => onChange(null)} className="rounded-full border border-line-strong bg-surface px-3 py-1.5 active:bg-sunken">
                 <Text className="text-xs font-bold text-red-700">Remove</Text>
               </Pressable>
             </View>
           </View>
         </View>
       ) : (
-        <View className={'gap-2 rounded-2xl border-2 border-dashed bg-surface-2 p-3 ' + (error ? 'border-red-300' : 'border-brand-orange/50')}>
+        <View className={'gap-2 rounded-2xl border-2 border-dashed bg-surface-2 p-3 ' + (error || failed ? 'border-red-300' : 'border-brand-orange/50')}>
           <View className="flex-row gap-2">
-            <Button label={busy ? 'Opening…' : selfie ? 'Take a selfie' : 'Take photo'} className="flex-1" disabled={busy} onPress={() => take('camera')} />
-            {selfie ? null : <Button label="Upload" variant="outline" className="flex-1" disabled={busy} onPress={() => take('library')} />}
+            <Button label={busy === 'uploading' ? 'Uploading…' : busy ? 'Opening…' : selfie ? 'Take a selfie' : 'Take photo'} className="flex-1" disabled={busy !== null} onPress={() => take('camera')} />
+            {selfie ? null : <Button label="Upload" variant="outline" className="flex-1" disabled={busy !== null} onPress={() => take('library')} />}
           </View>
         </View>
       )}
@@ -84,7 +107,7 @@ export function UploadField({
 /** A read-then-accept block: the text, and a checkbox row to agree to it. */
 export function AgreeCard({ title, children, label, checked, onToggle, error }: { title: string; children: ReactNode; label: string; checked: boolean; onToggle: () => void; error?: string }) {
   return (
-    <View className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+    <View className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
       <Text className="text-lg font-extrabold tracking-tight text-ink">{title}</Text>
       <View className="gap-2">{children}</View>
       <Checkbox label={label} checked={checked} onToggle={onToggle} error={error} />
@@ -134,4 +157,11 @@ export function Bullet({ children }: { children: ReactNode }) {
       <Text className="flex-1 text-sm leading-5 text-muted">{children}</Text>
     </View>
   );
+}
+
+/** "Saved" / "Saving…" / "Not saved" under a registration's progress dots, so people know their answers are safe. */
+export function SaveStatus({ state }: { state: 'idle' | 'saving' | 'saved' | 'offline' }) {
+  if (state === 'idle') return null;
+  const text = state === 'saving' ? 'Saving…' : state === 'saved' ? '✓ Saved. You can leave and come back.' : 'Not saved yet. Check your connection; we’ll keep trying.';
+  return <Text className={'text-center text-xs font-semibold ' + (state === 'offline' ? 'text-red-700' : 'text-faint')}>{text}</Text>;
 }

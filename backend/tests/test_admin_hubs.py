@@ -12,6 +12,9 @@ from tests.test_admin import _login_admin
 from tests.test_hub_custody import _paid_order
 
 
+from tests.conftest import add_user
+
+
 async def _admin(client, db_session_factory, email):
     return {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, email)}"}
 
@@ -81,7 +84,8 @@ async def test_give_an_old_rider_a_login(client, db_session_factory):
     async with db_session_factory() as s:
         old = Rider(full_name="Old Rider", phone="+2348077700001")          # approved before logins existed
         taken = Rider(full_name="Agent Phone", phone="+2348077700002")
-        s.add_all([old, taken, User(phone="+2348077700002", role=UserRole.AGENT)])
+        s.add_all([old, taken])
+        await add_user(s, UserRole.AGENT, phone="+2348077700002")
         await s.commit()
         old_id, taken_id = str(old.id), str(taken.id)
 

@@ -1,0 +1,358 @@
+# Qyka on Render: everything needed to run it, in one file (a "Blueprint").
+#
+# How to use it: docs/runbook.md, "First-time setup". In short, Render dashboard ->
+# New -> Blueprint -> pick this repo. Render reads this file, creates every service below,
+# and asks you for each value marked `sync: false` (secrets). Nothing secret is stored here.
+#
+# Two copies of the stack live in this file:
+#   production  deploys from `main`
+#   staging     deploys from `staging` (a practice copy on test keys and fake money, where every
+#               release is tried before it reaches production)
+#
+# Everything is in Frankfurt (Render's closest region to Nigeria) so services reach each other
+# and the database over Render's private network. Plans are the smallest sensible ones: see
+# the runbook for what each costs and when to size up. (Each marked TODO(plan).)
+#
+# This file is checked against Render's published schema, but only Render's dashboard can say it
+# is accepted: if "Blueprint" shows an error, it names the line.
+
+envVarGroups:
+  # Shared by the API and the worker: both start up through the same configuration checks
+  # (backend/app/core/config.py), so both need the full set.
+  - name: qyka-production
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: DOCS_ENABLED
+        value: "false"
+      - key: LOG_FORMAT
+        value: json
+      - key: CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: JWT_SECRET
+        generateValue: true            # a random 256-bit value Render makes once; rotation: see the runbook
+      # ---- you provide these (the runbook says where each comes from) ----
+      - key: KYC_ENCRYPTION_KEY        # a Fernet key. LOSING IT MAKES SAVED ID FORMS UNREADABLE: keep a copy
+        sync: false
+      - key: ALLOWED_ORIGINS           # the WEBSITE addresses only (marketing site + the admin portal), comma-separated, e.g. https://quikagroceries.com,https://admin.qykagroceries.com. The phone app isn't a browser and isn't affected by this.
+        sync: false
+      - key: PAYSTACK_SECRET_KEY       # sk_live_...
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: SMS_API_KEY               # Termii
+        sync: false
+      - key: SMS_SENDER_ID             # your approved Termii sender id
+        sync: false
+      - key: EMAIL_API_KEY             # Resend
+        sync: false
+      - key: EMAIL_FROM                # e.g. Qyka <hello@qyka.com.ng> (a domain verified in Resend)
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
+      - key: SENTRY_DSN                # leave empty to run without error tracking
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL     # the first owner account; sign in, then change the password
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+
+  - name: qyka-staging
+    envVars:
+      - key: ENVIRONMENT
+        value: staging
+      - key: DEBUG
+        value: "false"
+      - key: LOG_FORMAT
+        value: json
+      - key: CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: JWT_SECRET
+        generateValue: true
+      - key: KYC_ENCRYPTION_KEY        # use a DIFFERENT key from production
+        sync: false
+      - key: ALLOWED_ORIGINS           # https://<the staging website>,https://<the staging admin>
+        sync: false
+      - key: PAYSTACK_SECRET_KEY       # sk_test_... (staging never touches real money)
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      # No SMS or email provider on staging: sign-in codes are returned on screen instead.
+
+databases:
+  - name: qyka-db
+    region: frankfurt
+    plan: basic-1gb                    # TODO(plan): confirm the plan. Paid plans keep backups; the free one expires.
+    diskSizeGB: 15
+    postgresMajorVersion: "16"
+    ipAllowList: []                    # only Render services can connect. Add your IP in the dashboard when you need psql.
+
+  - name: qyka-staging-db
+    region: frankfurt
+    plan: basic-256mb                  # TODO(plan)
+    diskSizeGB: 1
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+services:
+  # ------------------------------------------------------------------ production
+  - type: web
+    name: qyka                         # the API's Render address is https://qyka.onrender.com (the name sets it)
+    runtime: docker
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health/ready     # a new version only replaces the old one once this says ok
+    preDeployCommand: alembic upgrade head   # migrations run ONCE per deploy, before traffic switches
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - fromGroup: qyka-production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qyka-db
+          property: connectionString
+      - key: WEB_CONCURRENCY           # uvicorn worker processes; each holds its own DB connections (see config.py)
+        value: "2"
+
+  - type: worker
+    name: qyka-worker
+    runtime: docker
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: python -m app.jobs.worker
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - fromGroup: qyka-production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qyka-db
+          property: connectionString
+      - key: JOBS_HEARTBEAT_URL        # the "worker is alive" URL from your uptime monitor (runbook, "Alerts")
+        sync: false
+
+  - type: web
+    name: qyka-web
+    runtime: node
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: main
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - frontend/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_BASE_URL  # the API's address: https://qyka.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_PLAY_URL  # store links for the marketing page; empty shows "Coming soon"
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_APPSTORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_PLAY_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_APPSTORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL      # the website's own public address, e.g. https://qykagroceries.com (used for sitemap and search-engine links)
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        value: quika_chat
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
+        sync: false
+
+  # The admin portal: its own app (admin/), its own address. Add that address to ALLOWED_ORIGINS above.
+  - type: web
+    name: qyka-admin
+    runtime: node
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: main
+    rootDir: admin
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - admin/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_BASE_URL  # the API's address: https://qyka.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        value: quika_chat
+      - key: NEXT_PUBLIC_HUB_APP_URL  # Qyka Hub's store link, put in the WhatsApp invite (optional)
+        sync: false
+
+  # A daily encrypted copy of the database, stored OUTSIDE Render (see docs/runbook.md, "Backups").
+  - type: cron
+    name: qyka-backup
+    runtime: docker
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: main
+    schedule: "0 2 * * *"              # 02:00 UTC every day
+    dockerfilePath: ./backend/scripts/backup.Dockerfile
+    dockerContext: ./backend/scripts
+    buildFilter:
+      paths:
+        - backend/scripts/**
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qyka-db
+          property: connectionString
+      - key: BACKUP_S3_ENDPOINT        # e.g. https://<account>.r2.cloudflarestorage.com (Cloudflare R2) or empty for AWS S3
+        sync: false
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_S3_KEY_ID
+        sync: false
+      - key: BACKUP_S3_SECRET
+        sync: false
+      - key: BACKUP_ENCRYPTION_PUBLIC_KEY   # an `age` public key (age1...). Keep the PRIVATE key somewhere safe and offline.
+        sync: false
+      - key: BACKUP_HEARTBEAT_URL      # pinged after each good backup, so a monitor can alert when backups STOP
+        sync: false
+
+  # ------------------------------------------------------------------ staging
+  - type: web
+    name: qyka-staging                 # https://qyka-staging.onrender.com
+    runtime: docker
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: staging
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health/ready
+    preDeployCommand: alembic upgrade head
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - fromGroup: qyka-staging
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qyka-staging-db
+          property: connectionString
+      - key: WEB_CONCURRENCY
+        value: "1"
+
+  - type: worker
+    name: qyka-staging-worker
+    runtime: docker
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: staging
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: python -m app.jobs.worker
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - fromGroup: qyka-staging
+      - key: DATABASE_URL
+        fromDatabase:
+          name: qyka-staging-db
+          property: connectionString
+
+  - type: web
+    name: qyka-staging-web
+    runtime: node
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: staging
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - frontend/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address: https://qyka-staging.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_PLAY_URL  # store links for the marketing page; empty shows "Coming soon"
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_APPSTORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_PLAY_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_APPSTORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL      # the staging site's own address (staging must not claim the real one)
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        value: quika_chat
+
+  - type: web
+    name: qyka-staging-admin
+    runtime: node
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: staging
+    rootDir: admin
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - admin/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address: https://qyka-staging.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        value: quika_chat
+      - key: NEXT_PUBLIC_HUB_APP_URL  # Qyka Hub's store link, put in the WhatsApp invite (optional)
+        sync: false

@@ -11,6 +11,9 @@ PHONE_AGENT = "+2348020000002"
 PHONE_OUTSIDER = "+2348030000003"
 
 
+from tests.conftest import set_role
+
+
 async def _login(client, phone):
     r = await client.post("/auth/request-otp", json={"identifier": phone})
     code = r.json()["dev_otp"]
@@ -31,11 +34,11 @@ async def _setup_order(client, db_session_factory):
         agent_user = (
             await s.execute(select(User).where(User.phone == PHONE_AGENT))
         ).scalar_one()
-        agent_user.role = UserRole.AGENT
+        await set_role(s, agent_user, UserRole.AGENT)
         cust_user = (
             await s.execute(select(User).where(User.phone == PHONE_CUST))
         ).scalar_one()
-        cust_user.role = UserRole.ADMIN  # reuse customer as admin for assign step
+        await set_role(s, cust_user, UserRole.ADMIN)  # reuse customer as admin for assign step
         cust_user.admin_level = AdminLevel.OWNER
         await s.commit()
         agent_user_id = agent_user.id
@@ -80,7 +83,7 @@ async def test_customer_and_agent_can_post_and_read_messages(client, db_session_
 
     r = await client.post(
         f"/orders/{order_id}/messages", headers=agent_headers,
-        json={"image_url": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/pepper.jpg"},
+        json={"image_url": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/pepper.jpg", "photo_taken_at": "2026-11-28T10:00:00Z"},
     )
     assert r.status_code == 201, r.text
     assert r.json()["image_url"].endswith("pepper.jpg")
@@ -96,6 +99,56 @@ async def test_customer_and_agent_can_post_and_read_messages(client, db_session_
     r = await client.get(f"/orders/{order_id}/messages", headers=agent_headers)
     assert r.status_code == 200, r.text
     assert len(r.json()) == 3
+
+
+@pytest.mark.asyncio
+async def test_someone_who_is_both_customer_and_agent_gets_two_separate_inboxes(client, db_session_factory):
+    """An agent also shops for themselves. Their agent inbox must hold only the orders they are shopping for others,
+    never their own shopping lists; the customer inbox is the reverse."""
+    order_id, cust_headers, agent_headers = await _setup_order(client, db_session_factory)  # the agent shops for someone
+    await client.post(f"/orders/{order_id}/messages", headers=cust_headers, json={"text": "Please get pepper"})
+
+    # The same person, shopping for themselves (the agent role keeps its customer side).
+    r = await client.post("/orders", headers=agent_headers, json={"market_id": str(uuid.uuid4()), "items": [{"description": "rice"}]})
+    assert r.status_code == 201, r.text
+    own_order = r.json()["id"]
+    r = await client.post(f"/orders/{own_order}/messages", headers=agent_headers, json={"text": "My own list: rice"})
+    assert r.status_code == 201, r.text
+
+    as_agent = (await client.get("/chat/conversations?as_role=agent", headers=agent_headers)).json()
+    assert [c["order_id"] for c in as_agent] == [order_id]          # only the order they are shopping for someone
+
+    as_customer = (await client.get("/chat/conversations?as_role=customer", headers=agent_headers)).json()
+    assert [c["order_id"] for c in as_customer] == [own_order]      # only their own shopping
+
+    both = (await client.get("/chat/conversations", headers=agent_headers)).json()
+    assert {c["order_id"] for c in both} == {order_id, own_order}   # no filter: unchanged behaviour
+
+    assert (await client.get("/chat/conversations?as_role=banker", headers=agent_headers)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_photos_must_be_live_camera_photos_with_a_time_and_may_carry_a_place(client, db_session_factory):
+    order_id, cust_headers, agent_headers = await _setup_order(client, db_session_factory)
+    url = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/pepper.jpg"
+    post = lambda body: client.post(f"/orders/{order_id}/messages", headers=agent_headers, json=body)
+
+    assert (await post({"image_url": url})).status_code == 422                            # no time: not a live photo
+    assert (await post({"image_url": url, "photo_taken_at": "2026-11-28T10:00:00Z", "photo_latitude": 9.06})).status_code == 422   # half a location
+    assert (await post({"text": "hi", "photo_taken_at": "2026-11-28T10:00:00Z"})).status_code == 422   # details need a photo
+    assert (await post({"image_url": url, "photo_taken_at": "2026-11-28T10:00:00Z", "photo_latitude": 95, "photo_longitude": 7.4})).status_code == 422
+
+    ok = await post({"image_url": url, "photo_taken_at": "2026-11-28T10:00:00Z", "photo_latitude": 9.0645, "photo_longitude": 7.4833, "photo_accuracy_m": 12.5})
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["photo_latitude"] == 9.0645 and ok.json()["photo_taken_at"].startswith("2026-11-28T10:00:00")
+
+    # Location unavailable (poor signal) still sends; the missing place is visible to the reader.
+    no_place = await post({"image_url": url, "photo_taken_at": "2026-11-28T10:01:00Z"})
+    assert no_place.status_code == 201 and no_place.json()["photo_latitude"] is None
+
+    listed = (await client.get(f"/orders/{order_id}/messages", headers=cust_headers)).json()
+    assert [m["photo_latitude"] for m in listed] == [9.0645, None]
+    assert all(m["created_at"] for m in listed)                                              # the server's own receive time
 
 
 @pytest.mark.asyncio

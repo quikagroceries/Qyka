@@ -1,0 +1,15 @@
+# Never bake secrets or junk into an image. A local `docker build` copies everything in this
+# folder, including a developer's real .env (API keys, encryption key) into the image layers.
+.env
+.env.*
+!.env.example
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.git/
+# not needed at runtime (docker-compose mounts the folder for development; the backup job has its own image)
+tests/
+scripts/

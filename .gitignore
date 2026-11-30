@@ -9,3 +9,6 @@ node_modules/
 
 # Expo's local dev-server state
 .expo/
+
+# Browser-testing screenshots and logs (Playwright MCP)
+.playwright-mcp/

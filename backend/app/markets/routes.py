@@ -7,6 +7,7 @@ from app.admin.guards import AuditedRoute, require_admin
 from app.auth.models import User
 from app.core.database import get_db
 from app.core.enums import UserRole
+from app.core import roles
 from app.core.security import get_current_user, get_current_user_optional, require_role
 from app.markets import service
 from app.markets.models import Market
@@ -63,7 +64,7 @@ async def list_markets(
     requires an authenticated admin.
     """
     if not active_only:
-        if user is None or user.role != UserRole.ADMIN:
+        if user is None or not await roles.has_active(db, user, UserRole.ADMIN):
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
     return await service.list_markets(db, active_only=active_only, venue_type=venue_type)
 

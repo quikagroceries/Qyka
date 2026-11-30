@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -35,7 +35,7 @@ export default function SegmentedToggle<T extends string>({ value, onChange, seg
     <View
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       className="flex-row rounded-full border border-line bg-surface"
-      style={{ padding: PAD, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 }}>
+      style={Platform.OS === 'ios' ? { padding: PAD, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 } } : { padding: PAD }}>
       {segW > 0 ? <Animated.View pointerEvents="none" className="absolute rounded-full bg-brand-orange" style={[{ left: PAD, top: PAD, bottom: PAD, width: segW }, capsule]} /> : null}
       {segments.map((s) => {
         const on = s.id === value;

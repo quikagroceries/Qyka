@@ -113,6 +113,30 @@ docker compose exec api pytest -q
 Tests run against SQLite in-memory (a fresh DB per test), not the real
 Postgres container — fast, and each test starts from a clean slate.
 
+Row locks, advisory locks and enum types behave differently on Postgres, and a
+few tests (marked `postgres_only`) need real concurrency. To run the same suite
+on the real thing, point `TEST_DATABASE_URL` at a **throwaway** database (it is
+emptied and rebuilt for every test, so never one you care about):
+```
+createdb qyka_test
+TEST_DATABASE_URL=postgresql+asyncpg://user@localhost:5432/qyka_test pytest -q
+```
+
+## Background jobs
+
+Things that must happen on a clock (cancelling orders whose payment window has
+closed, clearing old sign-in codes and sessions) are done by a separate worker
+process, not the API:
+```
+python -m app.jobs.worker            # locally, with the same .env
+docker compose run --rm api python -m app.jobs.worker
+```
+It runs the jobs in `app/jobs/registry.py` when each is due, records every run
+in `job_runs` (owners see them at `GET /admin/jobs`), is safe to run twice at
+once (each job takes a Postgres advisory lock), and finishes its current job
+before exiting on SIGTERM. On Render it is a Background Worker using this same
+image. Without it running, **unpaid orders never lapse**.
+
 ## Dev-only helpers
 `app/dev/routes.py` (prefix `/dev`) has one-tap seed helpers for spinning up
 a full customer/agent/admin/market fixture with tokens ready to paste into

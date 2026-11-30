@@ -1,22 +1,12 @@
-import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
-import { Image, ScrollView, Share, View } from 'react-native';
+import { Image, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import { Text } from '@/components/Text';
 import { Button, Float, SafeAreaView } from '@/components/ui';
 
-/** The thank-you page after a registration: what happens next, and the link to send each guarantor. */
-export default function RegistrationDone({ name, assignLine, linkCode, fullName, onExit }: { name: string; assignLine: string; linkCode: string; fullName: string; onExit: () => void }) {
-  const [copied, setCopied] = useState(false);
-  const link = `https://qyka.app/guarantor/${linkCode}`;
-  const copy = async () => {
-    await Clipboard.setStringAsync(link);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-  const share = () => Share.share({ message: `Please complete your guarantor verification for ${fullName} on Qyka: ${link}` });
+/** The thank-you page after a registration: what happens next. */
+export default function RegistrationDone({ name, assignLine, onExit }: { name: string; assignLine: string; onExit: () => void }) {
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
@@ -37,11 +27,11 @@ export default function RegistrationDone({ name, assignLine, linkCode, fullName,
           </Animated.View>
         </View>
 
-        <Animated.View entering={FadeInDown.delay(150).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 shadow-sm">
+        <Animated.View entering={FadeInDown.delay(150).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
           {[
-            ['1', 'Send the link below to both guarantors', 'Each one fills in their own verification form.'],
-            ['2', 'We call your guarantors', 'The Qyka team confirms their details and consent.'],
-            ['3', 'We check your documents', 'Your ID, address proof and selfie are reviewed.'],
+            ['1', 'We check your documents', 'Your ID, address proof and selfie are reviewed.'],
+            ['2', 'We call your guarantors', 'The Qyka team phones both of them to confirm their details and consent. You don’t need to do anything.'],
+            ['3', 'You hear from us', 'This page unlocks by itself as soon as you’re approved, and we’ll tell you if we need anything changed.'],
             ['4', 'You start', assignLine],
           ].map(([n, t, d]) => (
             <View key={n} className="flex-row items-start gap-3">
@@ -54,20 +44,6 @@ export default function RegistrationDone({ name, assignLine, linkCode, fullName,
               </View>
             </View>
           ))}
-        </Animated.View>
-
-        <Animated.View entering={FadeInDown.delay(250).duration(450)} className="gap-3 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5 shadow-sm">
-          <Text className="text-lg font-extrabold tracking-tight text-ink">Share this with your guarantors</Text>
-          <Text className="text-sm leading-5 text-muted">Kindly copy the link and send it to both of your guarantors so they can complete their verification.</Text>
-          <View className="rounded-2xl bg-sunken px-4 py-3">
-            <Text selectable className="text-sm font-semibold text-ink" numberOfLines={1}>
-              {link}
-            </Text>
-          </View>
-          <View className="flex-row gap-2">
-            <Button label={copied ? 'Copied ✓' : 'Copy link'} className="flex-1" onPress={copy} />
-            <Button label="Share" variant="outline" className="flex-1" onPress={share} />
-          </View>
         </Animated.View>
 
         <Button label="Back to my account" variant="neutral" onPress={onExit} />

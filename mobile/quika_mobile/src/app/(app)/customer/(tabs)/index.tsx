@@ -14,6 +14,7 @@ import GuestGate from '@/components/GuestGate';
 import { useSession } from '@/lib/session';
 import { ago, naira, shortId } from '@/lib/format';
 import { useMarkets } from '@/lib/catalog';
+import EmailReminder from '@/components/EmailReminder';
 import { orderStore, useOrderState } from '@/lib/orderStore';
 import { ON_THE_MOVE, isHistory, summarize } from '@/lib/orderStatus';
 
@@ -40,6 +41,7 @@ function TrackList() {
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+        <EmailReminder />
         {loaded && !error && orders.length === 0 ? (
           <>
             <View className="items-center gap-2">
@@ -115,7 +117,7 @@ function TrackList() {
             <Animated.View key={o.id} entering={FadeInDown.delay(i * 80).duration(450)}>
               <Pressable
                 onPress={() => router.push(`/customer/orders/${o.id}`)}
-                className="gap-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 shadow-sm active:bg-surface-2"
+                className="gap-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
                 style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <View className="flex-row items-center gap-4">
                   <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${tint}`}>

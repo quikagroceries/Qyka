@@ -11,6 +11,7 @@ import { Button, Float, SafeAreaView, StatusBadge } from '@/components/ui';
 import { shortId } from '@/lib/format';
 import { agentData, useAgentData } from '@/lib/agentData';
 import { useMarkets } from '@/lib/catalog';
+import EmailReminder from '@/components/EmailReminder';
 import { agentOrderStore, useAgentOrderState } from '@/lib/orderStore';
 import type { AgentOrder } from '@/lib/types';
 
@@ -38,7 +39,7 @@ function TaskCard({ order, market, tone, index, onOpen }: { order: AgentOrder; m
     <Animated.View entering={FadeInDown.delay(index * 80).duration(450)}>
       <Pressable
         onPress={onOpen}
-        className={'gap-3 rounded-3xl bg-surface p-4 shadow-sm active:bg-surface-2 ' + (tone === 'attention' ? 'border-2 border-red-300' : tone === 'ready' ? 'border-2 border-brand-orange/60' : 'border border-line')}
+        className={'gap-3 rounded-3xl bg-surface p-4 ios:shadow-sm active:bg-surface-2 ' + (tone === 'attention' ? 'border-2 border-red-300' : tone === 'ready' ? 'border-2 border-brand-orange/60' : 'border border-line')}
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
         <View className="flex-row items-center gap-4">
           <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${look.tint}`}>
@@ -128,6 +129,7 @@ export default function AgentHome() {
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+        <EmailReminder />
         {empty ? (
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>
@@ -159,7 +161,7 @@ export default function AgentHome() {
         )}
 
         {summary ? (
-          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border border-line bg-surface p-4 shadow-sm">
+          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
             <View className="flex-row items-center gap-3">
               <View className="flex-1">
                 <Text className="text-base font-extrabold tracking-tight text-ink">{summary.is_available ? 'Taking new orders' : 'Not taking new orders'}</Text>

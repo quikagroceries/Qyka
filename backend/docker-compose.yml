@@ -23,6 +23,8 @@ services:
         condition: service_healthy
     env_file:
       - .env
+    environment:
+      RUN_MIGRATIONS: "1"   # locally the API migrates on start; on Render a pre-deploy command does
     ports:
       - "8000:8000"
     volumes:
@@ -30,6 +32,19 @@ services:
     # Local dev only: auto-reload on code changes (the image's own CMD is the
     # production command, without --reload).
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  # The background worker (cancels lapsed orders, clears old data). Without it unpaid
+  # orders never lapse. The API migrates, so this waits for it to be up.
+  worker:
+    build: .
+    depends_on:
+      api:
+        condition: service_started
+    env_file:
+      - .env
+    volumes:
+      - .:/code
+    command: ["python", "-m", "app.jobs.worker"]
 
 volumes:
   quika_pgdata:

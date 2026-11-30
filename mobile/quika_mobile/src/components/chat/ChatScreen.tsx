@@ -1,7 +1,6 @@
-import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
@@ -9,9 +8,10 @@ import { Text } from '@/components/Text';
 import CallScreen from '@/components/customer/CallScreen';
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
 import { Avatar, SafeAreaView } from '@/components/ui';
-import { clockTime, dayLabel } from '@/lib/format';
+import { clockTime, dayLabel, shortId } from '@/lib/format';
 import { api, type ProposedAgent } from '@/lib/api';
 import { isPending, useMessages } from '@/lib/chat';
+import { captureProof } from '@/lib/proof';
 import { useSession } from '@/lib/session';
 import type { Conversation } from '@/lib/types';
 
@@ -26,6 +26,12 @@ const Icon = ({ paths, color, size = 22, width = 2 }: { paths: string[]; color: 
     ))}
   </Svg>
 );
+
+/** When a photo was taken and whether its place was recorded: shown under every photo. */
+function photoStamp(m: { photo_taken_at?: string | null; photo_latitude?: number | null }): string {
+  const time = clockTime(m.photo_taken_at ?? '');
+  return m.photo_latitude != null ? `📍 ${time} · Location recorded` : `${time} · Location unavailable`;
+}
 
 const QUICK_REPLIES = ['Hello', 'On it', 'Almost done', 'Thank you'];
 
@@ -73,33 +79,15 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
     };
   }, []);
 
-  function sendImage(uri: string) {
-    chat.send({ imageUri: uri });
-  }
-
-  async function pick(source: 'camera' | 'library') {
-    try {
-      const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        Alert.alert(source === 'camera' ? 'Camera access is off' : 'Photo access is off', 'Turn it on for Qyka in your phone settings to send pictures.');
-        return;
-      }
-      const result =
-        source === 'camera'
-          ? await ImagePicker.launchCameraAsync({ quality: 0.7 })
-          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-      if (!result.canceled && result.assets[0]) sendImage(result.assets[0].uri);
-    } catch {
-      Alert.alert(source === 'camera' ? "The camera isn't available" : "Couldn't open your photos", source === 'camera' ? 'Try choosing a photo from your library instead.' : 'Please try again.');
-    }
+  // Photos can only be taken now, with the camera: no library, so no old pictures or screenshots. Each one is kept with the
+  // time and place it was taken (the location is asked for first; without a signal it still sends, marked unavailable).
+  async function takePhoto() {
+    const proof = await captureProof();
+    if (proof) chat.send({ imageUri: proof.uri, proof });
   }
 
   function addPhoto() {
-    Alert.alert('Send a photo', undefined, [
-      { text: 'Take a photo', onPress: () => pick('camera') },
-      { text: 'Choose from library', onPress: () => pick('library') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    void takePhoto();
   }
 
   function send(body: string) {
@@ -110,7 +98,8 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
+      {/* 'padding' on Android too: this app draws edge to edge, so Android does not shrink the screen for the keyboard. */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
         <View className="flex-row items-center gap-2 border-b border-line bg-canvas px-3 py-2">
           <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace(backTo as never))} hitSlop={8} className="h-10 w-10 items-center justify-center rounded-full active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
@@ -125,11 +114,11 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
             <View className="flex-1">
               <View className="flex-row items-center gap-1">
                 <Text className="shrink text-base font-bold text-ink" numberOfLines={1}>
-                  {other?.full_name || who}
+                  {other?.full_name || (hasProfile ? 'Your agent' : 'Customer')}
                 </Text>
                 {hasProfile ? <Text className="text-xl leading-5 text-brand-orange-dark">›</Text> : null}
               </View>
-              <Text className="text-xs text-muted">{hasProfile ? 'Your agent · tap for profile' : who}</Text>
+              <Text className="text-xs text-muted">{hasProfile ? 'Your agent · tap for profile' : `Customer · Order #${shortId(orderId)}`}</Text>
             </View>
           </Pressable>
           {hasProfile && agent ? (
@@ -178,7 +167,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
                 <View className={(mine ? 'items-end' : 'items-start') + (lastInRun ? ' mb-2' : ' mb-0.5')}>
                   <View
                     className={
-                      'max-w-[80%] rounded-2xl px-3 py-2 ' +
+                      'max-w-[80%] rounded-2xl ' + (m.image_url && !m.text ? 'p-1 ' : 'px-3 py-2 ') +
                       (mine ? 'bg-brand-orange ' + (lastInRun ? 'rounded-br-sm' : '') : 'bg-sunken ' + (lastInRun ? 'rounded-bl-sm' : '')) +
                       (waiting?.pending === 'sending' ? ' opacity-60' : '')
                     }>
@@ -187,6 +176,11 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
                       <Pressable onPress={() => setPreview(m.image_url)} className={m.text ? 'mt-1.5' : ''}>
                         <Image source={{ uri: m.image_url }} className="h-48 w-56 rounded-lg" resizeMode="cover" />
                       </Pressable>
+                    ) : null}
+                    {m.image_url && m.photo_taken_at ? (
+                      <Text className={'text-[11px] font-semibold text-ink/70 ' + (m.text || !m.image_url ? 'mt-1' : 'px-1.5 pb-0.5 pt-1')}>
+                        {photoStamp(m)}
+                      </Text>
                     ) : null}
                   </View>
                   {waiting ? (

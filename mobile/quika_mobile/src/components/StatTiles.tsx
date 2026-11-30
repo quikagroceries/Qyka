@@ -10,7 +10,7 @@ export default function StatTiles({ items, delay = 120 }: { items: StatTile[]; d
   return (
     <Animated.View entering={FadeInDown.delay(delay).duration(450)} className="flex-row gap-3">
       {items.map((x) => {
-        const card = 'flex-1 items-center gap-2 rounded-3xl bg-surface px-2 py-3.5 shadow-sm ' + (x.selected ? 'border-2 border-brand-orange' : 'border border-line');
+        const card = 'flex-1 items-center gap-2 rounded-3xl bg-surface px-2 py-3.5 ios:shadow-sm ' + (x.selected ? 'border-2 border-brand-orange' : 'border border-line');
         const body = (
           <>
             <View className={`h-12 w-12 items-center justify-center rounded-2xl ${x.tint}`}>

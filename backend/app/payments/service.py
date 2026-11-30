@@ -7,8 +7,9 @@ gate. It must be idempotent (Paystack retries) and it must verify authenticity
 (never trust an unsigned "payment succeeded" call).
 """
 
+import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
@@ -22,12 +23,17 @@ from app.core.enums import (
     OrderStatus,
     TransactionStatus,
 )
+from app.core.config import settings
 from app.float import service as float_service
+from app.notifications import service as notif_service
 from app.orders.models import Order
 from app.orders.state_machine import IllegalTransition, assert_can_transition
 from app.payments import paystack
 from app.payments.models import Transaction
+from app.platform_settings import service as platform
 from app.wallet import service as wallet_service
+
+logger = logging.getLogger(__name__)
 
 
 def _paystack_email(user: User) -> str:
@@ -35,13 +41,18 @@ def _paystack_email(user: User) -> str:
     have one. Real email wins when set; a phone-only account (still
     guaranteed one of the two — see auth/service.py::get_or_create_user)
     falls back to a synthetic address Paystack will accept but never sends to."""
-    return user.email or f"{user.phone.lstrip('+')}@qyka.com"
+    return user.email or f"{user.phone.lstrip('+')}@{settings.paystack_fallback_email_domain}"
 
 
-async def _load_order(db: AsyncSession, order_id: uuid.UUID) -> Order:
-    result = await db.execute(
-        select(Order).where(Order.id == order_id).options(selectinload(Order.items))
-    )
+async def _load_order(db: AsyncSession, order_id: uuid.UUID, *, lock: bool = False) -> Order:
+    """`lock=True` takes a row lock on the order for the rest of the transaction.
+    Anything that decides an order's money fate (a payment landing, the payment
+    window closing) must lock it first, so two of them can never both win: the
+    second waits, then sees the new status."""
+    stmt = select(Order).where(Order.id == order_id).options(selectinload(Order.items))
+    if lock:
+        stmt = stmt.with_for_update(of=Order)
+    result = await db.execute(stmt)
     order = result.scalar_one_or_none()
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
@@ -143,23 +154,16 @@ async def confirm_payment(db: AsyncSession, reference: str) -> None:
         return  # already processed; idempotent no-op
 
     txn.status = TransactionStatus.SUCCESS
-    order = await _load_order(db, txn.order_id)
+    order = await _load_order(db, txn.order_id, lock=True)
 
     # The gate: only here does an order become eligible for delivery.
     try:
         assert_can_transition(order.status, OrderStatus.PAID)
     except IllegalTransition:
-        # Order was cancelled/expired before payment landed. Money still came
-        # in, so credit the pool but do NOT resurrect a dead order.
-        await float_service.record_movement(
-            db,
-            direction=LedgerDirection.CREDIT,
-            amount=txn.amount,
-            order_id=order.id,
-            market_id=order.market_id,
-            note=f"Late payment on {order.status.value} order {reference}",
-        )
-        await db.flush()
+        # The order was cancelled/expired before the payment landed. A dead
+        # order is never resurrected - and the money isn't the company's to
+        # keep: it goes back to the customer.
+        await _refund_late_payment(db, order, txn, reference, what="payment")
         return
 
     order.status = OrderStatus.PAID
@@ -181,36 +185,114 @@ async def confirm_payment(db: AsyncSession, reference: str) -> None:
     await db.flush()
 
 
-async def expire_stale_orders(db: AsyncSession) -> int:
-    """Auto-cancel orders whose payment window has lapsed. Returns count.
+async def _refund_late_payment(
+    db: AsyncSession, order: Order, txn: Transaction, reference: str, *, what: str
+) -> None:
+    """Money arrived for an order that can no longer take it (it was cancelled
+    or lapsed in the meantime - typically a payment that was in flight when the
+    window closed). It is the customer's, so it goes to their wallet, not the
+    company float; and if the order was cancelled for non-payment, the penalty
+    that caused is taken back, because they did pay."""
+    await wallet_service.credit(
+        db, order.customer_id, txn.amount, order_id=order.id,
+        note=f"Refund: your {what} arrived after the order was cancelled ({reference})",
+    )
+    txn.split_breakdown = {"late_payment": "refunded_to_wallet"}
+    if order.status is OrderStatus.CANCELLED_UNPAID:
+        cust = (await db.execute(select(User).where(User.id == order.customer_id))).scalar_one_or_none()
+        if cust is not None and cust.non_payment_count > 0:
+            cust.non_payment_count -= 1
+            if cust.non_payment_count == 0:
+                cust.must_prepay = False
+    await notif_service.send(
+        db, user_id=order.customer_id, order_id=order.id, kind="payment_refunded",
+        message=f"Your {what} of ₦{txn.amount:,.2f} arrived after the order was cancelled. It's back in your Qyka wallet.",
+    )
+    logger.warning(
+        "late %s refunded to wallet: order %s (%s) txn %s amount %s",
+        what, order.id, order.status.value, reference, txn.amount,
+    )
+    await db.flush()
 
-    Intended to be run on a schedule (e.g. a cron/worker every minute). Exposed
-    as an admin endpoint too so it can be triggered/tested manually in V1.
+
+def _aware(ts: datetime) -> datetime:
+    return ts if ts.tzinfo is not None else ts.replace(tzinfo=timezone.utc)
+
+
+async def expire_stale_orders(db: AsyncSession, *, batch: int = 200) -> int:
+    """Auto-cancel orders whose payment window has lapsed. Returns how many
+    were cancelled. Run every minute by the job worker (app/jobs).
+
+    Cancelling is expensive for the customer (flagged to prepay) and for us
+    (the agent already shopped), so it is done carefully:
+      * orders are locked (SKIP LOCKED: another run, or a payment landing right
+        now, has it - leave that one alone);
+      * a customer whose bank payment is already on its way is asked about first
+        - if Paystack says it succeeded the order is confirmed, not cancelled;
+      * one with a payment still unresolved is given `payment_grace_minutes`
+        after the window closes;
+      * and a payment that arrives after all this goes back to the customer's
+        wallet (see _refund_late_payment), so a mistake here never costs them.
     """
     now = datetime.now(timezone.utc)
-    result = await db.execute(
-        select(Order).where(
+    grace = timedelta(minutes=await platform.get(db, "payment_grace_minutes"))
+    candidates = (await db.execute(
+        select(Order)
+        .where(
             Order.status == OrderStatus.AWAITING_PAYMENT,
             Order.payment_window_expires_at.is_not(None),
             Order.payment_window_expires_at < now,
         )
-    )
-    stale = result.scalars().all()
-    from app.auth.models import User
-    for order in stale:
+        .order_by(Order.payment_window_expires_at)
+        .limit(batch)
+        .with_for_update(skip_locked=True)
+    )).scalars().all()
+
+    cancelled = 0
+    for order in candidates:
+        if order.status is not OrderStatus.AWAITING_PAYMENT:
+            continue  # settled while we waited for the lock
+        pending = (await db.execute(
+            select(Transaction).where(
+                Transaction.order_id == order.id,
+                Transaction.status == TransactionStatus.PENDING,
+                Transaction.paystack_reference.startswith("qyka_", autoescape=True),  # balance checkouts only
+            )
+        )).scalars().all()
+
+        rescued = False
+        for txn in pending:
+            try:
+                data = await paystack.verify_transaction(txn.paystack_reference)
+            except Exception:  # noqa: BLE001 - can't reach Paystack: don't guess, ask again next run
+                logger.warning("expiry: couldn't verify %s with Paystack", txn.paystack_reference)
+                continue
+            if data.get("status") == "success":
+                await confirm_payment(db, txn.paystack_reference)
+                rescued = True
+                break
+        if rescued:
+            continue
+        closed_for = now - _aware(order.payment_window_expires_at)
+        if pending and closed_for < grace:
+            continue  # a payment may still be on its way: give it a few minutes
+
         order.status = OrderStatus.CANCELLED_UNPAID
-        # The customer let the window lapse after the agent already shopped —
+        # The customer let the window lapse after the agent already shopped -
         # this is the expensive non-payment. Flag them to prepay in full next
         # time. (Every order already paid its 30% deposit up front - see
         # orders.fees.required_deposit - and that deposit is forfeited here.)
-        cust = (
-            await db.execute(select(User).where(User.id == order.customer_id))
-        ).scalar_one_or_none()
+        cust = (await db.execute(select(User).where(User.id == order.customer_id))).scalar_one_or_none()
         if cust is not None:
             cust.must_prepay = True
             cust.non_payment_count = cust.non_payment_count + 1
+        await notif_service.send(
+            db, user_id=order.customer_id, order_id=order.id, kind="order_cancelled",
+            message="Your order was cancelled because it wasn't paid in time. If you've paid since, the money will be back in your wallet.",
+        )
+        cancelled += 1
     await db.flush()
-    return len(stale)
+    return cancelled
 
 
 async def pay_from_wallet(
@@ -223,7 +305,7 @@ async def pay_from_wallet(
     and recycles the money into the float pool — the same end state the
     Paystack webhook produces.
     """
-    order = await _load_order(db, order_id)
+    order = await _load_order(db, order_id, lock=True)
     if order.customer_id != customer.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your order")
     if order.status is not OrderStatus.AWAITING_PAYMENT:
@@ -366,7 +448,7 @@ async def pay_deposit_from_wallet(
     is the first slice of the bill, not a held sum. Idempotent: paying an
     already-paid deposit is a no-op.
     """
-    order = await _load_order(db, order_id)
+    order = await _load_order(db, order_id, lock=True)
     if order.customer_id != customer.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your order")
     if order.deposit_amount <= 0:
@@ -476,7 +558,12 @@ async def confirm_deposit_payment(db: AsyncSession, reference: str) -> None:
     if txn is None or txn.status is TransactionStatus.SUCCESS:
         return
     txn.status = TransactionStatus.SUCCESS
-    order = await _load_order(db, txn.order_id)
+    order = await _load_order(db, txn.order_id, lock=True)
+    if order.deposit_paid_at is None and order.status in (OrderStatus.CANCELLED, OrderStatus.CANCELLED_UNPAID):
+        # The order was cancelled while this deposit was in flight: it's the
+        # customer's money, not a deposit for anything. Back to their wallet.
+        await _refund_late_payment(db, order, txn, reference, what="deposit")
+        return
     if order.deposit_paid_at is None:
         order.deposit_paid_at = datetime.now(timezone.utc)
         await float_service.record_movement(

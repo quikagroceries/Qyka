@@ -7,10 +7,19 @@ from app.core.enums import ApplicationKind, ApplicationStatus
 
 
 class ApplyAgentIn(BaseModel):
-    market_id: uuid.UUID
+    """Start an application. With `kind` it opens a DRAFT the app then fills
+    in (see /{id}/form). Without it (the website's original request) it is a
+    one-step agent application that goes straight to review."""
+
+    kind: ApplicationKind | None = None
+    market_id: uuid.UUID | None = None
     note: str | None = Field(
         default=None, examples=["I already run a stall at this market"]
     )
+
+
+class ReviewNoteIn(BaseModel):
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class PublicApplyIn(BaseModel):
@@ -43,9 +52,45 @@ class AgentApplicationOut(BaseModel):
     reviewed_by: uuid.UUID | None
     reviewed_at: datetime | None
     created_at: datetime
+    submitted_at: datetime | None = None
+    updated_at: datetime | None = None
+    # What an admin asked for / why not. Shown to the applicant.
+    review_note: str | None = None
+    # True when there is a full form (and documents) to review before deciding.
+    has_form: bool = False
+
+
+class DocumentOut(BaseModel):
+    id: uuid.UUID
+    label: str
+    purpose: str
+    # A link that works for ten minutes. Never stored, never cached.
+    url: str
+
+
+class ApplicationDetailOut(BaseModel):
+    """What an admin sees when reviewing: summary, the form, the documents."""
+
+    application: AgentApplicationOut
+    # None for applications made before full forms existed (summary only).
+    form: dict | None = None
+    documents: list[DocumentOut] = []
+    # Where each guarantor stands after our phone calls (None without a full form).
+    guarantor_checks: dict | None = None
 
 
 class PublicApplyOut(BaseModel):
     """Deliberately minimal - the public caller gets no ids back."""
 
     detail: str
+
+
+class ApproveIn(BaseModel):
+    # Approving a full registration needs both guarantors confirmed by phone. An admin may go ahead without,
+    # but only by writing why (it is kept on the application's record and in the audit log).
+    override_reason: str | None = Field(default=None, max_length=500)
+
+
+class GuarantorCallIn(BaseModel):
+    outcome: str = Field(..., pattern="^(confirmed|declined|no_answer)$")
+    note: str | None = Field(default=None, max_length=500)

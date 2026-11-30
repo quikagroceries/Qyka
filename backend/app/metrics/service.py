@@ -33,8 +33,10 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import User
-from app.core.enums import MarketStatus, OrderStatus, RiderStatus, UserRole
+from sqlalchemy.orm import aliased
+
+from app.auth.models import RoleGrant, User
+from app.core.enums import GrantStatus, MarketStatus, OrderStatus, RiderStatus, UserRole
 from app.delivery.payouts import compute_split
 from app.hubs.models import Hub
 from app.markets.models import Agent, Market
@@ -104,8 +106,19 @@ async def company_overview(
         completed_by_customer[o.customer_id] += 1
     served = {o.customer_id for o in cur}
     repeat = sum(1 for c in served if completed_by_customer[c] >= 2)
+    # Customers proper: an active customer grant and no other role. (An agent
+    # with a customer side shops too, but isn't counted as a customer here.)
+    other = aliased(RoleGrant)
     registered = (await db.execute(
-        select(func.count()).select_from(User).where(User.role == UserRole.CUSTOMER)
+        select(func.count()).select_from(RoleGrant).where(
+            RoleGrant.role == UserRole.CUSTOMER,
+            RoleGrant.status == GrantStatus.ACTIVE,
+            ~select(other.id).where(
+                other.user_id == RoleGrant.user_id,
+                other.role != UserRole.CUSTOMER,
+                other.status != GrantStatus.REVOKED,
+            ).exists(),
+        )
     )).scalar_one()
 
     # --- speed -----------------------------------------------------------

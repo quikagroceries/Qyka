@@ -1,0 +1,27 @@
+Migrations: the rules that matter once real people use Qyka
+
+1. When a deploy happens, Render keeps the OLD version serving until the NEW one
+   reports ready (GET /health/ready), and `alembic upgrade head` runs ONCE, before
+   the switch (preDeployCommand in render.yaml). So for a few minutes the old code
+   runs against the NEW schema.
+
+2. Rolling back a deploy in Render puts the old code back. It does NOT undo the
+   migration. So the old code must keep working on the new schema.
+
+Together: after launch, every migration must be BACKWARDS COMPATIBLE.
+
+   Expand   -> add the new column / table (nullable or with a default). Deploy.
+   Migrate  -> the new code starts using it. Deploy. Backfill data if needed.
+   Contract -> only in a LATER release, once nothing reads the old thing: drop it.
+
+Never, in one release: rename or drop a column or table, change a column's type in
+a way old code can't read, or add a NOT NULL column without a default.
+
+BEFORE LAUNCH this was knowingly broken on purpose ("role grants" dropped
+users.has_customer_side). That was acceptable with no users; do not copy it.
+
+Also: keep exactly ONE head (a test checks this - two heads make every deploy fail),
+and test every new migration up, down and up again on a real Postgres:
+
+    createdb qyka_mig && DATABASE_URL=postgresql+asyncpg://user@localhost/qyka_mig \
+      alembic upgrade head && alembic downgrade -1 && alembic upgrade head

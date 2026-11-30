@@ -24,6 +24,9 @@ from tests.test_admin_audit import _support
 NOW = datetime.now(timezone.utc)
 
 
+from tests.conftest import add_user
+
+
 async def _owner(client, db_session_factory, email="co-owner@qyka.com"):
     return {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, email)}"}
 
@@ -35,10 +38,10 @@ async def _seed(db_session_factory):
         alpha = Market(name="Alpha Market", city="Ibadan", state="Oyo", status=MarketStatus.LIVE)
         beta = Market(name="Beta Market", city="Lagos", state="Lagos", status=MarketStatus.PILOT)
         s.add_all([alpha, beta])
-        custs = [User(phone=f"+23480000000{i}", role=UserRole.CUSTOMER, status=UserStatus.ACTIVE) for i in range(1, 4)]
-        agent_u = User(phone="+2348000000010", role=UserRole.AGENT, status=UserStatus.ACTIVE)
-        rider_u = User(phone="+2348000000011", role=UserRole.RIDER, status=UserStatus.ACTIVE)
-        keeper_u = User(phone="+2348000000012", role=UserRole.SHOPKEEPER, status=UserStatus.ACTIVE)
+        custs = [await add_user(s, UserRole.CUSTOMER, phone=f"+23480000000{i}", status=UserStatus.ACTIVE) for i in range(1, 4)]
+        agent_u = await add_user(s, UserRole.AGENT, phone="+2348000000010", status=UserStatus.ACTIVE)
+        rider_u = await add_user(s, UserRole.RIDER, phone="+2348000000011", status=UserStatus.ACTIVE)
+        keeper_u = await add_user(s, UserRole.SHOPKEEPER, phone="+2348000000012", status=UserStatus.ACTIVE)
         s.add_all(custs + [agent_u, rider_u, keeper_u])
         await s.flush()
         s.add_all([

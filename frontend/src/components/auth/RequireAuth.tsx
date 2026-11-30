@@ -18,7 +18,7 @@ function LoadingScreen() {
 
 /**
  * Client-side gate for authenticated routes.
- * @param {"CUSTOMER"|"AGENT"|"ADMIN"|Array<"CUSTOMER"|"AGENT"|"ADMIN">} [roles]
+ * @param {"CUSTOMER"|"AGENT"|"RIDER"|"SHOPKEEPER"|Array<...>} [roles]
  * @param {"customer"|"agent"} [agentMode] — for AGENT role: which duty mode is allowed
  */
 export default function RequireAuth({ children, roles, agentMode }: any) {
@@ -28,9 +28,7 @@ export default function RequireAuth({ children, roles, agentMode }: any) {
 
   const allowed = Array.isArray(roles) ? roles : roles ? [roles] : null;
   const role = (user?.role || "").toUpperCase();
-  // Admin-only routes send signed-out visitors to the homepage: the admin
-  // sign-in page is a hidden address, and redirecting there would reveal it.
-  const loginPath = allowed && allowed.length === 1 && allowed[0] === "ADMIN" ? "/" : "/login";
+  const loginPath = "/login";
 
   useEffect(() => {
     if (loading) return;

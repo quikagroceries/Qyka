@@ -18,6 +18,7 @@ import { orderStore, useOrder, useOrderState, useOrderSync } from '@/lib/orderSt
 import { useWallet, walletStore } from '@/lib/wallet';
 import { CHAT, EXCEPTION, ON_THE_MOVE, PAID_OR_LATER, RATEABLE, UNPRICED, summarize } from '@/lib/orderStatus';
 import type { AgentOrder, OrderItem, Purchase } from '@/lib/types';
+import { DEV_TOOLS } from '@/lib/devFlags';
 
 // Short two-tone headline per stage; the longer sentence from summarize() sits under it.
 const HEADLINE: Record<string, [string, string]> = {
@@ -263,7 +264,7 @@ export default function CustomerOrderScreen() {
 
   if (!found) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-canvas px-8" edges={['top']}>
+      <SafeAreaView className="flex-1 items-center justify-center gap-4 bg-canvas px-8" edges={['top', 'bottom']}>
         <Text className="text-center text-base text-muted">{loaded && loadError ? loadError : loaded ? "We couldn't find that order." : 'Loading your order…'}</Text>
         <Button label="Back" variant="outline" onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))} />
       </SafeAreaView>
@@ -296,7 +297,7 @@ export default function CustomerOrderScreen() {
     void loadWallet();
   };
   // Development only: the server's dev wallet top-up.
-  const topUp = __DEV__
+  const topUp = DEV_TOOLS
     ? async (missing: number) => {
         await api.fundWalletDev(Math.ceil(missing));
         await loadWallet();
@@ -304,7 +305,7 @@ export default function CustomerOrderScreen() {
     : undefined;
 
   return (
-    <SafeAreaView className="flex-1 bg-canvas" edges={['top']}>
+    <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-10 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
@@ -312,7 +313,7 @@ export default function CustomerOrderScreen() {
             onPress={() => (router.canGoBack() ? router.back() : router.replace('/customer'))}
             hitSlop={10}
             accessibilityLabel="Back"
-            className="h-11 w-11 items-center justify-center rounded-full bg-surface shadow-sm active:bg-sunken">
+            className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
           </Pressable>
           <OrderIdChip id={order.id} />

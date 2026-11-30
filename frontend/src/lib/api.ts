@@ -1,4 +1,4 @@
-import { getToken } from "@/lib/session";
+import { getRefreshToken, getToken, saveRefreshToken, saveToken } from "@/lib/session";
 // Falls back to localhost so local dev keeps working even without a .env
 // (see .env.example) - but any real deployment must set NEXT_PUBLIC_API_BASE_URL,
 // or every request silently targets a dev machine that isn't there.
@@ -9,7 +9,7 @@ const BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 // Cloud name + unsigned preset are meant to be public (that's how
 // Cloudinary's unsigned-upload model works) - env-driven so switching
 // accounts doesn't require a code change, not because they're secret.
-const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "y0vuqbu5";
+const CLOUDINARY_CLOUD_NAME = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || "k19bfqog";
 const CLOUDINARY_UPLOAD_PRESET = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET || "quika_chat";
 
 // Fired on ANY 401 from ANY request, not just the screens that happen to
@@ -19,19 +19,72 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn;
 }
 
-// Every request goes through here so the token is attached in ONE place.
-async function request(path: string, { method = "GET", body }: { method?: string; body?: unknown } = {}) {
-  const token = getToken();
-  const res = await fetch(BASE + path, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
+// One refresh at a time: several screens ask for data at once and each would otherwise try to swap the same
+// single-use refresh token.
+let refreshing: Promise<boolean> | null = null;
+
+async function doRefresh(): Promise<boolean> {
+  const stored = getRefreshToken();
+  const res = await fetch(BASE + "/auth/refresh", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Qyka-Client": "web" },
+    // Sends the refresh token we hold, or - when the server keeps it in an httpOnly cookie instead - none at all.
+    credentials: "include",
+    body: JSON.stringify(stored ? { refresh_token: stored } : {}),
   });
+  if (res.ok) {
+    const t = await res.json();
+    saveToken(t.access_token);
+    saveRefreshToken(t.refresh_token);
+    return true;
+  }
+  // Another request of ours just used this token: its result is already saved.
+  if (res.status === 401 && /in progress/i.test(await res.text())) return !!getToken();
+  return false;
+}
+
+function refreshSession(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = doRefresh()
+      .catch(() => false)
+      .finally(() => { refreshing = null; });
+  }
+  return refreshing;
+}
+
+// The server describes who someone is by the app they have open (`role`) and the jobs they hold (`roles`). This site
+// was built around the job (an agent is an agent, and "on duty" is tracked on its own), so keep it that way: `role` here
+// is the job they hold, and the open app is `active_role`.
+function normalizeMe(u: any) {
+  if (!u || !Array.isArray(u.roles)) return u;
+  const held = u.roles.filter((g: any) => g.status === "active").map((g: any) => g.role);
+  const job = ["admin", "agent", "rider", "shopkeeper"].find((r) => held.includes(r));
+  return job ? { ...u, role: job } : u;
+}
+
+// Every request goes through here so the token is attached in ONE place.
+// `silent` requests (signing out) never trigger the signed-out handler or a refresh.
+async function request(path: string, { method = "GET", body, silent = false }: { method?: string; body?: unknown; silent?: boolean } = {}) {
+  const send = () => {
+    const token = getToken();
+    return fetch(BASE + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        // Tells the server this is the website (not the phone app): it keeps a "web" sign-in and, when switched on, the httpOnly cookie.
+        "X-Qyka-Client": "web",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    }).then((res) => ({ res, token }));
+  };
+  let { res, token } = await send();
+  // The access token is short-lived: when it's refused, swap the refresh token for a new pair and try once more.
+  if (res.status === 401 && token && !silent && (await refreshSession())) {
+    ({ res, token } = await send());
+  }
   if (!res.ok) {
-    if (res.status === 401 && token) onUnauthorized?.();
+    if (res.status === 401 && token && !silent) onUnauthorized?.();
     const detail = await res.text();
     throw new Error(`${res.status}: ${detail}`);
   }
@@ -54,20 +107,22 @@ export const api = {
   verifyOtp: (identifier: string, code: string, role?: string) =>
     request("/auth/verify-otp", {
       method: "POST",
-      body: { identifier, code, ...(role ? { role } : {}) },
+      body: { identifier, code, device_label: "Qyka website", ...(role ? { role } : {}) },
     }),
   // credential is the ID token from Google Identity Services. Google already
   // verifies the email, so this always logs in or creates the account in one
   // step — returns { access_token }.
   googleAuth: (credential: string) =>
-    request("/auth/google", { method: "POST", body: { credential } }),
+    request("/auth/google", { method: "POST", body: { credential, device_label: "Qyka website" } }),
+  // Ends this sign-in on the server too (best effort: the page signs out either way).
+  logout: () => request("/auth/logout", { method: "POST", silent: true }),
   // Admins only — standard email+password login, never phone/OTP. See
   // backend/app/admin/routes.py::admin_login.
   adminLogin: (email: string, password: string) =>
     request("/admin/login", { method: "POST", body: { email, password } }),
   myOrders: () => request("/orders/mine"),
 
-  me: () => request("/auth/me"),
+  me: () => request("/auth/me").then(normalizeMe),
   getHealth: () => request("/health"),
   updateProfile: (body) => request("/auth/me", { method: "PATCH", body }),
   // Settings' notification toggles - stored on the account, not the device.
@@ -172,6 +227,9 @@ export const api = {
   // Live fee rules (set by an owner) and whether new orders are open.
   getPricing: () => request("/pricing"),
   getPlatformStatus: () => request("/status"),
+  /** The app launch list: tell this phone/email when the Qyka (or Qyka Hub) app is in the stores. No account needed. */
+  joinAppWaitlist: (body: { contact: string; app: "qyka" | "hub"; platform?: "android" | "ios" }) =>
+    request("/waitlist", { method: "POST", body, silent: true }),
   getHubsForMarket: (marketId: string) => request(`/hubs?market_id=${marketId}`),
   dropAtHub: (id: string, hubId?: string) =>
     request(`/delivery/orders/${id}/drop-at-hub`, { method: "POST", body: hubId ? { hub_id: hubId } : {} }),
@@ -284,6 +342,8 @@ export const api = {
   resetPlatformSetting: (key: string) =>
     request(`/admin/platform-settings/${key}`, { method: "DELETE" }),
   getSystemStatus: () => request("/admin/system"),
+  // What the background worker has been doing (owners only): each job, its last run, and whether it is overdue.
+  getBackgroundJobs: () => request("/admin/jobs"),
   addAdmin: (body: { email: string; full_name?: string; temporary_password: string; level?: "owner" | "support" }) =>
     request("/admin/admins", { method: "POST", body }),
   removeAdmin: (userId) => request(`/admin/admins/${userId}`, { method: "DELETE" }),
@@ -301,6 +361,10 @@ export const api = {
     kind: "agent" | "rider" | "shopkeeper"; full_name: string; phone: string;
     market_id?: string; area?: string; vehicle?: string; note?: string;
   }) => request("/agent-applications/public", { method: "POST", body }),
+  // Agents asking to move to another market: the queue, and the two decisions (a decline needs a reason the agent will see).
+  getMarketChanges: (status?: string) => request(`/admin/market-changes${status ? `?status=${status}` : ""}`),
+  approveMarketChange: (id: string, note?: string) => request(`/admin/market-changes/${id}/approve`, { method: "POST", body: { note: note || null } }),
+  declineMarketChange: (id: string, note: string) => request(`/admin/market-changes/${id}/decline`, { method: "POST", body: { note } }),
   listRiders: () => request("/admin/riders"),
   linkRiderAccount: (riderId: string) =>
     request(`/admin/riders/${riderId}/link-account`, { method: "POST" }),
@@ -335,10 +399,25 @@ export const api = {
     request(`/admin/fees/markets/${marketId}`, { method: "DELETE" }),
   setRiderStatus: (riderId, status: "active" | "suspended") =>
     request(`/admin/riders/${riderId}`, { method: "PATCH", body: { status } }),
-  approveAgentApplication: (id) =>
-    request(`/agent-applications/${id}/approve`, { method: "POST" }),
-  rejectAgentApplication: (id) =>
-    request(`/agent-applications/${id}/reject`, { method: "POST" }),
+  // A full registration needs both guarantors confirmed by phone; `overrideReason` goes ahead without (and is recorded).
+  approveAgentApplication: (id, overrideReason?: string) =>
+    request(`/agent-applications/${id}/approve`, { method: "POST", body: overrideReason ? { override_reason: overrideReason } : undefined }),
+  // The result of one phone call to a guarantor (slot 1 or 2).
+  recordGuarantorCall: (id: string, slot: number, outcome: "confirmed" | "declined" | "no_answer", note?: string) =>
+    request(`/agent-applications/${id}/guarantors/${slot}/calls`, { method: "POST", body: { outcome, note: note || null } }),
+  // `note` is the reason shown to the applicant; required for anyone who filled in the full form.
+  rejectAgentApplication: (id, note?: string) =>
+    request(`/agent-applications/${id}/reject`, { method: "POST", body: note ? { note } : undefined }),
+  // One application with its decrypted form and ten-minute links to its private documents. Opening one is audited.
+  getApplication: (id: string) => request(`/agent-applications/${id}`),
+  // Send it back to the applicant with a note saying what to fix.
+  requestApplicationChanges: (id: string, note: string) =>
+    request(`/agent-applications/${id}/request-changes`, { method: "POST", body: { note } }),
+  // Pause or restore ONE role on someone's account (the rest of the account keeps working).
+  suspendRole: (userId: string, role: string, note: string) =>
+    request(`/admin/users/${userId}/roles/${role}/suspend`, { method: "POST", body: { note } }),
+  reactivateRole: (userId: string, role: string) =>
+    request(`/admin/users/${userId}/roles/${role}/reactivate`, { method: "POST" }),
   assignAgent: (orderId, agentId) =>
     request(`/orders/${orderId}/assign-agent`, {
       method: "POST",

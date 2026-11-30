@@ -20,6 +20,9 @@ from tests.test_admin import _login
 ALL_ON = {"order_updates": True, "agent_messages": True, "payment_reminders": True, "offers": True}
 
 
+from tests.conftest import add_user
+
+
 @pytest.fixture
 def providers(monkeypatch):
     """Capture every off-app request (Resend + Termii) instead of sending it."""
@@ -43,9 +46,8 @@ def _sms(sent):
 
 async def _user(db_session_factory, **prefs):
     async with db_session_factory() as s:
-        u = User(phone=f"+23480{uuid.uuid4().int % 10**8:08d}", email=f"{uuid.uuid4().hex[:8]}@example.com",
-                 full_name="Ada", role=UserRole.CUSTOMER, status=UserStatus.ACTIVE, **prefs)
-        s.add(u)
+        u = await add_user(s, UserRole.CUSTOMER, phone=f"+23480{uuid.uuid4().int % 10**8:08d}",
+                           email=f"{uuid.uuid4().hex[:8]}@example.com", full_name="Ada", status=UserStatus.ACTIVE, **prefs)
         await s.commit()
         return u.id
 
@@ -162,8 +164,8 @@ async def test_hub_handover_sends_the_critical_out_for_delivery_notice(db_sessio
     monkeypatch.setattr(settings, "email_api_key", "re_test")
     customer_id = await _user(db_session_factory, notify_order_updates=False)   # muted - still gets it
     async with db_session_factory() as s:
-        shopkeeper = User(phone="+2348079990002", role=UserRole.SHOPKEEPER, status=UserStatus.ACTIVE)
-        rider = User(phone="+2348079990003", role=UserRole.RIDER, status=UserStatus.ACTIVE)
+        shopkeeper = await add_user(s, UserRole.SHOPKEEPER, phone="+2348079990002", status=UserStatus.ACTIVE)
+        rider = await add_user(s, UserRole.RIDER, phone="+2348079990003", status=UserStatus.ACTIVE)
         s.add_all([shopkeeper, rider])
         await s.flush()
         hub = Hub(market_id=uuid.uuid4(), user_id=shopkeeper.id, name="H")

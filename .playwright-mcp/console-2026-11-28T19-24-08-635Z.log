@@ -1,0 +1,86 @@
+[    6845ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js:25631
+[    9096ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/dev/hot-reloader/app/hot-reloader-app.js:197
+[   10329ms] [LOG] [Fast Refresh] done in 1233ms @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/dev/report-hmr-latency.js:14
+[   11580ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js:25631
+[  523907ms] [LOG] [Fast Refresh] rebuilding @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/dev/hot-reloader/app/hot-reloader-app.js:197
+[  527575ms] [ERROR] ./src/screens/admin/AdminApplicationDetail.tsx
+Module parse failed: Identifier 'checks' has already been declared (213:10)
+|     // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
+|     const guarantors = (f === null || f === void 0 ? void 0 : f.guarantors) || [];
+>     const checks = f ? [
+|         {
+|             ok: !!docOf("id_document"),
+
+Import trace for requested module:
+./src/screens/admin/AdminApplicationDetail.tsx
+./src/app/(admin)/admin/applications/[id]/page.tsx @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[  527591ms] [LOG] {file: Object} @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/next-devtools/index.js:1631
+[  529631ms] [ERROR] ./src/screens/admin/AdminApplicationDetail.tsx
+Module parse failed: Identifier 'checks' has already been declared (198:10)
+|     // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
+|     const guarantors = f?.guarantors || [];
+>     const checks = f ? [
+|         {
+|             ok: !!docOf("id_document"),
+
+Import trace for requested module:
+./src/screens/admin/AdminApplicationDetail.tsx
+./src/app/(admin)/admin/applications/[id]/page.tsx @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[  529639ms] [LOG] {file: Object} @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/next-devtools/index.js:1631
+[  624240ms] [ERROR] ./src/screens/admin/AdminApplicationDetail.tsx
+Module parse failed: Identifier 'checks' has already been declared (213:10)
+|     // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
+|     const guarantors = (f === null || f === void 0 ? void 0 : f.guarantors) || [];
+>     const checks = f ? [
+|         {
+|             ok: !!docOf("id_document"),
+
+Import trace for requested module:
+./src/screens/admin/AdminApplicationDetail.tsx
+./src/app/(admin)/admin/applications/[id]/page.tsx @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[  624243ms] [LOG] {file: Object} @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/next-devtools/index.js:1631
+[  625553ms] [ERROR] ./src/screens/admin/AdminApplicationDetail.tsx
+Module parse failed: Identifier 'checks' has already been declared (215:10)
+|     // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
+|     const guarantors = (f === null || f === void 0 ? void 0 : f.guarantors) || [];
+>     const checks = f ? [
+|         {
+|             ok: !!docOf("id_document"),
+
+Import trace for requested module:
+./src/screens/admin/AdminApplicationDetail.tsx
+./src/app/(admin)/admin/applications/[id]/page.tsx @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[  625557ms] [LOG] {file: Object} @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/next-devtools/index.js:1631
+[  626016ms] [ERROR] ./src/screens/admin/AdminApplicationDetail.tsx
+Module parse failed: Identifier 'checks' has already been declared (200:10)
+|     // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
+|     const guarantors = f?.guarantors || [];
+>     const checks = f ? [
+|         {
+|             ok: !!docOf("id_document"),
+
+Import trace for requested module:
+./src/screens/admin/AdminApplicationDetail.tsx
+./src/app/(admin)/admin/applications/[id]/page.tsx @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[  626017ms] [LOG] {file: Object} @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/next-devtools/index.js:1631
+[  640939ms] [ERROR] ./src/screens/admin/AdminApplicationDetail.tsx
+Module parse failed: Identifier 'checks' has already been declared (215:10)
+|     // The completeness check: derived from the data, so the reviewer sees gaps without hunting.
+|     const guarantors = (f === null || f === void 0 ? void 0 : f.guarantors) || [];
+>     const checks = f ? [
+|         {
+|             ok: !!docOf("id_document"),
+
+Import trace for requested module:
+./src/screens/admin/AdminApplicationDetail.tsx
+./src/app/(admin)/admin/applications/[id]/page.tsx @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/errors/intercept-console-error.js:57
+[  640942ms] [LOG] {file: Object} @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/next-devtools/index.js:1631
+[  643970ms] [WARNING] [Fast Refresh] performing full reload
+
+Fast Refresh will perform a full reload when you edit a file that's imported by modules outside of the React rendering tree.
+You might have a file which exports a React component but also exports a value that is imported by a non-React component file.
+Consider migrating the non-React component export to a separate file and importing it into both files.
+
+It is also possible the parent component of the component you edited is a class component, which disables Fast Refresh.
+Fast Refresh requires at least one parent function component in your React tree. @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/client/dev/hot-reloader/app/hot-reloader-app.js:112
+[  646786ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ webpack-internal:///(app-pages-browser)/./node_modules/next/dist/compiled/react-dom/cjs/react-dom-client.development.js:25631

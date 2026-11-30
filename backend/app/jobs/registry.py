@@ -1,0 +1,40 @@
+"""Every background job, and how often it runs.
+
+A job is an async function that takes a database session, does a bounded
+amount of work, and returns how many things it handled. It must be safe to run
+twice in a row (idempotent) and to be interrupted; the runner (runner.py) deals
+with locking, transactions and recording the result.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import timedelta
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import service as auth_service
+from app.auth import sessions as auth_sessions
+from app.jobs import runner
+from app.kyc import service as kyc_service
+from app.notifications import push as push_service
+from app.payments import service as payments_service
+
+
+@dataclass(frozen=True)
+class Job:
+    name: str
+    every: timedelta
+    what: str
+    fn: Callable[[AsyncSession], Awaitable[int]]
+
+
+JOBS: list[Job] = [
+    Job("send_push", timedelta(seconds=10), "Send new notifications to people's phones (push)", push_service.send_pending),
+    Job("expire_stale_orders", timedelta(seconds=60), "Cancel orders whose payment window has closed (after checking Paystack)", payments_service.expire_stale_orders),
+    Job("prune_otp_codes", timedelta(hours=1), "Delete sign-in codes that expired over a day ago", auth_service.prune_otp_codes),
+    Job("prune_auth_sessions", timedelta(hours=1), "Delete sign-in sessions that ended over 30 days ago", auth_sessions.prune),
+    Job("prune_kyc_uploads", timedelta(hours=1), "Remove identity photos that were started but never finished", kyc_service.prune_unconfirmed),
+    Job("prune_job_runs", timedelta(days=1), "Forget job history older than two weeks", runner.prune_runs),
+]
+
+BY_NAME: dict[str, Job] = {j.name: j for j in JOBS}
