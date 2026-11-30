@@ -179,7 +179,7 @@ export type MarketChangeStatus = {
   cooldown_days: number;
 };
 
-export type OtpChannel = 'sms' | 'whatsapp' | 'voice' | 'email';
+export type OtpChannel = 'sms' | 'voice' | 'email';
 export type OtpSent = { detail: string; channel: OtpChannel; dev_otp: string | null; expires_in_seconds: number };
 
 /** The server's user, as the app's own user shape. */

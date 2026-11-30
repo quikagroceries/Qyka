@@ -123,9 +123,12 @@ async def test_otp_channel_selection(client):
     """A phone identifier honors the requested channel; an email identifier
     is always "email" regardless of what's asked for."""
     r = await client.post(
-        "/auth/request-otp", json={"identifier": "+2348099999999", "channel": "whatsapp"}
+        "/auth/request-otp", json={"identifier": "+2348099999999", "channel": "voice"}
     )
-    assert r.json()["channel"] == "whatsapp"
+    assert r.json()["channel"] == "voice"
+    # WhatsApp codes were removed: asking for one is refused, not quietly sent another way.
+    r = await client.post("/auth/request-otp", json={"identifier": "+2348099999997", "channel": "whatsapp"})
+    assert r.status_code == 422
 
     r = await client.post("/auth/request-otp", json={"identifier": "+2348099999998"})
     assert r.json()["channel"] == "sms"  # default when unspecified

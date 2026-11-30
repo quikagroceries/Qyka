@@ -9,11 +9,6 @@ import OtpResend from "@/components/auth/OtpResend";
 import GoogleSignInButton, { GOOGLE_SIGN_IN_ENABLED } from "@/components/auth/GoogleSignInButton";
 import { useAuth } from "@/components/auth/AuthProvider";
 
-const CHANNELS = [
-  { key: "sms", label: "SMS" },
-  { key: "whatsapp", label: "WhatsApp" },
-] as const;
-
 function formatRemaining(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const m = Math.floor(total / 60);
@@ -48,7 +43,8 @@ export default function AuthSheet({
   const [mode, setMode] = useState<"phone" | "email">("phone");
   const [phone, setPhone] = useState("+234");
   const [email, setEmail] = useState("");
-  const [channel, setChannel] = useState<"sms" | "whatsapp">("sms");
+  // Codes to a phone go by SMS (a call is offered if it doesn't arrive; see OtpResend).
+  const channel = "sms" as const;
   const [otpSentKey, setOtpSentKey] = useState(0); // bumps on every send: restarts the fallback countdown
   const [fallbackAfter, setFallbackAfter] = useState(45);
   const [code, setCode] = useState("");
@@ -198,26 +194,6 @@ export default function AuthSheet({
                 <Input type="email" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               )}
 
-              {mode === "phone" && (
-                <div className="flex gap-2">
-                  {CHANNELS.map((c) => (
-                    <button
-                      key={c.key}
-                      type="button"
-                      onClick={() => setChannel(c.key)}
-                      className={
-                        "flex-1 rounded-full border px-3 py-1.5 text-sm font-bold transition " +
-                        (channel === c.key
-                          ? "border-brand-orange bg-brand-orange text-[#1A1A1A]"
-                          : "border-line-strong text-ink/60 hover:text-ink")
-                      }
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
               <Button
                 onClick={requestOtp}
                 busy={busy}
@@ -232,7 +208,7 @@ export default function AuthSheet({
           {step === "code" && (
             <>
               <p className="text-sm text-muted">
-                Enter the code sent via {sentChannel === "whatsapp" ? "WhatsApp" : sentChannel === "email" ? "email" : sentChannel === "voice" ? "phone call" : "SMS"} to{" "}
+                Enter the code sent via {sentChannel === "email" ? "email" : sentChannel === "voice" ? "phone call" : "SMS"} to{" "}
                 <span className="font-semibold text-ink">{identifier}</span>.
               </p>
               {devOtp && (

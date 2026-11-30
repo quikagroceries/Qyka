@@ -7,7 +7,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 from app.core.enums import AdminLevel, ApplicationKind, ApplicationStatus, GrantStatus, UserRole, UserStatus
 from app.core.media import require_our_image_url
 
-OtpChannel = Literal["sms", "whatsapp", "voice", "email"]
+OtpChannel = Literal["sms", "voice", "email"]
 
 
 HubApp = Literal["hub"]
@@ -34,13 +34,13 @@ class RequestOtpOut(BaseModel):
     # confirm "Code sent via SMS" without re-deriving the same defaulting
     # logic the backend already applied.
     channel: OtpChannel
-    # Only populated outside production — real SMS/WhatsApp dispatch isn't
+    # Only populated outside production — real SMS dispatch isn't
     # wired up yet, and neither is a real email provider (see service.py),
     # so every channel today behaves like the pre-existing SMS dev fallback.
     dev_otp: str | None = None
     expires_in_seconds: int
     # When the UI should start offering another way to receive the code
-    # (WhatsApp / a voice call) if the first one hasn't arrived, and which
+    # (a voice call) if the first one hasn't arrived, and which
     # ways exist for this identifier. An email identifier has no fallback.
     fallback_after_seconds: int = 45
     fallback_channels: list[OtpChannel] = []

@@ -27,6 +27,15 @@ class AdminCreateIn(BaseModel):
     convert_existing: bool = False
 
 
+class ForceDeleteIn(BaseModel):
+    # The account's own email or phone, typed back: makes sure it's the right person.
+    confirm: str = Field(..., min_length=3, max_length=255)
+    # Why, for the audit log.
+    reason: str = Field(..., min_length=10, max_length=500)
+    # Go ahead even though money is left in their wallet (the amount is recorded).
+    write_off_wallet: bool = False
+
+
 class AdminLevelIn(BaseModel):
     level: AdminLevel
 

@@ -94,10 +94,10 @@ async function request(path: string, { method = "GET", body, silent = false }: {
 
 export const api = {
   // `identifier` is a phone number OR an email — the backend tells them apart.
-  // `channel` ("sms" | "whatsapp" | "email") only matters for a phone
+  // `channel` ("sms" | "voice" | "email") only matters for a phone
   // identifier; an email identifier always delivers by email regardless.
   // Returns { detail, channel, dev_otp, expires_in_seconds }.
-  requestOtp: (identifier: string, channel?: "sms" | "whatsapp" | "voice" | "email") =>
+  requestOtp: (identifier: string, channel?: "sms" | "voice" | "email") =>
     request("/auth/request-otp", {
       method: "POST",
       body: { identifier, ...(channel ? { channel } : {}) },

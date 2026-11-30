@@ -30,6 +30,7 @@ from app.admin.schemas import (
     AdminLoginIn,
     AdminLoginOut,
     AdminVerifyIn,
+    ForceDeleteIn,
     TwoFactorCodeIn,
     TwoFactorDisableIn,
     AdminPasswordChangeIn,
@@ -600,6 +601,27 @@ async def suspend_user(
     return {"id": str(user.id), "status": user.status.value}
 
 
+@router.post("/users/{user_id}/force-delete")
+async def force_delete_user(
+    user_id: uuid.UUID,
+    body: ForceDeleteIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("user.force_delete", super_only=True)),
+) -> dict:
+    """For the tough spots suspension can't fix. Erases an account with no
+    history outright; anonymises one with history (orders and money stay, the
+    person doesn't). Super admins only; see admin/force_delete.py for exactly
+    what goes and what refuses it. Not reversible."""
+    from app.admin import force_delete
+
+    result = await force_delete.force_delete(
+        db, user_id=user_id, actor=admin, confirm=body.confirm, write_off_wallet=body.write_off_wallet,
+    )
+    audit.note(request, reason=body.reason.strip(), **result)
+    return result
+
+
 @router.post("/users/{user_id}/reactivate")
 async def reactivate_user(
     user_id: uuid.UUID,
@@ -965,7 +987,6 @@ async def system_status(
         check("payments", "Payments (Paystack)", bool(cfg.paystack_secret_key),
               ("Live keys" if live_payments else "TEST keys - no real money moves") if cfg.paystack_secret_key else "No key set - payments won't work"),
         check("sms", "SMS codes", bool(cfg.sms_api_key), "Configured" if cfg.sms_api_key else "No key - sign-in codes aren't sent by SMS", off_ok=True),
-        check("whatsapp", "WhatsApp codes", bool(cfg.whatsapp_api_key), "Configured" if cfg.whatsapp_api_key else "No key", off_ok=True),
         check("email", "Email", bool(cfg.email_api_key) and "resend.dev" not in cfg.email_from,
               "Sending from your own domain" if cfg.email_api_key and "resend.dev" not in cfg.email_from
               else ("Using the shared test sender" if cfg.email_api_key else "No key - emails aren't sent"), off_ok=not cfg.email_api_key),

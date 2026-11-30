@@ -1,11 +1,11 @@
-"""Actually delivering a one-time code: SMS first, WhatsApp or a voice call as
-the fallback when the SMS doesn't arrive.
+"""Actually delivering a one-time code: SMS first, a voice call as the
+fallback when the SMS doesn't arrive. (WhatsApp codes were removed.)
 
 The standard approach for Nigerian numbers balances reliability and cost:
 transactional SMS is cheap (a few naira) and reaches most people; the ones it
 doesn't reach (DND lists, weak networks, delayed routes) get a second route -
-a WhatsApp message or an automated voice call - offered by the UI after a
-short wait (settings.otp_fallback_after_seconds). All three go through one
+an automated voice call - offered by the UI after a short wait
+(settings.otp_fallback_after_seconds). Both go through one
 provider (Termii) so there's a single key and a single sender to configure.
 
 Nothing here is called unless SMS_API_KEY is set: with no provider configured
@@ -52,7 +52,7 @@ def _message(code: str, minutes: int) -> str:
 
 
 async def deliver_otp(phone: str, code: str, channel: str, expire_minutes: int | None = None) -> bool:
-    """Send `code` to `phone` over `channel` ("sms" | "whatsapp" | "voice").
+    """Send `code` to `phone` over `channel` ("sms" | "voice").
 
     Returns True if a provider accepted it, False if no provider is configured
     (dev). Raises OtpDeliveryError if a configured provider failed.
@@ -80,7 +80,7 @@ async def deliver_otp(phone: str, code: str, channel: str, expire_minutes: int |
             # "dnd" is the transactional route that also reaches numbers on
             # Nigeria's do-not-disturb list - the whole point of using it for
             # OTPs; "generic" silently drops those.
-            "channel": "whatsapp" if channel == "whatsapp" else "dnd",
+            "channel": "dnd",
         }
 
     try:

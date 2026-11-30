@@ -1,4 +1,4 @@
-"""OTP delivery: SMS first, WhatsApp / voice as the fallback, and the guards
+"""OTP delivery: SMS first, a voice call as the fallback, and the guards
 that stop the fallback from becoming an SMS-bomb."""
 
 import json
@@ -38,10 +38,9 @@ async def test_sms_goes_out_on_the_transactional_dnd_route(client, provider):
 
 
 @pytest.mark.asyncio
-async def test_whatsapp_and_voice_are_the_fallback_routes(client, provider):
-    r = await client.post("/auth/request-otp", json={"identifier": PHONE, "channel": "whatsapp"})
-    assert r.json()["channel"] == "whatsapp"
-    assert provider[-1][1]["channel"] == "whatsapp"
+async def test_voice_is_the_fallback_route(client, provider):
+    r = await client.post("/auth/request-otp", json={"identifier": PHONE})
+    assert r.json()["channel"] == "sms" and provider[-1][1]["channel"] == "dnd"
 
     r = await client.post("/auth/request-otp", json={"identifier": PHONE, "channel": "voice"})
     body = r.json()
@@ -57,7 +56,7 @@ async def test_response_tells_the_ui_when_and_how_to_offer_fallbacks(client):
     r = await client.post("/auth/request-otp", json={"identifier": PHONE})
     body = r.json()
     assert body["fallback_after_seconds"] == settings.otp_fallback_after_seconds
-    assert set(body["fallback_channels"]) == {"sms", "whatsapp", "voice"}
+    assert set(body["fallback_channels"]) == {"sms", "voice"}
 
     # An email identifier only ever goes by email - there's no fallback route.
     r = await client.post("/auth/request-otp", json={"identifier": "ada@example.com", "channel": "voice"})
@@ -83,7 +82,7 @@ async def test_codes_never_start_with_zero(client):
 async def test_resend_cooldown_blocks_a_second_code_too_soon(client, monkeypatch):
     monkeypatch.setattr(settings, "otp_resend_cooldown_seconds", 30)
     assert (await client.post("/auth/request-otp", json={"identifier": PHONE})).status_code == 200
-    r = await client.post("/auth/request-otp", json={"identifier": PHONE, "channel": "whatsapp"})
+    r = await client.post("/auth/request-otp", json={"identifier": PHONE, "channel": "voice"})
     assert r.status_code == 429
     assert int(r.headers["Retry-After"]) > 0
     # A different number isn't affected.
@@ -102,7 +101,7 @@ async def test_provider_failure_in_production_says_try_another_way_and_leaves_no
 
     r = await client.post("/auth/request-otp", json={"identifier": PHONE})
     assert r.status_code == 502
-    assert "another way" in r.json()["detail"]
+    assert "phone call" in r.json()["detail"]
     async with db_session_factory() as s:
         assert (await s.execute(select(OtpCode).where(OtpCode.identifier == PHONE))).first() is None
 

@@ -140,7 +140,7 @@ async def request_otp(
         if settings.environment == "production":
             raise HTTPException(
                 status.HTTP_502_BAD_GATEWAY,
-                "We couldn't send that code. Try receiving it another way - WhatsApp or a call."
+                "We couldn't send that code by SMS. Try getting it by phone call instead."
                 if id_type == "phone"
                 else "We couldn't email that code. Check the address or try again in a moment.",
             )
@@ -153,7 +153,7 @@ async def request_otp(
         dev_otp=dev_otp,
         expires_in_seconds=expire_minutes * 60,
         fallback_after_seconds=await platform.get(db, "otp_fallback_after_seconds"),
-        fallback_channels=["sms", "whatsapp", "voice"] if id_type == "phone" else [],
+        fallback_channels=["sms", "voice"] if id_type == "phone" else [],
     )
 
 

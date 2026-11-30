@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import Icon from "@/components/ui/Icon";
 
-type Channel = "sms" | "whatsapp" | "voice";
+type Channel = "sms" | "voice";
 
 const CHANNELS: { key: Channel; label: string; sent: string; icon: "chat" | "phone" }[] = [
-  { key: "whatsapp", label: "Send via WhatsApp", sent: "WhatsApp", icon: "chat" },
   { key: "voice", label: "Call me with the code", sent: "a phone call", icon: "phone" },
   { key: "sms", label: "Resend SMS", sent: "SMS", icon: "phone" },
 ];
@@ -29,7 +28,7 @@ function friendlyError(e: any): string {
 
 /**
  * SMS is the cheap first attempt; when it hasn't arrived after
- * `fallbackAfterSeconds` this offers WhatsApp / a call (and a plain resend).
+ * `fallbackAfterSeconds` this offers a call (and a plain resend).
  * Owns its own request so the parent only has to absorb the response (new
  * dev code, expiry, channel) via `onSent`. `sentKey` changes whenever ANY
  * code is sent, which restarts the countdown.

@@ -152,7 +152,7 @@ function RiderApplicationWizard() {
   const [phase, setPhase] = useState<"form" | "verify" | "done">("form");
 
   // Verify phase — the exact identifier/code pattern AuthSheet/Login use.
-  const [channel, setChannel] = useState<"sms" | "whatsapp">("sms");
+  const channel = "sms" as const;
   const [otpStep, setOtpStep] = useState<"send" | "code">("send");
   const [code, setCode] = useState("");
   const [otpSentKey, setOtpSentKey] = useState(0);
@@ -305,23 +305,6 @@ function RiderApplicationWizard() {
         <div className="mt-6 space-y-3">
           {otpStep === "send" && (
             <>
-              <div className="flex gap-2">
-                {([{ key: "sms", label: "SMS" }, { key: "whatsapp", label: "WhatsApp" }] as const).map((c) => (
-                  <button
-                    key={c.key}
-                    type="button"
-                    onClick={() => setChannel(c.key)}
-                    className={
-                      "flex-1 rounded-full border px-3 py-2 text-sm font-bold transition " +
-                      (channel === c.key
-                        ? "border-brand-orange bg-brand-orange text-[#1A1A1A]"
-                        : "border-line-strong text-ink/60 hover:text-ink")
-                    }
-                  >
-                    {c.label}
-                  </button>
-                ))}
-              </div>
               <Button onClick={sendCode} busy={busy} fullWidth>Send code</Button>
             </>
           )}
@@ -329,7 +312,7 @@ function RiderApplicationWizard() {
           {otpStep === "code" && (
             <>
               <p className="text-sm text-muted">
-                Enter the code sent via {sentChannel === "whatsapp" ? "WhatsApp" : "SMS"} to{" "}
+                Enter the code sent by SMS to{" "}
                 <span className="font-semibold text-ink">{data.phone}</span>.
               </p>
               {devOtp && (

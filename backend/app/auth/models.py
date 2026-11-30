@@ -193,7 +193,7 @@ class OtpCode(Base):
     # Normalized phone (+234...) or lowercased email — whichever the caller
     # signed in with (see auth/service.py::normalize_identifier).
     identifier: Mapped[str] = mapped_column(String(255), index=True)
-    # Where this code was (nominally) sent: "sms" | "whatsapp" | "email".
+    # Where this code was (nominally) sent: "sms" | "voice" | "email" (older rows may say "whatsapp").
     # Real dispatch per channel isn't wired up yet outside email's dev
     # fallback — see service.create_otp — but the record still matters for
     # support/debugging.

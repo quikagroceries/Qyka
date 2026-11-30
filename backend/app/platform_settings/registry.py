@@ -105,7 +105,7 @@ SPECS: list[Spec] = [
          "int", 5, 1, 20, "", env_attr="otp_max_verify_attempts"),
     Spec("otp_resend_cooldown_seconds", "Sign-in codes", "Wait between codes", "Seconds before another code can be requested for the same phone or email.",
          "int", 30, 0, 600, "sec", env_attr="otp_resend_cooldown_seconds"),
-    Spec("otp_fallback_after_seconds", "Sign-in codes", "Offer another way after", "How long before the app offers WhatsApp or a call instead of SMS.",
+    Spec("otp_fallback_after_seconds", "Sign-in codes", "Offer another way after", "How long before the app offers a phone call instead of SMS.",
          "int", 45, 0, 600, "sec", env_attr="otp_fallback_after_seconds"),
 
     # --- Agent and rider applications (immediately) ---------------------

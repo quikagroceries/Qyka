@@ -5,7 +5,7 @@ ID is EITHER a phone or an email (see normalize_identifier) — whichever a
 person signs up with becomes their account's identifier; the other can be
 added later (e.g. by linking Google). In development the generated OTP is
 returned to the caller; in production this is where you'd hand off to a real
-SMS/WhatsApp provider (Termii, Africa's Talking, 360dialog...) or an email
+SMS provider (Termii, Africa's Talking, 360dialog...) or an email
 sender (Resend, Postmark, SES...) — none are wired up yet.
 """
 
