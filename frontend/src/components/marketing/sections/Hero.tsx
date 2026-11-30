@@ -5,6 +5,7 @@ import Eyebrow from "@/components/marketing/Eyebrow";
 import SkyScene from "@/components/marketing/SkyScene";
 import { SectionRider, type RiderArt } from "@/components/marketing/SectionRider";
 import ListStarter from "@/components/marketing/hero/ListStarter";
+import StoreButtons, { announceGetApp } from "@/components/marketing/StoreButtons";
 
 import riderHero from "@/assets/illustrations/rider-narrator.webp";
 
@@ -43,7 +44,12 @@ export default function Hero({ caption, listId }: { caption: string; listId: str
               {t.hero.sub}
             </p>
           </Reveal>
-          <div className="mx-auto mt-9 max-w-3xl">
+          {/* The app first; the list box below is the way to start right here in the browser. */}
+          <Reveal y={16} delay={0.45}>
+            <StoreButtons app="qyka" onComingSoon={announceGetApp} className="mx-auto mt-8 sm:justify-center" />
+          </Reveal>
+          <div className="mx-auto mt-10 max-w-3xl">
+            <p className="mb-3 inline-block rounded-full bg-white/85 px-4 py-1.5 text-sm font-semibold text-ink/70 shadow-sm backdrop-blur">{t.hero.webDivider}</p>
             <ListStarter id={listId} />
           </div>
         </div>

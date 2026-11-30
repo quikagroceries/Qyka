@@ -183,6 +183,14 @@ services:
         value: "22"
       - key: NEXT_PUBLIC_API_BASE_URL  # the API's address: https://qyka.onrender.com
         sync: false
+      - key: NEXT_PUBLIC_QYKA_PLAY_URL  # store links for the marketing page; empty shows "Coming soon"
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_APPSTORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_PLAY_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_APPSTORE_URL
+        sync: false
       - key: NEXT_PUBLIC_SITE_URL      # the website's own public address, e.g. https://qykagroceries.com (used for sitemap and search-engine links)
         sync: false
       - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
@@ -308,6 +316,14 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address: https://qyka-staging.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_PLAY_URL  # store links for the marketing page; empty shows "Coming soon"
+        sync: false
+      - key: NEXT_PUBLIC_QYKA_APPSTORE_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_PLAY_URL
+        sync: false
+      - key: NEXT_PUBLIC_HUB_APPSTORE_URL
         sync: false
       - key: NEXT_PUBLIC_SITE_URL      # the staging site's own address (staging must not claim the real one)
         sync: false

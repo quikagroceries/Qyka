@@ -34,7 +34,7 @@ export default function FinalCtaSection({ caption, hours }: { caption: string; h
           </h2>
           <p className="mt-3 text-lg text-ink/70">{t.cta.body}</p>
           <Link
-            href="/shop"
+            href="/#get-app"
             className="group/cta2 mt-7 inline-flex min-h-[56px] items-center gap-2 rounded-full bg-brand-orange px-8 font-display text-lg font-bold text-[#1A1A1A] shadow-md transition hover:bg-brand-orange-dark hover:shadow-lg active:scale-[0.98]"
           >
             {t.cta.button}
@@ -42,7 +42,11 @@ export default function FinalCtaSection({ caption, hours }: { caption: string; h
               <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </Link>
-          <p className="mt-4 text-sm font-semibold text-ink/60">{t.hero.fine}</p>
+          <p className="mt-4 text-sm font-semibold text-ink/60">
+            <Link href="/shop" className="underline decoration-ink/30 underline-offset-4 hover:text-ink hover:decoration-ink">
+              {t.cta.web}
+            </Link>
+          </p>
         </Reveal>
         <PopIn inView from={{ scale: 0.9, y: 24 }} className="relative">
           <Float amp={4} dur={5}>

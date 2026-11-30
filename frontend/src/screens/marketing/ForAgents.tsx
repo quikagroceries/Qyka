@@ -20,7 +20,7 @@ const CFG: EarnConfig = {
   title: "Earn shopping a market",
   titleAccent: "you already know.",
   lede: "Customers send lists. You bargain the stalls, pay by transfer with photo proof, drop the haul at the market hub, and get paid when it reaches the customer.",
-  cta: "Apply as an agent",
+  cta: "Apply in the app",
   hero: {
     main: earnAgentEarning,
     alt: "An agent checking her Qyka earnings on her phone",
@@ -57,11 +57,17 @@ const CFG: EarnConfig = {
     { q: "Do I shop with my own money?", a: "No. You shop using transfer float authorised for that run, never your own cash upfront." },
     { q: "How am I paid?", a: "Earnings are tracked per completed run in the app and paid out to your linked account. A run counts once the customer confirms their order arrived." },
     { q: "Do I deliver the order myself?", a: "No. After shopping, you drop the haul at the market hub. The shopkeeper there checks it in and a Qyka rider delivers it." },
+    { q: "Do I need the Qyka app?", a: "Yes. You register in the app (it saves as you go), and once you're approved your runs, customer chat, transfers and photo proof all happen there. It's coming to Android and iPhone; until it's in the stores, send your details on this page and we'll call you." },
     { q: "Can I pick which runs I take?", a: "Yes. You only see and accept orders for the market(s) you've registered for." },
   ],
+  app: {
+    body: "Your registration is done in the app: your ID, two guarantors and the market you'll shop. It saves as you go, so you can finish it in pieces. Once you're approved, runs, customer chat, transfers and photo proof all happen there too.",
+    webTitle: "Can't wait for the app?",
+    webBody: "Send your name, number and market here. Our team will call you, and you'll finish your registration in the app when it's out.",
+  },
   form: {
     kind: "agent",
-    heading: "Apply as an agent",
+    heading: "Send my details",
     fields: [
       { key: "full_name", label: "Full name", required: true },
       { key: "phone", label: "Phone", required: true, type: "tel" },

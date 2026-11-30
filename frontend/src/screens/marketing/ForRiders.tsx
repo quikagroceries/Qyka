@@ -21,7 +21,7 @@ const CFG: EarnConfig = {
   title: "Deliver market hauls,",
   titleAccent: "earn on your schedule.",
   lede: "Claim a delivery, collect it from the market hub with your code, and ride it to the door. Paid a fixed fee for every completed delivery.",
-  cta: "Apply as a rider",
+  cta: "Apply in the app",
   hero: {
     main: earnRiderBikes,
     alt: "A Qyka rider with a scooter, an e-bike and a car",
@@ -55,12 +55,18 @@ const CFG: EarnConfig = {
     "Valid ID (and a rider's licence, where your vehicle requires one)",
   ],
   faq: [
+    { q: "Do I need the Qyka app?", a: "Yes. You register in the app (it saves as you go), and once you're approved you claim jobs, see pickup codes and track your earnings there. It's coming to Android and iPhone; until it's in the stores you can register on the website instead." },
     { q: "How am I paid?", a: "Earnings are tracked per completed delivery in the app and paid out to your linked account." },
     { q: "Do I deliver across the whole city?", a: "No. You register for an area or market, and only see deliveries starting near you." },
     { q: "What are the codes for?", a: "Your pickup code proves to the shopkeeper that you're the rider who claimed the order. The customer's code, which you ask for at their door, proves you handed it to the right person. Neither can be skipped." },
     { q: "Can I give a delivery back?", a: "Yes, any time before you collect it from the hub - it goes back for other riders. Once you've collected it, it's yours to deliver." },
     { q: "What if I can't find the address?", a: "Drop-off details and the customer's contact are in the app. Chat with them directly if plans change." },
   ],
+  app: {
+    body: "Your registration is done in the app: your ID, two guarantors, your licence and photos of your vehicle. It saves as you go, so you can finish it in pieces. Once you're approved, jobs, pickup codes and your earnings all live there too.",
+    webTitle: "Can't wait for the app?",
+    webBody: "You can do the same registration on the website now. It's longer on a small screen, but nothing is lost: you'll sign in to the app with the same number later.",
+  },
   form: {
     kind: "rider",
     heading: "Apply as a rider",

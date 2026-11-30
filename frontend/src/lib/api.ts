@@ -227,6 +227,9 @@ export const api = {
   // Live fee rules (set by an owner) and whether new orders are open.
   getPricing: () => request("/pricing"),
   getPlatformStatus: () => request("/status"),
+  /** The app launch list: tell this phone/email when the Qyka (or Qyka Hub) app is in the stores. No account needed. */
+  joinAppWaitlist: (body: { contact: string; app: "qyka" | "hub"; platform?: "android" | "ios" }) =>
+    request("/waitlist", { method: "POST", body, silent: true }),
   getHubsForMarket: (marketId: string) => request(`/hubs?market_id=${marketId}`),
   dropAtHub: (id: string, hubId?: string) =>
     request(`/delivery/orders/${id}/drop-at-hub`, { method: "POST", body: hubId ? { hub_id: hubId } : {} }),

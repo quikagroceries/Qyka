@@ -6,7 +6,7 @@ import Brand from "@/components/ui/Brand";
 import LanguageSwitcher from "@/components/marketing/LanguageSwitcher";
 import { useT } from "@/lib/locale";
 
-// Deliberately tiny: a few destination links, sign in, and the one action.
+// Deliberately tiny: a few destination links, sign in, and the one action (getting the app).
 // Pricing, help and company links live in the footer.
 const LINKS = [
   { key: "how", href: "/#how-it-works" },
@@ -55,10 +55,10 @@ export default function MarketingHeader({ overlay = false }: { overlay?: boolean
             {t.nav.signIn}
           </Link>
           <Link
-            href="/shop"
+            href="/#get-app"
             className="inline-flex min-h-[44px] items-center rounded-full bg-brand-orange px-5 font-display text-[0.95rem] font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.98]"
           >
-            {t.nav.start}
+            {t.nav.getApp}
           </Link>
         </nav>
       </div>

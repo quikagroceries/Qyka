@@ -374,6 +374,8 @@ export const api = {
     request(`/admin/riders/${riderId}/link-account`, { method: "POST" }),
   // Hubs, delivery pay, and unsticking a rider claim.
   listHubs: () => request("/admin/hubs"),
+  /** Who asked (on the website) to be told when the apps are in the stores. Owners only. */
+  getLaunchList: () => request("/admin/waitlist"),
   /** Notes that our team sent the WhatsApp invite to Qyka Hub (the page opens WhatsApp itself). */
   markHubInvited: (hubId: string) => request(`/admin/hubs/${hubId}/invite-sent`, { method: "POST" }),
   createHub: (body: { full_name: string; phone: string; market_id: string; hub_name?: string }) =>
