@@ -23,7 +23,12 @@
         }
       },
       "package": "com.qyka.hub",
-      "googleServicesFile": "./google-services.json"
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/images/favicon.png",
@@ -78,6 +83,12 @@
         "projectId": "85a57ea1-2358-48a3-ab4f-bf7e3cd22cc5"
       }
     },
-    "owner": "ftgeorge"
+    "owner": "ftgeorge",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/85a57ea1-2358-48a3-ab4f-bf7e3cd22cc5"
+    }
   }
 }
