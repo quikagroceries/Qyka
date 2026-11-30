@@ -23,7 +23,7 @@ export function lockFor(user: User | null | undefined, role: StaffRole): Lock | 
 
 export type Home = '/shopkeeper';
 
-/** The hub dashboard for a shopkeeper (working or paused); null for anyone else, who is told this app isn't for them. */
+/** The hub dashboard for a shopkeeper (working or paused); null for anyone else: an applicant, who sees where their registration stands. */
 export function homeRoute(user: User | null | undefined): Home | null {
   if (!user) return null;
   const grant = user.roles?.find((g) => g.role === 'shopkeeper');
@@ -31,4 +31,12 @@ export function homeRoute(user: User | null | undefined): Home | null {
   // Older sessions carry no roles list: trust the role as before.
   if (!user.roles && user.role === 'shopkeeper') return '/shopkeeper';
   return null;
+}
+
+const OPEN: ApplicationSummary['status'][] = ['draft', 'pending', 'changes_requested'];
+
+/** Their application to run a hub: the one still being worked on, else the most recent (e.g. turned down). Null if none. */
+export function hubApplication(user: User | null | undefined): ApplicationSummary | null {
+  const mine = (user?.applications ?? []).filter((a) => a.kind === 'shopkeeper' && a.status !== 'withdrawn');
+  return mine.find((a) => OPEN.includes(a.status)) ?? mine[0] ?? null;
 }

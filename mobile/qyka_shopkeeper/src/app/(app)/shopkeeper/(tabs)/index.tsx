@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import StatTiles from '@/components/StatTiles';
+import { useTabBarClearance } from '@/components/FloatingTabBar';
 import { Text } from '@/components/Text';
 import { Button, Float, SafeAreaView } from '@/components/ui';
 import { ago, clockTime, shortId } from '@/lib/format';
@@ -56,6 +57,7 @@ function OrderCard({ order, lane, index, onOpen }: { order: HubOrder; lane: (typ
 }
 
 export default function HubHome() {
+  const tabClearance = useTabBarClearance();
   const router = useRouter();
   const { orders, handed, hubName, loaded, error } = useHub();
   // Tap a tile to show only that lane (tap it again for all); tap a lane's heading to fold it away.
@@ -83,7 +85,7 @@ export default function HubHome() {
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
-      <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-5 px-5 pt-3" contentContainerStyle={{ paddingBottom: tabClearance }} showsVerticalScrollIndicator={false}>
         {loaded && !error && orders.length === 0 ? (
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>

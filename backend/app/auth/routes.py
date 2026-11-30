@@ -1,7 +1,10 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.agent_applications.models import AgentApplication
 
 from app.auth import otp_delivery, service, sessions
 from app.auth.models import User
@@ -26,7 +29,7 @@ from app.core.config import settings
 from app.platform_settings import service as platform
 from app.core.database import get_db
 from app.core import roles
-from app.core.enums import UserRole, UserStatus
+from app.core.enums import ApplicationKind, ApplicationStatus, UserRole, UserStatus
 from app.core.security import create_access_token, decode_token, get_current_user, get_current_user_optional
 from app.notifications.policy import PREFERENCE_FIELDS
 
@@ -63,6 +66,43 @@ async def _sign_in(
     return tokens
 
 
+async def _hub_gate(db: AsyncSession, identifier: str, id_type: str, app: str | None, purpose: str | None) -> None:
+    """The Qyka Hub app's door. Signing in there only works for someone who
+    runs a hub (working or paused) or has applied to run one, so a stranger
+    who installs the app is told how to apply - no code is sent and no
+    account is made. Applying ("apply") is open to anyone with a phone: that
+    is how a new applicant proves their number and gets an account. Every
+    other app (no `app`) is unaffected."""
+    if app != "hub":
+        return
+    if purpose == "apply":
+        if id_type != "phone":
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "Apply with your phone number - it's how our team reaches you"
+            )
+        return
+    field = User.phone if id_type == "phone" else User.email
+    user = (await db.execute(select(User).where(field == identifier))).scalar_one_or_none()
+    if user is not None:
+        if UserRole.SHOPKEEPER in await roles.held_roles(db, user.id):
+            return
+        applied = (await db.execute(
+            select(AgentApplication.id).where(
+                AgentApplication.user_id == user.id,
+                AgentApplication.kind == ApplicationKind.SHOPKEEPER,
+                AgentApplication.status != ApplicationStatus.WITHDRAWN,
+            ).limit(1)
+        )).first()
+        if applied is not None:
+            return
+    raise HTTPException(
+        status.HTTP_403_FORBIDDEN,
+        "This number isn't set up as a Qyka hub. Tap \"Apply to run a hub\" to get started."
+        if id_type == "phone"
+        else "This email isn't linked to a Qyka hub. Sign in with your phone number, or apply to run a hub.",
+    )
+
+
 # Admins sign in with email+password only (POST /admin/login) - every
 # passwordless route here refuses an admin account outright.
 def _admin_use_admin_login() -> HTTPException:
@@ -82,6 +122,7 @@ async def request_otp(
     channel = "email" if id_type == "email" else (body.channel or "sms")
     if id_type == "email" and channel != "email":
         channel = "email"
+    await _hub_gate(db, identifier, id_type, body.app, body.purpose)
     code = await service.create_otp(db, identifier, channel)
     expire_minutes = await service.otp_lifetime_minutes(db, channel)
 
@@ -127,6 +168,8 @@ async def verify_otp(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired OTP",
         )
+    # Checked again here: the Hub app must never create an account on sign-in.
+    await _hub_gate(db, identifier, id_type, body.app, body.purpose)
     # role selection is a dev/test convenience only — never let it through on a
     # deployed server (production or staging), or anyone could self-assign a role. ADMIN is excluded even
     # in dev: admins are strictly email+password via POST /admin/login (see

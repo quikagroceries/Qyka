@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
+import { isOwnerOrAbove } from "@/lib/adminLevel";
 
 type Tool = null | "agent" | "stage" | "confirm";
 
@@ -21,7 +22,7 @@ const HUB_STAGES = [
 // server where it would corrupt money or custody.
 export default function OrderInterventions({ order, agents, onDone }: { order: any; agents: any[]; onDone: () => void }) {
   const { user: me } = useAuth();
-  const isOwner = me?.admin_level === "owner";
+  const isOwner = isOwnerOrAbove(me);
   const [tool, setTool] = useState<Tool>(null);
   const [note, setNote] = useState("");
   const [agentId, setAgentId] = useState("");

@@ -49,8 +49,8 @@ export default function AppHeader({ route, navigation }: Props) {
           className="flex-row items-center gap-2 active:opacity-70"
         >
           {user ? (
-            <View className="rounded-full border border-line bg-surface px-2.5 py-1">
-              <Text className="text-xs font-bold text-muted">Shopkeeper</Text>
+            <View className="rounded-full bg-brand-orange px-2.5 py-1">
+              <Text className="text-xs font-extrabold text-[#1A1A1A]">Hub</Text>
             </View>
           ) : null}
           <Avatar uri={user?.avatar_url} name={user?.full_name} className="h-9 w-9" />

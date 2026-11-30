@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Image, Modal, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import PhotoProblem from '@/components/PhotoProblem';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
 import { captureProof, stamp, type Place, type ProofPhoto } from '@/lib/proof';
@@ -34,12 +35,18 @@ export function ProofViewer({ photo, onClose }: { photo: ProofPhoto | null; onCl
 export default function GoodsPhotos({ photos, onChange, place, max = 4, hint, error }: { photos: ProofPhoto[]; onChange: (next: ProofPhoto[]) => void; place?: Place; max?: number; hint?: string; error?: string }) {
   const [viewing, setViewing] = useState<ProofPhoto | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<unknown>(null);
 
   const take = async () => {
+    setFailed(null);
     setBusy(true);
-    const p = await captureProof(place);
+    try {
+      const p = await captureProof(place);
+      if (p) onChange([...photos, p].slice(0, max));
+    } catch (e) {
+      setFailed(e);
+    }
     setBusy(false);
-    if (p) onChange([...photos, p].slice(0, max));
   };
 
   const stamps = photos.map(stamp);
@@ -47,6 +54,7 @@ export default function GoodsPhotos({ photos, onChange, place, max = 4, hint, er
 
   return (
     <View className="gap-2">
+      {failed && photos.length > 0 ? <PhotoProblem error={failed} /> : null}
       {photos.length === 0 ? (
         <View className={'gap-3 rounded-2xl border-2 border-dashed bg-surface p-4 ' + (error ? 'border-red-300' : 'border-brand-orange/50')}>
           <View className="flex-row items-center gap-3">
@@ -60,7 +68,7 @@ export default function GoodsPhotos({ photos, onChange, place, max = 4, hint, er
             <Text className="flex-1 text-sm leading-5 text-muted">{hint ?? 'Take a clear photo of the goods. It is required, and it protects everyone.'}</Text>
           </View>
           <Button label={busy ? 'Opening camera…' : 'Take photo'} disabled={busy} onPress={take} />
-          {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : <Text className="text-center text-xs text-faint">Taken live with the camera. The time and place are saved with it.</Text>}
+          {failed ? <PhotoProblem error={failed} /> : error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : <Text className="text-center text-xs text-faint">Taken live with the camera. The time and place are saved with it.</Text>}
         </View>
       ) : (
         <View className="gap-3 rounded-2xl bg-surface p-3">

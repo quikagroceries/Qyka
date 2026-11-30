@@ -158,18 +158,6 @@ async def test_existing_customer_approved_from_website_keeps_customer_side(clien
 
 
 @pytest.mark.asyncio
-async def test_shopkeepers_cannot_apply_publicly(client, db_session_factory):
-    """Hubs hold other people's goods, so they're set up by an admin (see
-    tests/test_admin_ops.py), never by a public application."""
-    market_id = await _market(db_session_factory, "No Public Hubs Market")
-    r = await client.post("/agent-applications/public", json={
-        "kind": "shopkeeper", "full_name": "Mama Tunde", "phone": "08035550001",
-        "market_id": str(market_id),
-    })
-    assert r.status_code == 422 and "set up by Qyka" in r.text
-
-
-@pytest.mark.asyncio
 async def test_approved_rider_can_sign_in_as_rider(client, db_session_factory):
     admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'apps-rider@qyka.com')}"}
     r = await client.post("/agent-applications/public", json={

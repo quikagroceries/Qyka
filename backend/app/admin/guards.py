@@ -28,11 +28,15 @@ def level_of(user: User) -> AdminLevel:
     return user.admin_level or AdminLevel.SUPPORT
 
 
-def require_admin(action: str | None = None, *, owner_only: bool = False):
+def require_admin(action: str | None = None, *, owner_only: bool = False, super_only: bool = False):
     base = require_role(UserRole.ADMIN)
 
     async def checker(request: Request, user: User = Depends(base)) -> User:
-        if owner_only and level_of(user) is not AdminLevel.OWNER:
+        level = level_of(user)
+        # A super admin passes every owner check; only a super admin manages other admins.
+        if super_only and level is not AdminLevel.SUPER:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a super admin can do this")
+        if owner_only and level not in (AdminLevel.OWNER, AdminLevel.SUPER):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an owner can do this")
         if action:
             request.state.audit_pending = (user, action)
@@ -40,7 +44,8 @@ def require_admin(action: str | None = None, *, owner_only: bool = False):
 
     checker.is_admin_guard = True
     checker.audit_action = action
-    checker.owner_only = owner_only
+    checker.owner_only = owner_only or super_only
+    checker.super_only = super_only
     return checker
 
 

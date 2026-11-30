@@ -12,6 +12,19 @@ import SectionHeader from "@/components/ui/SectionHeader";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { errMsg } from "@/lib/hubUtils";
+import { isSuper, LEVEL_LABEL, type AdminLevel } from "@/lib/adminLevel";
+
+const LEVELS: [AdminLevel, string][] = [
+  ["support", "Runs day-to-day: orders, people, hubs, applications. Can't change money rules or wallets."],
+  ["owner", "Everything, including money rules, platform settings and the audit log. Can't add or change admins."],
+  ["super", "Everything, and manages the admins: adds, promotes, demotes and removes them, and resets their 2FA."],
+];
+
+const LEVEL_TONE: Record<string, string> = {
+  super: "bg-ink text-white",
+  owner: "bg-brand-orange/15 text-brand-orange-dark",
+  support: "bg-sunken text-muted",
+};
 
 // Readable but unguessable: no 0/O/1/l/I so it survives being read out loud.
 function generatePassword() {
@@ -21,7 +34,7 @@ function generatePassword() {
 }
 
 function adminNote(a) {
-  if (a.is_bootstrap) return "Owner account (set on the server)";
+  if (a.is_bootstrap) return "Super admin account (set on the server)";
   if (!a.has_password) return "Legacy phone admin - can't sign in; remove it";
   if (a.must_change_password) return "Hasn't signed in and set a password yet";
   return null;
@@ -34,7 +47,7 @@ function AddAdminCard({ onAdded }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<any>(null);
-  const [level, setLevel] = useState<"support" | "owner">("support");
+  const [level, setLevel] = useState<AdminLevel>("support");
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -56,7 +69,7 @@ function AddAdminCard({ onAdded }) {
 
   return (
     <Card className="mb-6">
-      <SectionHeader icon="plus" title="Add an admin" subtitle="They'll sign in with this email and the temporary password, then must set their own." className="mb-4" />
+      <SectionHeader icon="plus" title="Add an admin" subtitle="They'll sign in with this email and the temporary password, then set their own password and two-factor sign-in." className="mb-4" />
       <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2">
         <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <Input placeholder="Full name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
@@ -69,11 +82,8 @@ function AddAdminCard({ onAdded }) {
         </div>
         <div className="sm:col-span-2">
           <p className="mb-1 text-sm font-semibold text-ink/80">Access level</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {([
-              ["support", "Support", "Runs day-to-day: orders, people, hubs, applications. Can't change money rules, wallets or other admins."],
-              ["owner", "Owner", "Everything, including money rules, platform settings, other admins and the audit log."],
-            ] as const).map(([key, title, body]) => (
+          <div className="grid gap-2 sm:grid-cols-3">
+            {LEVELS.map(([key, body]) => [key, LEVEL_LABEL[key], body] as const).map(([key, title, body]) => (
               <label
                 key={key}
                 className={"flex cursor-pointer gap-3 rounded-2xl border-2 p-3 " + (level === key ? "border-brand-orange bg-brand-orange/10" : "border-line")}
@@ -94,7 +104,7 @@ function AddAdminCard({ onAdded }) {
       </form>
       {added && (
         <div className="mt-4 rounded-2xl bg-brand-green/10 p-4 text-sm text-ink">
-          <p className="font-semibold">{added.email} is now {added.level === "owner" ? "an owner" : "a support admin"}.</p>
+          <p className="font-semibold">{added.email} is now {added.level === "super" ? "a super admin" : added.level === "owner" ? "an owner" : "a support admin"}.</p>
           <p className="mt-1 text-muted">Send them this temporary password privately - it won&apos;t be shown again:</p>
           <p className="mt-2 select-all break-all font-mono text-base">{added.password}</p>
         </div>
@@ -103,8 +113,59 @@ function AddAdminCard({ onAdded }) {
   );
 }
 
+/** The signed-in admin's own 2FA: how many recovery codes are left, and a fresh set (needs a code from the app). */
+function MyTwoFactorCard() {
+  const [info, setInfo] = useState<any>(null);
+  const [code, setCode] = useState("");
+  const [codes, setCodes] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api.myTwoFactor().then(setInfo).catch(() => setInfo(null));
+  }, [codes]);
+  if (!info) return null;
+  return (
+    <Card className="mb-6">
+      <SectionHeader
+        icon="shield"
+        title="Your two-factor sign-in"
+        subtitle={info.enabled ? `On. ${info.recovery_codes_left} recovery code${info.recovery_codes_left === 1 ? "" : "s"} left.` : "Off. You'll be asked to set it up at your next sign-in."}
+        className="mb-3"
+      />
+      {info.enabled && !codes && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setError(""); setBusy(true);
+            try {
+              setCodes((await api.newRecoveryCodes(code)).recovery_codes);
+              setCode("");
+            } catch (err) {
+              setError(errMsg(err));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <Input inputMode="numeric" placeholder="Code from your app" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} className="max-w-[200px]" />
+          <Button type="submit" variant="neutral" className="text-sm" busy={busy} disabled={code.length !== 6}>Get new recovery codes</Button>
+          {error && <p className="w-full text-sm text-red-600">{error}</p>}
+        </form>
+      )}
+      {codes && (
+        <div className="space-y-2">
+          <p className="text-sm text-muted">Your old recovery codes no longer work. Save these somewhere safe. They won&apos;t be shown again.</p>
+          <ul className="grid grid-cols-2 gap-2 rounded-xl bg-sunken p-4 font-mono text-sm text-ink sm:grid-cols-5">{codes.map((c) => <li key={c}>{c}</li>)}</ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function AdminAdmins() {
   const { user } = useAuth();
+  const canManage = isSuper(user);
   const [admins, setAdmins] = useState<any>(null);
   const [confirmingId, setConfirmingId] = useState<any>(null);
   const [busyId, setBusyId] = useState<any>(null);
@@ -124,13 +185,27 @@ function AdminAdmins() {
     refresh();
   }, []);
 
-  async function handleLevel(a) {
+  async function handleLevel(a, level: AdminLevel) {
+    if (level === a.level) return;
     setError(""); setBusyId(a.id);
     try {
-      await api.setAdminLevel(a.id, a.level === "owner" ? "support" : "owner");
+      await api.setAdminLevel(a.id, level);
       await refresh();
     } catch (e: any) {
       setError("Could not change the level: " + errMsg(e));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleReset(a) {
+    if (!window.confirm(`Switch off two-factor sign-in for ${a.full_name || a.email}? They'll set it up again at their next sign-in. Only do this if you've confirmed it's really them (for example, they lost their phone).`)) return;
+    setError(""); setBusyId(a.id);
+    try {
+      await api.resetAdminTwoFactor(a.id);
+      await refresh();
+    } catch (e: any) {
+      setError("Could not reset two-factor sign-in: " + errMsg(e));
     } finally {
       setBusyId(null);
     }
@@ -151,14 +226,21 @@ function AdminAdmins() {
 
   return (
     <div>
-      <AdminPageHeader icon="shield" section="People" title="Admins" description="Everyone who can sign in to this dashboard. Owners can do everything; support runs day-to-day operations.">
+      <AdminPageHeader icon="shield" section="People" title="Admins" description="Everyone who can sign in to this dashboard. Super admins manage the admins; owners can do everything else; support runs day-to-day operations. Every admin signs in with a password and a code from an authenticator app.">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatTile label="Admins" value={admins?.length ?? "—"} />
           <StatTile label="Awaiting first sign-in" value={admins ? admins.filter((a) => a.must_change_password).length : "—"} />
+          <StatTile label="Without 2FA yet" value={admins ? admins.filter((a) => !a.two_factor).length : "—"} />
         </div>
       </AdminPageHeader>
 
-      <AddAdminCard onAdded={refresh} />
+      <MyTwoFactorCard />
+
+      {canManage ? (
+        <AddAdminCard onAdded={refresh} />
+      ) : (
+        <p className="mb-6 rounded-2xl bg-sunken px-4 py-3 text-sm text-muted">Only a super admin can add, change or remove admins.</p>
+      )}
 
       {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
@@ -178,23 +260,34 @@ function AdminAdmins() {
                   </div>
                   <div className="text-sm text-muted">
                     {a.email || a.phone}
-                    <span className={"ml-2 rounded-full px-2 py-0.5 text-xs font-bold capitalize " + (a.level === "owner" ? "bg-brand-orange/15 text-brand-orange-dark" : "bg-sunken text-muted")}>
-                      {a.level}
+                    <span className={"ml-2 rounded-full px-2 py-0.5 text-xs font-bold " + (LEVEL_TONE[a.level] || LEVEL_TONE.support)}>
+                      {LEVEL_LABEL[a.level as AdminLevel] || a.level}
+                    </span>
+                    <span className={"ml-1.5 rounded-full px-2 py-0.5 text-xs font-bold " + (a.two_factor ? "bg-brand-green/10 text-brand-green" : "bg-amber-50 text-amber-700")}>
+                      {a.two_factor ? "2FA on" : "No 2FA yet"}
                     </span>
                   </div>
                   {note && <div className="mt-1 text-sm text-amber-700">{note}</div>}
                 </div>
-                {!isMe && !a.is_bootstrap && (
+                {canManage && !isMe && (
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Button
-                      variant="neutral"
-                      className="text-sm"
-                      busy={busyId === a.id}
-                      onClick={() => handleLevel(a)}
-                    >
-                      {a.level === "owner" ? "Make support" : "Make owner"}
-                    </Button>
-                    {confirmingId === a.id ? (
+                    {!a.is_bootstrap && (
+                      <select
+                        value={a.level}
+                        disabled={busyId === a.id}
+                        onChange={(e) => handleLevel(a, e.target.value as AdminLevel)}
+                        aria-label={`Level for ${a.email}`}
+                        className="min-h-[40px] rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink"
+                      >
+                        {LEVELS.map(([key]) => <option key={key} value={key}>{LEVEL_LABEL[key]}</option>)}
+                      </select>
+                    )}
+                    {a.two_factor && (
+                      <Button variant="neutral" className="text-sm" busy={busyId === a.id} onClick={() => handleReset(a)}>
+                        Reset 2FA
+                      </Button>
+                    )}
+                    {a.is_bootstrap ? null : confirmingId === a.id ? (
                       <div className="flex items-center gap-2">
                         <span className="text-sm text-muted">Remove admin access?</span>
                         <Button variant="neutral" onClick={() => setConfirmingId(null)} disabled={busyId === a.id} className="text-sm">

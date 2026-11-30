@@ -19,13 +19,44 @@ class AdminCreateIn(BaseModel):
     email: str = Field(..., examples=["ops@qyka.com"])
     full_name: str | None = Field(None, max_length=120)
     temporary_password: str = Field(..., min_length=_MIN_PASSWORD)
-    # Support by default: owner is the level that can touch money rules,
-    # other admins and the audit log, so it has to be asked for.
+    # Support by default: owner (everything but managing admins) and super
+    # (everything) have to be asked for.
     level: AdminLevel = AdminLevel.SUPPORT
 
 
 class AdminLevelIn(BaseModel):
     level: AdminLevel
+
+
+class AdminLoginOut(BaseModel):
+    """Either a finished sign-in (`access_token`), or the 2FA step still to do:
+    `two_factor` "code" (enter the app's code) or "setup" (add Qyka to an
+    authenticator app first, with `secret` / `otpauth_url`). Finish it at
+    POST /admin/login/verify with `challenge`. `recovery_codes` come back once,
+    when 2FA has just been set up."""
+
+    access_token: str | None = None
+    token_type: str = "bearer"
+    two_factor: str | None = None
+    challenge: str | None = None
+    secret: str | None = None
+    otpauth_url: str | None = None
+    recovery_codes: list[str] | None = None
+
+
+class AdminVerifyIn(BaseModel):
+    challenge: str
+    # The 6-digit code, or one of the recovery codes.
+    code: str = Field(..., min_length=6, max_length=20)
+
+
+class TwoFactorCodeIn(BaseModel):
+    code: str = Field(..., min_length=6, max_length=20)
+
+
+class TwoFactorDisableIn(BaseModel):
+    password: str = Field(..., min_length=1)
+    code: str = Field(..., min_length=6, max_length=20)
 
 
 class AdminPasswordChangeIn(BaseModel):

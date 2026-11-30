@@ -9,7 +9,7 @@ import CodeBoxes from '@/components/auth/CodeBoxes';
 import PhoneField from '@/components/auth/PhoneField';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import { Text } from '@/components/Text';
-import { api } from '@/lib/api';
+import { api, type HubPurpose } from '@/lib/api';
 import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
@@ -17,10 +17,13 @@ import { DEV_TOOLS } from '@/lib/devFlags';
 
 const ART = require('../../assets/illustrations/map-pin-storefront.webp');
 
-// The hub's sign-in: a one-time code is sent to the shopkeeper's phone or email, and verifying it signs them in. Hub accounts
-// are set up by Qyka, so there is no sign-up here. In development builds the server returns the code so it can be filled in.
+// The hub's door, two ways in. Sign in: a one-time code to the phone or email of someone who runs (or has applied to run) a
+// hub; the server refuses anyone else, so no stray accounts are made. Apply: anyone verifies their phone number the same
+// way, and lands on the registration. In development builds the server returns the code so it can be filled in.
 export default function SignIn() {
   const { acceptTokens } = useSession();
+  const [purpose, setPurpose] = useState<HubPurpose>('sign_in');
+  const applying = purpose === 'apply';
   const [identifier, setIdentifier] = useState('');
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'phone' | 'email'>('phone');
@@ -42,7 +45,7 @@ export default function SignIn() {
     setBusy(true);
     setError('');
     try {
-      const sent = await api.requestOtp(target);
+      const sent = await api.requestOtp(target, purpose);
       if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
         setCode(sent.dev_otp);
@@ -61,7 +64,7 @@ export default function SignIn() {
     setBusy(true);
     setError('');
     try {
-      const tokens = await api.verifyOtp(target, code, { device_label: deviceLabel() });
+      const tokens = await api.verifyOtp(target, code, purpose, { device_label: deviceLabel() });
       await acceptTokens(tokens);
     } catch (e) {
       setError((e as Error).message);
@@ -89,10 +92,14 @@ export default function SignIn() {
           <Animated.View entering={FadeInDown.delay(80).duration(450)} className="items-center gap-2">
             <Image source={ART} resizeMode="contain" style={{ width: 200, height: 150 }} />
             <Text className="text-sm font-semibold text-brand-orange-dark">Qyka Hub</Text>
-            <Text className="text-center text-[26px] font-extrabold leading-[32px] tracking-tight text-ink">{step === 'identify' ? "Let's open your hub" : 'Enter your code'}</Text>
+            <Text className="text-center text-[26px] font-extrabold leading-[32px] tracking-tight text-ink">
+              {step === 'code' ? 'Enter your code' : applying ? 'Apply to run a hub' : "Let's open your hub"}
+            </Text>
             <Text className="max-w-[300px] text-center text-base leading-6 text-muted">
               {step === 'identify'
-                ? mode === 'phone' ? "Enter your phone number and we'll text you a one-time code." : "Enter your email and we'll send you a one-time code."
+                ? applying
+                  ? "Start with your phone number. We'll text you a code to confirm it's yours."
+                  : mode === 'phone' ? "Enter your phone number and we'll text you a one-time code." : "Enter your email and we'll send you a one-time code."
                 : `We sent a 6-digit code to ${identifier.trim() ? (mode === 'phone' ? `+234 ${identifier}` : identifier.trim()) : 'you'}.`}
             </Text>
           </Animated.View>
@@ -114,15 +121,17 @@ export default function SignIn() {
                       textContentType="emailAddress"
                     />
                   )}
-                  <Pressable
-                    onPress={() => {
-                      setMode(mode === 'phone' ? 'email' : 'phone');
-                      setIdentifier('');
-                    }}
-                    hitSlop={8}
-                    className="self-end px-2">
-                    <Text className="text-sm font-bold text-brand-orange-dark">{mode === 'phone' ? 'Use email' : 'Use phone'}</Text>
-                  </Pressable>
+                  {applying ? null : (
+                    <Pressable
+                      onPress={() => {
+                        setMode(mode === 'phone' ? 'email' : 'phone');
+                        setIdentifier('');
+                      }}
+                      hitSlop={8}
+                      className="self-end px-2">
+                      <Text className="text-sm font-bold text-brand-orange-dark">{mode === 'phone' ? 'Use email' : 'Use phone'}</Text>
+                    </Pressable>
+                  )}
                 </View>
                 {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
                 <Button label="Continue" busy={busy} onPress={sendCode} />
@@ -135,7 +144,7 @@ export default function SignIn() {
                 <Button label="Verify" busy={busy} onPress={verify} />
                 <ResendCode
                   onResend={async () => {
-                    const sent = await api.requestOtp(target);
+                    const sent = await api.requestOtp(target, purpose);
                     setError('');
                     setCode(DEV_TOOLS && sent.dev_otp ? sent.dev_otp : '');
                     if (DEV_TOOLS && sent.dev_otp) setDevCode(sent.dev_otp);
@@ -146,7 +155,26 @@ export default function SignIn() {
           </Animated.View>
 
           <View className="items-center gap-1">
-            <Text className="max-w-[300px] text-center text-sm leading-5 text-muted">Use the phone number or email Qyka set your hub up with. Not a hub shopkeeper? Use the Qyka app instead.</Text>
+            {step === 'identify' ? (
+              <Pressable
+                onPress={() => {
+                  setPurpose(applying ? 'sign_in' : 'apply');
+                  setMode('phone');
+                  setIdentifier('');
+                  setError('');
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                className="mb-2 rounded-full border border-line bg-surface px-5 py-3 active:bg-sunken">
+                <Text className="text-sm text-muted">
+                  {applying ? 'Already run a hub? ' : 'New to Qyka Hub? '}
+                  <Text className="text-sm font-bold text-brand-orange-dark">{applying ? 'Sign in' : 'Apply to run a hub'}</Text>
+                </Text>
+              </Pressable>
+            ) : null}
+            <Text className="max-w-[300px] text-center text-sm leading-5 text-muted">
+              {applying ? 'To shop, or to work as an agent or rider, use the Qyka app instead.' : 'Use the phone number or email your hub is registered with.'}
+            </Text>
             <Text className="mt-4 max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
           </View>
         </ScrollView>

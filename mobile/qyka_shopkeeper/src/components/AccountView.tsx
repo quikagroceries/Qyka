@@ -10,6 +10,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import SignOutSheet from '@/components/SignOutSheet';
 import EmailReminder from '@/components/EmailReminder';
+import { useTabBarClearance } from '@/components/FloatingTabBar';
 import { Text } from '@/components/Text';
 import { Avatar, SafeAreaView } from '@/components/ui';
 import { LANGUAGES, useLanguage } from '@/lib/language';
@@ -61,6 +62,7 @@ function Row({ icon, label, value, onPress, right, first }: { icon: string[]; la
 
 // The shopkeeper's account page: who they are and their settings.
 export default function AccountView({ fallbackName }: { fallbackName: string }) {
+  const tabClearance = useTabBarClearance();
   const { user, signOut } = useSession();
   const suggestedEmail = useSuggestedEmail(user);
   const { language } = useLanguage();
@@ -76,7 +78,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
-      <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-5 px-5 pt-3" contentContainerStyle={{ paddingBottom: tabClearance }} showsVerticalScrollIndicator={false}>
         <PageHeader top="Your" accent="account" subtitle="Your details and settings" />
 
         <EmailReminder />

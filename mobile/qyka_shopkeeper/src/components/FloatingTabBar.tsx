@@ -62,3 +62,10 @@ export default function FloatingTabBar({ state, descriptors, emitter, navigateTo
     </View>
   );
 }
+
+/** Space a tab screen leaves at the end of its scroll, so its last item clears the floating bar and the phone's own
+ * navigation bar (three buttons or gesture line) under it. */
+export function useTabBarClearance(): number {
+  const safe = useSafeAreaInsets();
+  return Math.max(safe.bottom, 12) + 14 + 96;
+}

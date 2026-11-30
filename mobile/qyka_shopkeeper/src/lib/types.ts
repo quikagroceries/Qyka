@@ -3,11 +3,11 @@ export type Role = 'customer' | 'agent' | 'rider' | 'shopkeeper' | 'admin';
 /** One role a person holds: `active` means they may act in it now, `suspended` means it is paused by Qyka. */
 export type Grant = { role: Role; status: 'active' | 'suspended' };
 
-/** Where an agent or rider application stands. The form itself is never part of this. */
+/** Where an application stands (here: to run a hub). The form itself is never part of this. */
 export type ApplicationStatus = 'draft' | 'pending' | 'changes_requested' | 'approved' | 'rejected' | 'withdrawn';
 export type ApplicationSummary = {
   id: string;
-  kind: 'agent' | 'rider';
+  kind: 'agent' | 'rider' | 'shopkeeper';
   status: ApplicationStatus;
   /** What an admin asked for (changes requested) or why not (rejected). */
   review_note: string | null;

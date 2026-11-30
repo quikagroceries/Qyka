@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     # Admin sessions are deliberately short: the sign-in is re-asked after this
     # long, however busy the admin is (customers/agents keep the 24h token above).
     admin_token_expire_minutes: int = 60
+    # Every admin signs in with a code from an authenticator app as well as their password. An admin without
+    # it set up is walked through setting it up at their next sign-in.
+    admin_2fa_required: bool = True
 
     # Admin bootstrap — on every startup, ensures a single admin account
     # exists with this email/password (role=admin). Leave both unset if you

@@ -9,6 +9,7 @@ import ChangePasswordForm from "@/components/admin/ChangePasswordForm";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { api } from "@/lib/api";
 import { ADMIN_NAV } from "@/lib/nav";
+import { isOwnerOrAbove, isSuper } from "@/lib/adminLevel";
 
 function activeKeyFromPath(pathname) {
   if (pathname.startsWith("/admin/applications")) return "applications";
@@ -88,7 +89,7 @@ export default function AdminLayout({ children }: any) {
         <AdminShell
           // Support staff run operations; money rules, other admins and the
           // audit log are owner-only (the server enforces it too).
-          navItems={ADMIN_NAV.filter((i: any) => !i.ownerOnly || user?.admin_level === "owner")}
+          navItems={ADMIN_NAV.filter((i: any) => (!i.ownerOnly || isOwnerOrAbove(user)) && (!i.superOnly || isSuper(user)))}
           activeKey={activeKeyFromPath(pathname)}
           user={user}
           onLogout={handleLogout}

@@ -5,6 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import StatTiles from '@/components/StatTiles';
+import { useTabBarClearance } from '@/components/FloatingTabBar';
 import { Text } from '@/components/Text';
 import { Button, SafeAreaView } from '@/components/ui';
 import { clockTime, dayLabel, naira, shortId } from '@/lib/format';
@@ -19,6 +20,7 @@ export type LiveEarnings = { today: string; week: string; total: string; pending
  * order's fee. `unit` is what you're paid per (order, delivery...).
  */
 export default function EarningsView({ subtitle, unit = 'deliveries', live }: { subtitle: string; unit?: string; live: LiveEarnings }) {
+  const tabClearance = useTabBarClearance();
   const router = useRouter();
   const available = useAvailable();
   // One group per day, newest first, like a statement.
@@ -35,7 +37,7 @@ export default function EarningsView({ subtitle, unit = 'deliveries', live }: { 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
-      <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerClassName="gap-5 px-5 pt-3" contentContainerStyle={{ paddingBottom: tabClearance }} showsVerticalScrollIndicator={false}>
         <PageHeader top="Your" accent="earnings" subtitle={subtitle} art={require('../../assets/illustrations/earn-payout-moment.webp')} artSize={{ width: 132, height: 99 }} />
 
         <Animated.View entering={FadeInDown.delay(60).duration(450)} className="gap-4 rounded-3xl bg-brand-orange/20 p-5">

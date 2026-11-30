@@ -84,9 +84,10 @@ async def _staff_account(db: AsyncSession, *, phone: str, full_name: str, role: 
 async def create_hub(
     db: AsyncSession, *, full_name: str, phone: str, market_id: uuid.UUID, hub_name: str | None
 ) -> Hub:
-    """Set up a hub and its shopkeeper in one step. Shopkeepers are only ever
-    created this way - never by a public application - because a hub holds
-    other people's goods."""
+    """Set up a hub and its shopkeeper in one step, without an application
+    (owner only). Usually a hub comes from approving a shopkeeper's
+    application instead. Either way it isn't live until the shopkeeper
+    finishes the setup checklist in Qyka Hub."""
     market = (await db.execute(select(Market).where(Market.id == market_id))).scalar_one_or_none()
     if market is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Market not found")
@@ -127,6 +128,18 @@ async def replace_shopkeeper(
     await roles.revoke(db, user=old, role=UserRole.SHOPKEEPER)
     await roles.grant(db, user=old, role=UserRole.CUSTOMER)
     hub.user_id = new.id
+    # The new shopkeeper does their own setup (their photo, their bank) and gets their own invite.
+    hub.setup_completed_at = None
+    hub.invite_sent_at = None
+    await db.flush()
+    return hub
+
+
+async def mark_hub_invited(db: AsyncSession, *, hub_id: uuid.UUID) -> Hub:
+    hub = (await db.execute(select(Hub).where(Hub.id == hub_id))).scalar_one_or_none()
+    if hub is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Hub not found")
+    hub.invite_sent_at = datetime.now(timezone.utc)
     await db.flush()
     return hub
 

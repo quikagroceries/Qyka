@@ -6,6 +6,7 @@ import { errMsg } from "@/lib/hubUtils";
 import { useAuth } from "@/components/auth/AuthProvider";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import { isOwnerOrAbove } from "@/lib/adminLevel";
 
 type Panel = null | "edit" | "role" | "market";
 
@@ -16,7 +17,7 @@ const ROLE_LABEL: Record<string, string> = { agent: "agent", rider: "rider", sho
 // refused by the server while the person still holds work, and says why.
 export default function UserAdminActions({ detail, onChanged }: { detail: any; onChanged: () => void }) {
   const { user: me } = useAuth();
-  const isOwner = me?.admin_level === "owner";
+  const isOwner = isOwnerOrAbove(me);
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

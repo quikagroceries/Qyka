@@ -12,10 +12,13 @@ class UserRole(str, enum.Enum):
 
 
 class AdminLevel(str, enum.Enum):
-    """What an admin may do. OWNER can do everything, including money rules,
-    other admins and the audit log. SUPPORT runs day-to-day operations (orders,
-    people, hubs) but can't touch money settings or who else is an admin."""
+    """What an admin may do. SUPER is above everyone: the only level that adds,
+    promotes, demotes or removes admins (and resets their 2FA); the account in
+    BOOTSTRAP_ADMIN_EMAIL is always one. OWNER can do everything else, money
+    rules and the audit log included. SUPPORT runs day-to-day operations
+    (orders, people, hubs) but can't touch money settings."""
 
+    SUPER = "super"
     OWNER = "owner"
     SUPPORT = "support"
 
@@ -75,6 +78,7 @@ class KycPurpose(str, enum.Enum):
     DRIVERS_LICENCE = "drivers_licence"
     VEHICLE_PAPERS = "vehicle_papers"
     VEHICLE_PHOTO = "vehicle_photo"
+    STALL_PHOTO = "stall_photo"   # a hub applicant's stall, front and inside
 
 
 class ApplicationKind(str, enum.Enum):

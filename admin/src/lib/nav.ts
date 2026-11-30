@@ -57,6 +57,7 @@ export const ADMIN_NAV = [
   { key: "pay", label: "Delivery pay", icon: "send", href: "/admin/pay", ownerOnly: true, group: "Finance" },
   { key: "company", label: "Company", icon: "chart", href: "/admin/company", ownerOnly: true, group: "Finance" },
   { key: "analytics", label: "Analytics", icon: "trending", href: "/admin/analytics", group: "Finance" },
+  // Owners see the admins (read-only); only a super admin can change them (see AdminAdmins).
   { key: "admins", label: "Admins", icon: "shield", href: "/admin/admins", ownerOnly: true, group: "Administration" },
   { key: "audit", label: "Audit log", icon: "clock", href: "/admin/audit", ownerOnly: true, group: "Administration" },
   { key: "platform", label: "Platform", icon: "star", href: "/admin/platform", ownerOnly: true, group: "Administration" },

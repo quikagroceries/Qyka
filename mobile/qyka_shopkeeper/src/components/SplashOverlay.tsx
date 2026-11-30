@@ -6,7 +6,8 @@ import Tagline from '@/components/splash/Tagline';
 
 const MIN_MS = 3900;
 const FADE_MS = 400;
-const CANVAS = '#F0ECE0';
+// Peach, where the Qyka app's splash is cream: the two apps are told apart from the first frame.
+const CANVAS = '#EE9A5A';
 
 // Runs in JS so it also shows in Expo Go (the native splash only exists in a built app).
 export default function SplashOverlay({ ready, onDone }: { ready: boolean; onDone: () => void }) {

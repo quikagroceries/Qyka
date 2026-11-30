@@ -30,7 +30,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F0ECE0",
+          "backgroundColor": "#EE9A5A",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180
         }
@@ -39,14 +39,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Qyka Hub uses your photos so you can set your profile picture.",
-          "cameraPermission": "Qyka Hub uses your camera to photograph goods at hand-over, and for your profile picture."
+          "photosPermission": "Qyka Hub uses your photos so you can add your ID and proof of address when you apply, and set your profile picture.",
+          "cameraPermission": "Qyka Hub uses your camera to take your selfie and photos of your stall when you apply, to photograph goods at hand-over, and for your profile picture."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Qyka Hub uses your location to prove a photo of the goods was taken at your hub."
+          "locationWhenInUsePermission": "Qyka Hub uses your location to prove your stall photos and hand-over photos were taken at your stall."
         }
       ],
       "expo-secure-store",

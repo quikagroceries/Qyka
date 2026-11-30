@@ -100,7 +100,7 @@ function EmailSection() {
     setBusy(true);
     setError('');
     try {
-      const sent = await api.requestOtp(e, 'email');
+      const sent = await api.requestOtp(e, undefined, 'email');
       setTyped(e);
       if (DEV_TOOLS && sent.dev_otp) {
         setDevCode(sent.dev_otp);
@@ -163,9 +163,14 @@ function Form({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void 
 
   const changePhoto = async (source: 'camera' | 'library') => {
     setPicking(true);
-    const uri = await pickPhoto(source, { front: true });
+    setError('');
+    try {
+      const uri = await pickPhoto(source, { front: true });
+      if (uri) setAvatar(uri);
+    } catch (e) {
+      setError((e as Error).message);
+    }
     setPicking(false);
-    if (uri) setAvatar(uri);
   };
 
   const save = async () => {

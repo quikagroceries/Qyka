@@ -6,7 +6,7 @@ import { errMsg } from "@/lib/hubUtils";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import { APPLICATIONS_CHANGED } from "@/components/admin/shell/AdminShell";
 import { Field, Fields, Notice, Panel, Pill } from "@/components/admin/kit";
-import { APPLICATION_KIND, APPLICATION_STATUS, VEHICLE, dateTime, documentTitle, shortDate } from "@/components/admin/applicationMeta";
+import { APPLICATION_KIND, APPLICATION_STATUS, VEHICLE, dateTime, documentTitle, shortDate, STALL_YEARS } from "@/components/admin/applicationMeta";
 import GuarantorPanel from "@/components/admin/GuarantorPanel";
 import Button from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
@@ -93,11 +93,16 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
   const app = detail.application;
   const f = detail.form;
   const isAgent = app.kind === "agent";
+  const isRider = app.kind === "rider";
+  const isHub = app.kind === "shopkeeper";
   const marketName = (mid?: string | null) => markets.find((m) => m.id === mid)?.name || "";
   const docs: any[] = detail.documents || [];
   const docOf = (label: string) => docs.find((d) => d.label === label);
   const vehiclePhotos = docs.filter((d) => d.label.startsWith("vehicle_photo:"));
-  const mainDocs = docs.filter((d) => !d.label.startsWith("vehicle_photo:"));
+  const stallPhotos = docs.filter((d) => d.label.startsWith("stall_photo:"));
+  const mainDocs = docs.filter((d) => !d.label.startsWith("vehicle_photo:") && !d.label.startsWith("stall_photo:"));
+  // The middle agreement differs by job: how an order is bought, delivered, or kept at a hub.
+  const middleTerm = isAgent ? { label: "Orders and payment", on: f?.agreements?.payment } : isHub ? { label: "Looking after orders", on: f?.agreements?.custody } : { label: "How a delivery works", on: f?.agreements?.job };
   const st = APPLICATION_STATUS[app.status] || { label: app.status, tone: "neutral" as const };
   const pending = app.status === "pending";
   const reasonRequired = action === "changes" || !!f;
@@ -120,9 +125,10 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
         { ok: guarantors.length >= 2 && guarantors.every((g) => g.name && g.phone), label: "Two guarantors with names and numbers" },
         { ok: guarantors.length >= 2 && guarantors.every((_, i) => !!docOf(`guarantor_${i + 1}_address_proof`)), label: "Both guarantors' proof of address" },
         { ok: !!detail.guarantor_checks?.all_confirmed, label: "Both guarantors confirmed by phone" },
-        { ok: !!(f.agreements?.engagement && f.agreements?.conduct && (isAgent ? f.agreements?.payment : f.agreements?.job)), label: "All agreements accepted" },
+        { ok: !!(f.agreements?.engagement && f.agreements?.conduct && middleTerm.on), label: "All agreements accepted" },
         { ok: !!f.signature?.name, label: "Signed" },
-        ...(!isAgent ? [{ ok: vehiclePhotos.length > 0, label: "Vehicle photographed" }] : []),
+        ...(isRider ? [{ ok: vehiclePhotos.length > 0, label: "Vehicle photographed" }] : []),
+        ...(isHub ? [{ ok: stallPhotos.length >= 2, label: "Stall photographed (front and inside)" }] : []),
       ]
     : [];
 
@@ -144,9 +150,9 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
               <Fields>
                 <Field label="Name" value={app.full_name} />
                 <Field label="Phone" value={app.phone} phone />
-                <Field label={isAgent ? "Market" : "Hub market"} value={marketName(app.market_id)} />
-                {!isAgent && <Field label="Area" value={app.area} />}
-                {!isAgent && <Field label="Vehicle" value={app.vehicle} />}
+                <Field label={isAgent ? "Market" : isHub ? "Stall market" : "Hub market"} value={marketName(app.market_id)} />
+                {isRider && <Field label="Area" value={app.area} />}
+                {isRider && <Field label="Vehicle" value={app.vehicle} />}
                 <Field label="Their note" value={app.note} wide />
               </Fields>
             </Panel>
@@ -161,7 +167,7 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
                   <Field label="Email" value={f.email} />
                   <Field label="NIN" value={f.nin} mono />
                   <Field label="Home address" value={f.address} wide />
-                  <Field label={isAgent ? "Market they will shop" : "Hub they will collect from"} value={marketName(f.market_id)} />
+                  <Field label={isAgent ? "Market they will shop" : isHub ? "Market their stall is in" : "Hub they will collect from"} value={marketName(f.market_id)} />
                 </Fields>
               </Panel>
 
@@ -188,7 +194,26 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
                 ))}
               </div>
 
-              {!isAgent && (
+              {isHub && (
+                <>
+                  <Panel title="Stall" description="Approving makes this stall a hub under this name. It takes no drop-offs until the shopkeeper finishes setup in Qyka Hub.">
+                    <Fields>
+                      <Field label="Stall name" value={f.stall?.name} />
+                      <Field label="Sells" value={f.stall?.goods} />
+                      <Field label="Where in the market" value={f.stall?.location} wide />
+                      <Field label="Trading there" value={STALL_YEARS[f.stall?.years] || f.stall?.years} />
+                      <Field label="Where orders would wait" value={f.stall?.storage} wide />
+                    </Fields>
+                  </Panel>
+                  {stallPhotos.length > 0 && (
+                    <Panel title={`Stall photos (${stallPhotos.length})`} description="Taken live at the stall with the camera.">
+                      <div className="grid grid-cols-2 gap-3">{stallPhotos.map((d) => <Doc key={d.id} doc={d} />)}</div>
+                    </Panel>
+                  )}
+                </>
+              )}
+
+              {isRider && (
                 <>
                   <div className="grid gap-6 xl:grid-cols-2">
                     <Panel title="Vehicle">
@@ -225,7 +250,7 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
               <Panel title="Agreements and signature">
                 <Fields>
                   <Field label="Nature of engagement" value={<Agreed on={f.agreements?.engagement} />} />
-                  <Field label={isAgent ? "Orders and payment" : "How a delivery works"} value={<Agreed on={isAgent ? f.agreements?.payment : f.agreements?.job} />} />
+                  <Field label={middleTerm.label} value={<Agreed on={middleTerm.on} />} />
                   <Field label="What they must not do" value={<Agreed on={f.agreements?.conduct} />} />
                   <Field label="Signed by" value={f.signature?.name} />
                   <Field label="Date signed" value={f.signature?.date} />

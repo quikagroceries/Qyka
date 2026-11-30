@@ -120,6 +120,13 @@ export const api = {
   // backend/app/admin/routes.py::admin_login.
   adminLogin: (email: string, password: string) =>
     request("/admin/login", { method: "POST", body: { email, password } }),
+  /** Step two of an admin sign-in: the authenticator app's code (or a recovery code) for the challenge from adminLogin. */
+  adminVerify: (challenge: string, code: string) =>
+    request("/admin/login/verify", { method: "POST", body: { challenge, code } }),
+  myTwoFactor: () => request("/admin/me/2fa"),
+  newRecoveryCodes: (code: string) => request("/admin/me/2fa/recovery-codes", { method: "POST", body: { code } }),
+  /** Super admins only: switch off someone's 2FA (lost phone); they set it up again at next sign-in. */
+  resetAdminTwoFactor: (userId: string) => request(`/admin/admins/${userId}/reset-2fa`, { method: "POST" }),
   myOrders: () => request("/orders/mine"),
 
   me: () => request("/auth/me").then(normalizeMe),
@@ -312,7 +319,7 @@ export const api = {
   getAnalytics: (days) =>
     request(`/admin/analytics${days ? `?days=${days}` : ""}`),
   listAdmins: () => request("/admin/admins"),
-  setAdminLevel: (userId: string, level: "owner" | "support") =>
+  setAdminLevel: (userId: string, level: "super" | "owner" | "support") =>
     request(`/admin/admins/${userId}`, { method: "PATCH", body: { level } }),
   getAuditLog: (params: { action?: string; adminId?: string; limit?: number; offset?: number } = {}) => {
     const q = new URLSearchParams();
@@ -341,7 +348,7 @@ export const api = {
   getSystemStatus: () => request("/admin/system"),
   // What the background worker has been doing (owners only): each job, its last run, and whether it is overdue.
   getBackgroundJobs: () => request("/admin/jobs"),
-  addAdmin: (body: { email: string; full_name?: string; temporary_password: string; level?: "owner" | "support" }) =>
+  addAdmin: (body: { email: string; full_name?: string; temporary_password: string; level?: "super" | "owner" | "support" }) =>
     request("/admin/admins", { method: "POST", body }),
   removeAdmin: (userId) => request(`/admin/admins/${userId}`, { method: "DELETE" }),
   changeAdminPassword: (current_password: string, new_password: string) =>
@@ -367,6 +374,8 @@ export const api = {
     request(`/admin/riders/${riderId}/link-account`, { method: "POST" }),
   // Hubs, delivery pay, and unsticking a rider claim.
   listHubs: () => request("/admin/hubs"),
+  /** Notes that our team sent the WhatsApp invite to Qyka Hub (the page opens WhatsApp itself). */
+  markHubInvited: (hubId: string) => request(`/admin/hubs/${hubId}/invite-sent`, { method: "POST" }),
   createHub: (body: { full_name: string; phone: string; market_id: string; hub_name?: string }) =>
     request("/admin/hubs", { method: "POST", body }),
   replaceShopkeeper: (hubId: string, body: { full_name: string; phone: string }) =>

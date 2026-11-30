@@ -34,6 +34,8 @@ def _no_otp_resend_cooldown(monkeypatch):
     monkeypatch.setattr(settings, "cloudinary_api_key", "")
     monkeypatch.setattr(settings, "cloudinary_api_secret", "")
     monkeypatch.setattr(settings, "web_refresh_cookie", False)
+    # Admin sign-in tests that aren't about 2FA use the password alone (tests/test_admin_two_factor.py turns it on).
+    monkeypatch.setattr(settings, "admin_2fa_required", False)
 
 
 @pytest.fixture(autouse=True)
@@ -185,7 +187,9 @@ async def make_hub(client, db_session_factory, market_id, phone="+2348055500001"
     async with db_session_factory() as s:
         user = (await s.execute(select(User).where(User.phone == phone))).scalar_one()
         await set_role(s, user, UserRole.SHOPKEEPER)
-        hub = Hub(market_id=market_id, user_id=user.id, name="Test Hub")
+        # An established hub: set up and taking drop-offs.
+        from datetime import datetime, timezone
+        hub = Hub(market_id=market_id, user_id=user.id, name="Test Hub", setup_completed_at=datetime.now(timezone.utc))
         s.add(hub)
         await s.commit()
         hub_id = hub.id

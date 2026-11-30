@@ -1,5 +1,6 @@
 'use client';
 
+import Link from "next/link";
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { usePolling } from "@/lib/usePolling";
@@ -13,22 +14,65 @@ import EmptyState from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 import { usePageSearch } from "@/components/layout/PageSearchContext";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
-import ApplicationCard from "@/components/admin/ApplicationCard";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { isOwnerOrAbove } from "@/lib/adminLevel";
 
 // The roster changes slowly; paused while the tab is hidden (usePolling).
 const POLL_MS = 20000;
 
-function StatusPill({ active }: { active: boolean }) {
+// Where the WhatsApp invite sends a new shopkeeper to download Qyka Hub (the store listing). Left out of the message until set.
+const HUB_APP_URL = process.env.NEXT_PUBLIC_HUB_APP_URL || "";
+
+const day = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "");
+
+/** Live (taking drop-offs), waiting for the shopkeeper's setup in Qyka Hub, or switched off by us. */
+function StatusPill({ hub }: { hub: any }) {
+  const [label, tone] = !hub.is_active
+    ? ["Switched off", "bg-amber-50 text-amber-700"]
+    : !hub.setup_completed_at
+      ? ["Waiting for setup", "bg-brand-orange/15 text-brand-orange-dark"]
+      : ["Live", "bg-brand-green/10 text-brand-green"];
+  return <span className={"rounded-full px-2 py-0.5 text-xs font-bold " + tone}>{label}</span>;
+}
+
+/** The invite, written for WhatsApp: the app to download, the number to sign in with, and what happens next. */
+function inviteLink(hub: any): string {
+  const first = String(hub.shopkeeper_name || "").trim().split(/\s+/)[0];
+  const text = [
+    `Hello${first ? " " + first : ""}, welcome to Qyka!`,
+    `Your hub, ${hub.name}${hub.market_name ? ` in ${hub.market_name}` : ""}, is approved.`,
+    HUB_APP_URL ? `Download the Qyka Hub app here: ${HUB_APP_URL}` : "Download the Qyka Hub app.",
+    `Sign in with this number (${hub.shopkeeper_phone}), finish the short setup, and your hub starts taking orders.`,
+    "- The Qyka team",
+  ].join("\n\n");
+  const to = String(hub.shopkeeper_phone || "").replace(/\D/g, "");
+  return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
+}
+
+function InviteButton({ hub, onSent }: { hub: any; onSent: () => Promise<void> | void }) {
+  const [error, setError] = useState("");
+  if (!hub.shopkeeper_phone) return null;
   return (
-    <span
-      className={
-        "rounded-full px-2 py-0.5 text-xs font-bold " +
-        (active ? "bg-brand-green/10 text-brand-green" : "bg-amber-50 text-amber-700")
-      }
-    >
-      {active ? "Active" : "Switched off"}
-    </span>
+    <div className="flex flex-col gap-1">
+      <Button
+        className="text-sm"
+        variant={hub.invite_sent_at ? "neutral" : "primary"}
+        onClick={async () => {
+          setError("");
+          // Opened straight from the click (a pop-up blocker allows that), then noted.
+          window.open(inviteLink(hub), "_blank", "noopener");
+          try {
+            await api.markHubInvited(hub.id);
+            await onSent();
+          } catch (e) {
+            setError(errMsg(e));
+          }
+        }}
+      >
+        {hub.invite_sent_at ? "Send the invite again" : "Send WhatsApp invite"}
+      </Button>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
   );
 }
 
@@ -49,7 +93,8 @@ function ChangeShopkeeper({ hub, onDone }: { hub: any; onDone: () => Promise<voi
   return (
     <div className="mt-1 w-full space-y-2 rounded-2xl bg-sunken p-3">
       <p className="text-sm text-muted">
-        The new person signs in with a code sent to their phone. The current shopkeeper becomes an ordinary customer.
+        The new person signs in to Qyka Hub with a code sent to their phone and does the setup again (their photo, their
+        bank), so the hub stops taking drop-offs until they have. The current shopkeeper becomes an ordinary customer.
         This is refused while orders are sitting in the hub.
       </p>
       <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New shopkeeper's name" />
@@ -113,7 +158,7 @@ function AddHubCard({ markets, onAdded }: { markets: any[]; onAdded: () => Promi
       <SectionHeader
         icon="plus"
         title="Add a hub"
-        subtitle="Set up the hub and its shopkeeper together. Shopkeepers are only ever added here - there's no public application, because a hub holds other people's goods."
+        subtitle="For someone already vetted in person: sets up the hub and its shopkeeper without an application. Everyone else applies in the Qyka Hub app (ID, stall photos, two guarantors). Either way the hub only goes live once the shopkeeper finishes setup."
         className="mb-4"
       />
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -136,9 +181,10 @@ function AddHubCard({ markets, onAdded }: { markets: any[]; onAdded: () => Promi
       </form>
       {added && (
         <div className="mt-4 rounded-2xl bg-brand-green/10 p-4 text-sm text-ink">
-          <p className="font-semibold">{added.name} is ready.</p>
+          <p className="font-semibold">{added.name} is created.</p>
           <p className="mt-1 text-muted">
-            Tell {added.shopkeeper_name || "the shopkeeper"} to sign in to Qyka with {added.shopkeeper_phone} - they&apos;ll get a code by SMS and land on their hub.
+            Send {added.shopkeeper_name || "the shopkeeper"} the WhatsApp invite from their hub below. They sign in to Qyka Hub with {added.shopkeeper_phone} and
+            finish the setup; the hub goes live then.
           </p>
         </div>
       )}
@@ -148,7 +194,7 @@ function AddHubCard({ markets, onAdded }: { markets: any[]; onAdded: () => Promi
 
 function HubCard({ hub, busy, onToggle, onRename, multiple, onChanged }: any) {
   const { user: me } = useAuth();
-  const isOwner = me?.admin_level === "owner";
+  const isOwner = isOwnerOrAbove(me);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(hub.name);
 
@@ -178,7 +224,7 @@ function HubCard({ hub, busy, onToggle, onRename, multiple, onChanged }: any) {
           )}
           <p className="text-sm text-muted">{hub.market_name || "Unknown market"}</p>
         </div>
-        <StatusPill active={hub.is_active} />
+        <StatusPill hub={hub} />
       </div>
 
       <dl className="grid grid-cols-2 gap-2 text-sm">
@@ -196,6 +242,16 @@ function HubCard({ hub, busy, onToggle, onRename, multiple, onChanged }: any) {
           <dd className="font-semibold text-ink">{hub.orders_at_hub}</dd>
         </div>
       </dl>
+
+      {!hub.setup_completed_at && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-sunken p-3">
+          <p className="text-sm text-muted">
+            {hub.invite_sent_at ? `Invite sent ${day(hub.invite_sent_at)}. ` : "Not invited yet. "}
+            Takes no drop-offs until the shopkeeper finishes setup in Qyka Hub (photo, bank, how a hub works).
+          </p>
+          <InviteButton hub={hub} onSent={onChanged} />
+        </div>
+      )}
 
       {multiple && (
         <p className="text-xs text-faint">This market has several hubs - agents choose by name, so keep them distinct.</p>
@@ -227,7 +283,7 @@ export default function AdminHubs() {
   const [error, setError] = useState("");
   const search = usePageSearch("Search hubs…");
   const { user: me } = useAuth();
-  const isOwnerPage = me?.admin_level === "owner";
+  const isOwnerPage = isOwnerOrAbove(me);
 
   async function refresh() {
     try {
@@ -262,12 +318,6 @@ export default function AdminHubs() {
   }
 
   const marketName = (id: string) => markets.find((m) => m.id === id)?.name;
-  const decide = (id: string, decision: "approve" | "reject") =>
-    run(
-      id,
-      () => (decision === "approve" ? api.approveAgentApplication(id) : api.rejectAgentApplication(id)),
-      `Could not ${decision}.`,
-    );
   const toggle = (hub: any) =>
     run(hub.id, () => api.updateHub(hub.id, { is_active: !hub.is_active }), "Could not update this hub.");
   const rename = (hub: any, name: string) =>
@@ -285,12 +335,12 @@ export default function AdminHubs() {
         icon="pin"
         section="People"
         title="Hubs"
-        description="A hub is a drop-off point in a market run by a shopkeeper you set up: agents leave bought goods there and the shopkeeper hands them to a rider."
+        description="A hub is a stall in a market where agents leave bought goods and the shopkeeper hands them to a rider. Shopkeepers apply in the Qyka Hub app; approving one creates their hub."
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile label="Pending applications" value={applications?.length ?? "—"} />
           <StatTile label="Hubs" value={hubs?.length ?? "—"} />
-          <StatTile label="Active" value={hubs ? hubs.filter((h) => h.is_active).length : "—"} tone="green" />
+          <StatTile label="Live" value={hubs ? hubs.filter((h) => h.is_live).length : "—"} tone="green" />
           <StatTile label="Orders at hubs" value={hubs ? hubs.reduce((n, h) => n + h.orders_at_hub, 0) : "—"} />
         </div>
       </AdminPageHeader>
@@ -299,19 +349,30 @@ export default function AdminHubs() {
 
       {isOwnerPage && <AddHubCard markets={markets} onAdded={refresh} />}
 
-      {/* Shopkeepers can no longer apply publicly; this only shows any that
-          were already waiting from before that changed. */}
+      {/* Each is reviewed on its own page: documents, stall photos, and the guarantor calls approval needs. */}
       {applications && applications.length > 0 && (
         <div className="mb-8">
           <SectionHeader
             icon="flag"
-            title="Applications from before"
-            subtitle="Approve or reject these; no new ones can come in."
+            title="Waiting for review"
+            subtitle="Shopkeepers who applied in Qyka Hub. Open one to check it, call the guarantors, and decide."
             className="mb-3"
           />
           <div className="space-y-2">
             {applications.map((a2) => (
-              <ApplicationCard key={a2.id} app={a2} place={marketName(a2.market_id)} busy={busyId === a2.id} onDecide={decide} />
+              <Link
+                key={a2.id}
+                href={`/admin/applications/${a2.id}`}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3 transition-colors hover:bg-sunken"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-ink">{a2.area || a2.full_name || a2.phone}</p>
+                  <p className="truncate text-sm text-muted">
+                    {[a2.area ? a2.full_name : null, marketName(a2.market_id), a2.phone].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-semibold text-brand-orange-dark">Review →</span>
+              </Link>
             ))}
           </div>
         </div>
@@ -321,7 +382,7 @@ export default function AdminHubs() {
       {hubs === null ? (
         <div className="space-y-2">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
       ) : hubs.length === 0 ? (
-        <EmptyState icon="pin" title="No hubs yet" subtitle="Approve a shopkeeper application to create the first one." />
+        <EmptyState icon="pin" title="No hubs yet" subtitle="Approve a shopkeeper's application to create the first one." />
       ) : visible.length === 0 ? (
         <EmptyState icon="search" title="No matches" subtitle="No hub matches that search." />
       ) : (

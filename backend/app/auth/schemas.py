@@ -10,6 +10,10 @@ from app.core.media import require_our_image_url
 OtpChannel = Literal["sms", "whatsapp", "voice", "email"]
 
 
+HubApp = Literal["hub"]
+HubPurpose = Literal["sign_in", "apply"]
+
+
 class RequestOtpIn(BaseModel):
     # Either a phone number or an email — see auth/service.py::normalize_identifier
     # for how the two are told apart.
@@ -17,6 +21,11 @@ class RequestOtpIn(BaseModel):
     # Only meaningful when `identifier` is a phone — an email identifier is
     # always delivered by email regardless of what's sent here.
     channel: OtpChannel | None = Field(default=None, examples=["sms"])
+    # Sent by the Qyka Hub app. "hub" + "sign_in" only reaches numbers that run
+    # (or have applied to run) a hub; "hub" + "apply" is how a new applicant
+    # verifies their phone. See routes._hub_gate.
+    app: HubApp | None = None
+    purpose: HubPurpose | None = None
 
 
 class RequestOtpOut(BaseModel):
@@ -47,6 +56,9 @@ class VerifyOtpIn(BaseModel):
     role: UserRole | None = Field(default=None, examples=["agent"])
     # "iPhone 13 · Qyka 1.2.0", shown in the signed-in devices list.
     device_label: str | None = Field(default=None, max_length=120)
+    # Same meaning as on RequestOtpIn: the Hub app never creates an account on sign-in.
+    app: HubApp | None = None
+    purpose: HubPurpose | None = None
 
 
 class SetActiveRoleIn(BaseModel):

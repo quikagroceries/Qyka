@@ -13,7 +13,7 @@ from app.delivery.schemas import EarningsOut
 from app.hubs import service
 from app.hubs.models import Hub
 from app.orders.models import Order
-from app.hubs.schemas import HandoverIn, HubOrderOut, HubOut, ReceiveIn
+from app.hubs.schemas import HandoverIn, HubOrderOut, HubOut, HubSetupIn, HubSetupOut, ReceiveIn
 
 router = APIRouter()
 
@@ -24,10 +24,10 @@ async def list_hubs(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[Hub]:
-    """Active hubs in a market - what an agent picks from when dropping off
+    """Live hubs in a market (switched on and set up) - what an agent picks from when dropping off
     in a market that has more than one."""
     result = await db.execute(
-        select(Hub).where(Hub.market_id == market_id, Hub.is_active.is_(True)).order_by(Hub.name)
+        select(Hub).where(Hub.market_id == market_id, Hub.live()).order_by(Hub.name)
     )
     return list(result.scalars().all())
 
@@ -39,6 +39,26 @@ async def my_hub(
 ) -> Hub:
     """The signed-in shopkeeper's hub."""
     return await service.hub_for_shopkeeper(db, user)
+
+
+@router.get("/me/setup", response_model=HubSetupOut)
+async def my_setup(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role(UserRole.SHOPKEEPER)),
+) -> dict:
+    """Where the new shopkeeper is on the setup checklist."""
+    return await service.setup_status(db, user)
+
+
+@router.post("/me/setup", response_model=HubSetupOut)
+async def complete_setup(
+    body: HubSetupIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role(UserRole.SHOPKEEPER)),
+) -> dict:
+    """Finish the checklist: the hub goes live (starts taking drop-offs).
+    Refused, naming what's missing, until the photo and bank are in place."""
+    return await service.complete_setup(db, user, understood=body.understood)
 
 
 @router.get("/orders", response_model=list[HubOrderOut])

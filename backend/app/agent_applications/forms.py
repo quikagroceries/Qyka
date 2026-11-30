@@ -1,4 +1,4 @@
-"""The registration form an agent or rider fills in, and the rules for sending it in.
+"""The registration form an agent, rider or hub shopkeeper fills in, and the rules for sending it in.
 
 Two stages, deliberately different:
 
@@ -11,7 +11,8 @@ Two stages, deliberately different:
 Photos are never in the form as links. Each is the id of a kyc_uploads row
 (see app/kyc): private, owned by the applicant, and confirmed as uploaded.
 Keep the vehicle photo lists below in step with ANGLES in
-mobile .../RiderRegistration.tsx.
+mobile .../RiderRegistration.tsx, and STALL_ANGLES with
+mobile/qyka_shopkeeper .../HubRegistration.tsx.
 """
 
 import re
@@ -44,6 +45,7 @@ class AgreementsIn(_Loose):
     engagement: bool | None = None
     payment: bool | None = None   # agents: orders and payment
     job: bool | None = None       # riders: how a delivery works
+    custody: bool | None = None   # shopkeepers: keeping other people's goods
     conduct: bool | None = None
 
 
@@ -69,6 +71,17 @@ class VehicleIn(_Loose):
     photos: dict[str, str] = Field(default_factory=dict, max_length=20)
 
 
+class StallIn(_Loose):
+    """Shopkeepers only: the stall that would become the hub."""
+    name: str | None = Field(default=None, max_length=SHORT)
+    goods: str | None = Field(default=None, max_length=SHORT)       # what they sell
+    location: str | None = Field(default=None, max_length=LONG)     # where in the market: line, section, landmark
+    years: str | None = Field(default=None, max_length=20)          # how long they've traded there
+    storage: str | None = Field(default=None, max_length=LONG)      # where orders would wait, kept safe and dry
+    # angle name -> upload id
+    photos: dict[str, str] = Field(default_factory=dict, max_length=10)
+
+
 class BankIn(_Loose):
     bank_code: str | None = Field(default=None, max_length=20)
     bank_name: str | None = Field(default=None, max_length=SHORT)
@@ -88,7 +101,7 @@ class FormIn(_Loose):
     nin: str | None = Field(default=None, max_length=20)
     id_document: str | None = Field(default=None, max_length=40)
     selfie: str | None = Field(default=None, max_length=40)
-    market_id: str | None = Field(default=None, max_length=40)   # agent's market / rider's hub market
+    market_id: str | None = Field(default=None, max_length=40)   # agent's market / rider's hub market / shopkeeper's stall market
     guarantors: list[GuarantorIn] = Field(default_factory=list, max_length=2)
     agreements: AgreementsIn = Field(default_factory=AgreementsIn)
     signature: SignatureIn = Field(default_factory=SignatureIn)
@@ -97,6 +110,8 @@ class FormIn(_Loose):
     vehicle: VehicleIn = Field(default_factory=VehicleIn)
     areas: str | None = Field(default=None, max_length=LONG)
     bank: BankIn = Field(default_factory=BankIn)
+    # shopkeeper only
+    stall: StallIn = Field(default_factory=StallIn)
 
     @model_validator(mode="after")
     def _two_guarantor_slots(self):
@@ -124,6 +139,9 @@ ANGLES: dict[str, list[str]] = {
     "keke": _BASE + ["frontLeft", "backRight", "plate", "cabin", "driver"],
     "bicycle": _BASE + ["carrier"],
 }
+# The stall photos a hub applicant takes (must match the Qyka Hub app's list).
+STALL_ANGLES = ["front", "inside"]
+YEARS = {"<1", "1-3", "3-5", "5+"}
 
 
 def ng_phone(value: str | None) -> str | None:
@@ -174,6 +192,7 @@ def upload_ids(form: FormIn) -> list[uuid.UUID]:
     and fail validation later)."""
     raw = [form.address_proof, form.id_document, form.selfie, form.vehicle.licence_photo, form.vehicle.papers_photo]
     raw += [g.address_proof for g in form.guarantors] + list(form.vehicle.photos.values())
+    raw += list(form.stall.photos.values())
     out = []
     for r in raw:
         try:
@@ -223,8 +242,11 @@ def validate_for_submit(
             raise ValueError
         uuid.UUID(form.market_id)
     except ValueError:
-        e["market_id"] = ("Choose the market you'll shop in" if kind is ApplicationKind.AGENT
-                          else "Choose the hub you'll collect from")
+        e["market_id"] = {
+            ApplicationKind.AGENT: "Choose the market you'll shop in",
+            ApplicationKind.RIDER: "Choose the hub you'll collect from",
+            ApplicationKind.SHOPKEEPER: "Choose the market your stall is in",
+        }[kind]
 
     # Guarantors: two different people, neither is the applicant.
     g_phones = [ng_phone(g.phone) for g in form.guarantors]
@@ -250,7 +272,11 @@ def validate_for_submit(
             e[f"g{i}_phone"] = "This is your own number. Use your guarantor's"
 
     # Terms: each accepted on its own.
-    agreements = ("engagement", "job", "conduct") if kind is ApplicationKind.RIDER else ("engagement", "payment", "conduct")
+    agreements = {
+        ApplicationKind.AGENT: ("engagement", "payment", "conduct"),
+        ApplicationKind.RIDER: ("engagement", "job", "conduct"),
+        ApplicationKind.SHOPKEEPER: ("engagement", "custody", "conduct"),
+    }[kind]
     for name in agreements:
         if not getattr(form.agreements, name):
             e[f"agree_{name}"] = "Please accept to continue"
@@ -269,7 +295,30 @@ def validate_for_submit(
 
     if kind is ApplicationKind.RIDER:
         _validate_rider_extras(e, form, uploads, owner)
+    if kind is ApplicationKind.SHOPKEEPER:
+        _validate_stall(e, form, uploads, owner)
     return e
+
+
+def _validate_stall(e: dict, form: FormIn, uploads: dict, owner: uuid.UUID) -> None:
+    req = "Required"
+    st = form.stall
+    if not st.name:
+        e["stall_name"] = "What's your stall or shop called? (Your own name is fine)"
+    if not st.goods:
+        e["stall_goods"] = "Tell us what you sell"
+    if not st.location:
+        e["stall_location"] = "Tell us where your stall is in the market"
+    if st.years not in YEARS:
+        e["stall_years"] = "Choose how long you've traded there"
+    if not st.storage:
+        e["stall_storage"] = req
+    for angle in STALL_ANGLES:
+        bad: dict = {}
+        _upload(bad, angle, st.photos.get(angle), KycPurpose.STALL_PHOTO, uploads, owner, "x")
+        if bad:
+            e["stall_photos"] = "Take a photo of the front of your stall and one inside"
+            break
 
 
 def _validate_rider_extras(e: dict, form: FormIn, uploads: dict, owner: uuid.UUID) -> None:
@@ -331,6 +380,6 @@ def summary_fields(kind: ApplicationKind, form: FormIn) -> dict:
         "full_name": form.full_name or None,
         "phone": ng_phone(form.phone),
         "market_id": market,
-        "area": (form.areas or None) if kind is ApplicationKind.RIDER else None,
+        "area": (form.areas or None) if kind is ApplicationKind.RIDER else (form.stall.name or None) if kind is ApplicationKind.SHOPKEEPER else None,
         "vehicle": form.vehicle.type if kind is ApplicationKind.RIDER else None,
     }

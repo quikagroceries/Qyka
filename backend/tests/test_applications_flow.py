@@ -113,13 +113,6 @@ async def test_starting_creates_a_draft_and_starting_again_returns_the_same_one(
 
 
 @pytest.mark.asyncio
-async def test_shopkeepers_cannot_apply(client):
-    h = await _sign_in(client)
-    r = await client.post("/agent-applications", headers=h, json={"kind": "shopkeeper"})
-    assert r.status_code == 422 and "Hubs are set up by Qyka" in r.json()["detail"]
-
-
-@pytest.mark.asyncio
 async def test_you_cannot_apply_for_a_role_you_already_hold_or_clash_with(client, db_session_factory):
     h = await _sign_in(client)
     async with db_session_factory() as s:

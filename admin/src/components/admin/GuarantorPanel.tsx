@@ -72,7 +72,7 @@ export default function GuarantorPanel({
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-muted">
             <li>&ldquo;Hello, I&apos;m calling from Qyka. Am I speaking with {guarantor?.name || "the guarantor"}?&rdquo;</li>
             <li>&ldquo;Do you know {who}? How do you know them, and for how long?&rdquo;</li>
-            <li>&ldquo;{who} has named you as a guarantor for working with us as {kind === "rider" ? "a rider" : "an agent"}. Are you happy to stand for them?&rdquo;</li>
+            <li>&ldquo;{who} has named you as a guarantor for {kind === "shopkeeper" ? "running a Qyka hub from their stall, where customers' orders are kept" : `working with us as ${kind === "rider" ? "a rider" : "an agent"}`}. Are you happy to stand for them?&rdquo;</li>
             <li>&ldquo;Can you confirm your own address for us?&rdquo; (compare with the form)</li>
             <li>Do not read out their ID number, documents or other details. Thank them and end the call.</li>
           </ol>

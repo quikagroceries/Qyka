@@ -68,13 +68,10 @@ async def start(
 ) -> tuple[AgentApplication, bool]:
     """Begin (or resume) an application as a DRAFT the app fills in and the
     server keeps. Idempotent: someone with an open application of this kind
-    gets that one back (created=False), so a flaky sign-in can retry safely."""
-    if kind is ApplicationKind.SHOPKEEPER:
-        # Hubs hold other people's goods, so shopkeepers are set up by an admin.
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Hubs are set up by Qyka - get in touch and we'll arrange one",
-        )
+    gets that one back (created=False), so a flaky sign-in can retry safely.
+    Shopkeepers apply this way too, from the Qyka Hub app: a hub holds other
+    people's goods, so the full form (ID, stall, two guarantors) is the only
+    way in."""
     role = _ROLE_FOR_KIND[kind]
     existing = await _open_application(db, user.id, kind)
     if existing is not None:
@@ -219,6 +216,7 @@ async def admin_detail(db: AsyncSession, *, application_id: uuid.UUID) -> dict:
         ("guarantor_2_address_proof", form.guarantors[1].address_proof),
         ("licence_photo", form.vehicle.licence_photo), ("papers_photo", form.vehicle.papers_photo),
     ] + [(f"vehicle_photo:{angle}", ref) for angle, ref in form.vehicle.photos.items()]
+    labelled += [(f"stall_photo:{angle}", ref) for angle, ref in form.stall.photos.items()]
     ids = []
     for _, ref in labelled:
         try:
@@ -272,11 +270,12 @@ async def apply_public(
     no account. Keyed on the (normalized) phone: that's who approval turns
     into an agent, and who the admin calls."""
     if kind is ApplicationKind.SHOPKEEPER:
-        # Hubs hold other people's goods, so shopkeepers are set up by an
-        # admin (Admin > Hubs > Add a hub), never by applying.
+        # A hub holds other people's goods: shopkeepers fill in the full form
+        # (ID, stall photos, two guarantors) in the Qyka Hub app, never this
+        # one-step website form.
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "Hubs are set up by Qyka - get in touch and we'll arrange one",
+            "To run a Qyka hub, apply in the Qyka Hub app",
         )
     phone = normalize_phone(phone)
     if not _PHONE_RE.fullmatch(phone):
@@ -421,7 +420,7 @@ async def approve(
             status.HTTP_409_CONFLICT, "Application has already been reviewed"
         )
     # A full registration needs both guarantors confirmed by phone (older one-step and website applications have none).
-    if application.form_encrypted and application.kind in (ApplicationKind.AGENT, ApplicationKind.RIDER):
+    if application.form_encrypted:
         await guarantors.require_confirmed(
             db, application_id=application.id, form=read_form(application), override_reason=override_reason, admin=admin,
         )
@@ -452,11 +451,15 @@ async def approve(
         )).scalar_one_or_none()
         if market is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Market not found")
+        if (await db.execute(select(Hub).where(Hub.user_id == user.id))).scalar_one_or_none() is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "That person already runs a hub")
+        stall = read_form(application).stall.name if application.form_encrypted else None
         await roles.grant(db, user=user, role=UserRole.SHOPKEEPER, by=admin, application_id=application.id)
+        # Not live yet: the shopkeeper finishes the setup checklist in Qyka Hub first (Hub.setup_completed_at).
         db.add(Hub(
             market_id=market.id,
             user_id=user.id,
-            name=f"{market.name} Hub",
+            name=(stall or f"{market.name} Hub")[:120],
         ))
     application.status = ApplicationStatus.APPROVED
     application.reviewed_by = admin.id
@@ -465,9 +468,18 @@ async def approve(
     await db.flush()
     await notif_service.send(
         db, user_id=user.id, kind="application_approved",
-        message=f"You're approved! Your {application.kind.value} account is ready - open Qyka to get started.",
+        message=(
+            "You're approved! Open Qyka Hub to set up your hub - it starts taking orders once that's done."
+            if application.kind is ApplicationKind.SHOPKEEPER
+            else f"You're approved! Your {application.kind.value} account is ready - open Qyka to get started."
+        ),
     )
     return application
+
+
+def _app_name(application: AgentApplication) -> str:
+    """Where the applicant follows their registration: hubs have their own app."""
+    return "Qyka Hub" if application.kind is ApplicationKind.SHOPKEEPER else "Qyka"
 
 
 def _need_reason(note: str | None, what: str) -> str:
@@ -493,7 +505,7 @@ async def request_changes(
     await db.flush()
     await notif_service.send(
         db, user_id=application.user_id, kind="application_changes_requested",
-        message="We need a couple of changes to your registration. Open Qyka to see what to fix.",
+        message=f"We need a couple of changes to your registration. Open {_app_name(application)} to see what to fix.",
     )
     return application
 
@@ -517,7 +529,7 @@ async def reject(
     if application.user_id is not None:
         await notif_service.send(
             db, user_id=application.user_id, kind="application_rejected",
-            message="We couldn't approve your registration this time. Open Qyka to see why.",
+            message=f"We couldn't approve your registration this time. Open {_app_name(application)} to see why.",
         )
     return application
 

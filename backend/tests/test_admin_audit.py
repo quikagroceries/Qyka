@@ -21,6 +21,10 @@ async def _owner(client, db_session_factory, email="owner@qyka.com"):
     return {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, email)}"}
 
 
+async def _super(client, db_session_factory, email="super@qyka.com"):
+    return {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, email, AdminLevel.SUPER)}"}
+
+
 async def _support(client, db_session_factory, email="support@qyka.com"):
     async with db_session_factory() as s:
         await add_user(s, UserRole.ADMIN, customer=False, email=email, password_hash=hash_password(_ADMIN_PASSWORD),
@@ -140,7 +144,7 @@ async def test_support_can_run_operations_but_not_money_or_admins(client, db_ses
         ("post", f"/admin/orders/{uuid.uuid4()}/cancel", {"refund_amount": "0", "note": "x"}),
     ):
         r = await getattr(client, method)(path, headers=support_h, **({"json": body} if body else {}))
-        assert r.status_code == 403 and "owner" in r.text.lower(), (path, r.status_code, r.text)
+        assert r.status_code == 403 and ("owner" in r.text.lower() or "super admin" in r.text.lower()), (path, r.status_code, r.text)
 
 
 @pytest.mark.asyncio
@@ -168,30 +172,42 @@ async def test_owner_reads_the_audit_log_with_filters(client, db_session_factory
 
 @pytest.mark.asyncio
 async def test_admin_levels_are_managed_safely(client, db_session_factory):
-    owner_h = await _owner(client, db_session_factory)
-    me = (await client.get("/auth/me", headers=owner_h)).json()["id"]
+    super_h = await _super(client, db_session_factory)
+    me = (await client.get("/auth/me", headers=super_h)).json()["id"]
 
-    r = await client.post("/admin/admins", headers=owner_h,
+    r = await client.post("/admin/admins", headers=super_h,
                           json={"email": "new@qyka.com", "temporary_password": "longenough1"})
     assert r.status_code == 201 and r.json()["level"] == "support"        # least privilege by default
     support_id = r.json()["id"]
-    r = await client.post("/admin/admins", headers=owner_h,
-                          json={"email": "boss@qyka.com", "temporary_password": "longenough1", "level": "owner"})
-    owner2_id = r.json()["id"]
-    assert r.json()["level"] == "owner"
+    r = await client.post("/admin/admins", headers=super_h,
+                          json={"email": "boss@qyka.com", "temporary_password": "longenough1", "level": "super"})
+    super2_id = r.json()["id"]
+    assert r.json()["level"] == "super"
 
-    # Promote, then you can't change your own level or remove the last owner.
-    assert (await client.patch(f"/admin/admins/{support_id}", headers=owner_h, json={"level": "owner"})).json()["level"] == "owner"
-    assert (await client.patch(f"/admin/admins/{me}", headers=owner_h, json={"level": "support"})).status_code == 400
-    assert (await client.patch(f"/admin/admins/{support_id}", headers=owner_h, json={"level": "support"})).status_code == 200
-    assert (await client.patch(f"/admin/admins/{owner2_id}", headers=owner_h, json={"level": "support"})).status_code == 200
-    # Only one owner left (me): nobody may remove or demote them.
+    # Promote, then you can't change your own level or remove the last super admin.
+    assert (await client.patch(f"/admin/admins/{support_id}", headers=super_h, json={"level": "owner"})).json()["level"] == "owner"
+    assert (await client.patch(f"/admin/admins/{me}", headers=super_h, json={"level": "support"})).status_code == 400
+    assert (await client.patch(f"/admin/admins/{super2_id}", headers=super_h, json={"level": "owner"})).status_code == 200
+    # Only one super admin left (me): nobody may remove or demote them.
     async with db_session_factory() as s:
-        all_owners = [u for u in (await s.execute(admin_service.admin_accounts())).scalars() if u.admin_level is AdminLevel.OWNER]
-    assert len(all_owners) == 1
-    r = await client.patch(f"/admin/admins/{owner2_id}", headers=owner_h, json={"level": "owner"})
-    assert r.status_code == 200
-    assert (await client.delete(f"/admin/admins/{support_id}", headers=owner_h)).status_code == 204
+        supers = [u for u in (await s.execute(admin_service.admin_accounts())).scalars() if u.admin_level is AdminLevel.SUPER]
+    assert len(supers) == 1
+    assert (await client.delete(f"/admin/admins/{support_id}", headers=super_h)).status_code == 204
 
     actions = [e.action for e in await _entries(db_session_factory)]
     assert {"admins.create", "admins.set_level", "admins.remove"} <= set(actions)
+
+
+@pytest.mark.asyncio
+async def test_owners_do_everything_except_manage_admins(client, db_session_factory):
+    owner_h = await _owner(client, db_session_factory)
+    # Money rules and the audit log: yes.
+    assert (await client.put("/admin/fees", headers=owner_h, json={"rider_fee": "900", "hub_fee": "400"})).status_code == 200
+    assert (await client.get("/admin/audit", headers=owner_h)).status_code == 200
+    # Seeing the admins: yes. Adding, changing or removing them: only a super admin.
+    admins = (await client.get("/admin/admins", headers=owner_h)).json()
+    r = await client.post("/admin/admins", headers=owner_h, json={"email": "x@qyka.com", "temporary_password": "longenough1"})
+    assert r.status_code == 403 and "super admin" in r.text
+    other = admins[0]["id"]
+    assert (await client.patch(f"/admin/admins/{other}", headers=owner_h, json={"level": "super"})).status_code == 403
+    assert (await client.delete(f"/admin/admins/{other}", headers=owner_h)).status_code == 403

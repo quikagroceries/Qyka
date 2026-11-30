@@ -28,13 +28,13 @@ async def _login(client, phone, role=None):
     return r.json()["access_token"]
 
 
-async def _login_admin(client, db_session_factory, email):
+async def _login_admin(client, db_session_factory, email, level=AdminLevel.OWNER):
     """Admins sign in with email+password only, never phone/OTP - seed the
     account directly, the same way bootstrap_admin would in a real deploy."""
     async with db_session_factory() as s:
         await add_user(
             s, UserRole.ADMIN, customer=False, email=email,
-            password_hash=hash_password(_ADMIN_PASSWORD), admin_level=AdminLevel.OWNER,
+            password_hash=hash_password(_ADMIN_PASSWORD), admin_level=level,
             status=UserStatus.ACTIVE, is_email_verified=True,
         )
         await s.commit()
@@ -465,7 +465,7 @@ async def test_admin_analytics_is_admin_only(client):
 
 @pytest.mark.asyncio
 async def test_admin_adds_admin_who_must_change_temporary_password(client, db_session_factory):
-    admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com')}"}
+    admin_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com', AdminLevel.SUPER)}"}
 
     r = await client.post("/admin/admins", headers=admin_h, json={
         "email": " Ops@Qyka.com ", "full_name": "Ops Lead", "temporary_password": "temp-pass-123",
@@ -513,8 +513,8 @@ async def test_admin_removes_admin_but_not_self_or_bootstrap_owner(client, db_se
     from app.core.config import settings
 
     monkeypatch.setattr(settings, "bootstrap_admin_email", "owner@qyka.com")
-    owner_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com')}"}
-    other_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'second@qyka.com')}"}
+    owner_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'owner@qyka.com', AdminLevel.SUPER)}"}
+    other_h = {"Authorization": f"Bearer {await _login_admin(client, db_session_factory, 'second@qyka.com', AdminLevel.SUPER)}"}
 
     admins = (await client.get("/admin/admins", headers=owner_h)).json()
     ids = {a["email"]: a["id"] for a in admins}
@@ -523,7 +523,7 @@ async def test_admin_removes_admin_but_not_self_or_bootstrap_owner(client, db_se
     r = await client.delete(f"/admin/admins/{ids['owner@qyka.com']}", headers=owner_h)
     assert r.status_code == 400  # self
     r = await client.delete(f"/admin/admins/{ids['owner@qyka.com']}", headers=other_h)
-    assert r.status_code == 400  # bootstrap owner
+    assert r.status_code == 400  # the bootstrap account, even for another super admin
 
     r = await client.delete(f"/admin/admins/{ids['second@qyka.com']}", headers=owner_h)
     assert r.status_code == 204, r.text

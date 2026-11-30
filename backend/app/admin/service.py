@@ -12,6 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.admin import two_factor
 from app.auth.models import RoleGrant, User
 from app.core.config import settings
 from app.platform_settings import service as platform
@@ -42,7 +43,7 @@ async def bootstrap_admin(db: AsyncSession, email: str | None, password: str | N
             email=email,
             password_hash=hash_password(password),
             active_role=UserRole.ADMIN,
-            admin_level=AdminLevel.OWNER,
+            admin_level=AdminLevel.SUPER,
             status=UserStatus.ACTIVE,
             is_email_verified=True,
             basket_cap_kobo=await platform.default_basket_cap_kobo(db),
@@ -57,7 +58,7 @@ async def bootstrap_admin(db: AsyncSession, email: str | None, password: str | N
         for other in await roles.held_roles(db, user.id) - {UserRole.ADMIN}:
             await roles.revoke(db, user=user, role=other)
         await roles.grant(db, user=user, role=UserRole.ADMIN)
-        user.admin_level = AdminLevel.OWNER
+        user.admin_level = AdminLevel.SUPER
         user.password_hash = hash_password(password)
         user.must_change_password = False
     await db.commit()
@@ -89,6 +90,7 @@ def _admin_out(user: User) -> dict:
         "has_password": user.password_hash is not None,
         "is_bootstrap": _is_bootstrap_admin(user),
         "level": (user.admin_level or AdminLevel.SUPPORT).value,
+        "two_factor": user.totp_enabled_at is not None,
         "created_at": user.created_at.isoformat() if user.created_at else None,
     }
 
@@ -137,29 +139,41 @@ async def create_admin(
     return _admin_out(user)
 
 
-async def _owner_count(db: AsyncSession) -> int:
+async def _super_count(db: AsyncSession) -> int:
     admins = (await db.execute(admin_accounts())).scalars().all()
-    return sum(1 for a in admins if a.admin_level is AdminLevel.OWNER)
+    return sum(1 for a in admins if a.admin_level is AdminLevel.SUPER)
 
 
 async def set_admin_level(
     db: AsyncSession, *, user_id: uuid.UUID, level: AdminLevel, actor: User
 ) -> dict:
-    """Promote support to owner or demote an owner. You can't change your own
-    level (nobody should be able to quietly demote themselves out of
-    accountability, or promote themselves), and the last owner can't go."""
+    """Move an admin between super, owner and support (a super admin's call).
+    You can't change your own level (nobody should be able to quietly demote
+    themselves out of accountability, or promote themselves), and the last
+    super admin can't go."""
     user = await _get_user(db, user_id)
     if not await roles.has_active(db, user, UserRole.ADMIN):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Admin not found")
     if user.id == actor.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You can't change your own level")
-    if _is_bootstrap_admin(user) and level is not AdminLevel.OWNER:
+    if _is_bootstrap_admin(user) and level is not AdminLevel.SUPER:
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "The account from BOOTSTRAP_ADMIN_EMAIL is always an owner"
+            status.HTTP_400_BAD_REQUEST, "The account from BOOTSTRAP_ADMIN_EMAIL is always a super admin"
         )
-    if user.admin_level is AdminLevel.OWNER and level is not AdminLevel.OWNER and await _owner_count(db) <= 1:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must always be at least one owner")
+    if user.admin_level is AdminLevel.SUPER and level is not AdminLevel.SUPER and await _super_count(db) <= 1:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must always be at least one super admin")
     user.admin_level = level
+    await db.flush()
+    return _admin_out(user)
+
+
+async def reset_admin_two_factor(db: AsyncSession, *, user_id: uuid.UUID, actor: User) -> dict:
+    user = await _get_user(db, user_id)
+    if not await roles.has_active(db, user, UserRole.ADMIN):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Admin not found")
+    if user.id == actor.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Use one of your recovery codes to sign in instead")
+    two_factor.reset(user)
     await db.flush()
     return _admin_out(user)
 
@@ -178,13 +192,14 @@ async def remove_admin(db: AsyncSession, *, user_id: uuid.UUID, actor: User) -> 
             status.HTTP_400_BAD_REQUEST,
             "This is the owner account from the server's BOOTSTRAP_ADMIN_EMAIL - change it there instead",
         )
-    if user.admin_level is AdminLevel.OWNER and await _owner_count(db) <= 1:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must always be at least one owner")
+    if user.admin_level is AdminLevel.SUPER and await _super_count(db) <= 1:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There must always be at least one super admin")
     await roles.revoke(db, user=user, role=UserRole.ADMIN)
     await roles.grant(db, user=user, role=UserRole.CUSTOMER)
     user.admin_level = None
     user.password_hash = None
     user.must_change_password = False
+    two_factor.reset(user)
     await db.flush()
 
 
@@ -760,6 +775,10 @@ async def list_hubs(db: AsyncSession) -> list[dict]:
             "shopkeeper_name": user.full_name if user else None,
             "shopkeeper_phone": user.phone if user else None,
             "orders_at_hub": counts.get(hub.id, 0),
+            # The shopkeeper's setup checklist in Qyka Hub: a hub takes no drop-offs until it's done.
+            "setup_completed_at": hub.setup_completed_at.isoformat() if hub.setup_completed_at else None,
+            "invite_sent_at": hub.invite_sent_at.isoformat() if hub.invite_sent_at else None,
+            "is_live": hub.is_active and hub.setup_completed_at is not None,
             "created_at": hub.created_at.isoformat() if hub.created_at else None,
         }
         for hub, market, user in rows

@@ -326,11 +326,11 @@ export type PayoutSummary = {
   account: PayoutAccount | null;
 };
 export type Payout = { id: string; amount: string; status: 'pending_review' | 'processing' | 'paid' | 'failed' | 'rejected' | string; bank_name: string; account_number: string; account_name: string; hold_reason: string | null; created_at: string; paid_at: string | null };
-export type Hub = { id: string; market_id: string; name: string; is_active: boolean };
+export type Hub = { id: string; market_id: string; name: string; is_active: boolean; setup_completed_at?: string | null };
 export type SessionInfo = { id: string; device_label: string | null; client: string; created_at: string; last_used_at: string; current: boolean };
 
 /** What a private identity photo is for. */
-export type KycPurpose = 'id_document' | 'selfie' | 'address_proof' | 'guarantor_address_proof' | 'drivers_licence' | 'vehicle_papers' | 'vehicle_photo';
+export type KycPurpose = 'id_document' | 'selfie' | 'address_proof' | 'guarantor_address_proof' | 'stall_photo';
 /** Signed parameters for sending a photo straight to Cloudinary as a private asset ("unsigned" is the development fallback). */
 export type KycUploadStart =
   | { id: string; mode: 'unsigned' }
@@ -349,22 +349,27 @@ export type ServerForm = {
   selfie?: string | null;
   market_id?: string | null;
   guarantors?: ServerGuarantor[];
-  agreements?: { engagement?: boolean | null; payment?: boolean | null; job?: boolean | null; conduct?: boolean | null };
+  agreements?: { engagement?: boolean | null; custody?: boolean | null; conduct?: boolean | null };
   signature?: { name?: string | null; date?: string | null; agree_all?: boolean | null };
-  emergency_contact?: { name?: string | null; phone?: string | null; relationship?: string | null };
-  vehicle?: { type?: string | null; plate?: string | null; licence_number?: string | null; licence_photo?: string | null; papers_photo?: string | null; photos?: Record<string, string> };
-  areas?: string | null;
-  bank?: { bank_code?: string | null; bank_name?: string | null; account_number?: string | null; account_name?: string | null };
+  /** The stall that would become the hub. Photos map an angle ('front', 'inside') to a private upload id. */
+  stall?: { name?: string | null; goods?: string | null; location?: string | null; years?: string | null; storage?: string | null; photos?: Record<string, string> };
 };
+
+/** The setup checklist a newly approved shopkeeper works through before the hub takes drop-offs. */
+export type HubSetup = { hub_name: string; market_name: string; photo: boolean; bank: boolean; done: boolean; setup_completed_at: string | null };
+/** Signing in to an existing hub (or a registration in progress), or proving a phone number to apply. */
+export type HubPurpose = 'sign_in' | 'apply';
 
 export const api = {
   uploadImage,
   uploadKycPhoto,
   // `identifier` is a phone number (+234…) or an email; the backend tells them apart.
-  requestOtp: (identifier: string, channel?: OtpChannel) => request<OtpSent>('/auth/request-otp', { method: 'POST', body: { identifier, ...(channel ? { channel } : {}) } }),
-  // A new account is always a customer; becoming an agent or rider is an application (see startApplication).
-  verifyOtp: (identifier: string, code: string, extra: { full_name?: string; device_label?: string } = {}) =>
-    request<Tokens & { session_id?: string }>('/auth/verify-otp', { method: 'POST', body: { identifier, code, ...extra } }),
+  // Every code this app asks for says it's the Hub app: signing in only reaches people who run (or applied to run) a hub;
+  // 'apply' is how a new applicant proves their number. Email codes for an attached address (linkEmail) carry no purpose.
+  requestOtp: (identifier: string, purpose?: HubPurpose, channel?: OtpChannel) =>
+    request<OtpSent>('/auth/request-otp', { method: 'POST', body: { identifier, ...(purpose ? { app: 'hub', purpose } : {}), ...(channel ? { channel } : {}) } }),
+  verifyOtp: (identifier: string, code: string, purpose: HubPurpose, extra: { device_label?: string } = {}) =>
+    request<Tokens & { session_id?: string }>('/auth/verify-otp', { method: 'POST', body: { identifier, code, app: 'hub', purpose, ...extra } }),
   logout: () => request<null>('/auth/logout', { method: 'POST' }),
   logoutEverywhere: () => request<null>('/auth/logout-all', { method: 'POST' }),
   mySessions: () => request<SessionInfo[]>('/auth/sessions'),
@@ -372,9 +377,9 @@ export const api = {
   /** Switch which app is open (customer view, agent view...). Needs an active role for it; for an agent this is the on-duty switch. */
   setActiveRole: (role: Role) => request<ServerUser>('/auth/me/active-role', { method: 'PUT', body: { role } }),
 
-  // --- Agent and rider applications ---
+  // --- Applying to run a hub ---
   /** Opens a draft application, or hands back the one already open (so it is safe to call again). */
-  startApplication: (kind: 'agent' | 'rider', marketId?: string) =>
+  startApplication: (kind: 'shopkeeper', marketId?: string) =>
     request<ApplicationSummary>('/agent-applications', { method: 'POST', body: { kind, ...(marketId ? { market_id: marketId } : {}) } }),
   /** Whether our team has confirmed each of the applicant's guarantors by phone (statuses only). */
   guarantorStatus: (id: string) => request<{ guarantors: { slot: number; status: 'to_call' | 'confirmed' | 'declined' | 'unreachable'; attempts: number }[]; all_confirmed: boolean }>(`/agent-applications/${id}/guarantors`),
@@ -441,6 +446,9 @@ export const api = {
 
   // --- The hub (a shopkeeper's side): goods dropped by agents, checked in, and handed to riders ---
   getMyHub: () => request<Hub>('/hubs/me'),
+  getHubSetup: () => request<HubSetup>('/hubs/me/setup'),
+  /** Finishes the checklist and the hub goes live. Refused (with `fields` naming what's left) until the photo and bank are in. */
+  completeHubSetup: () => request<HubSetup>('/hubs/me/setup', { method: 'POST', body: { understood: true } }),
   getHubOrders: () => request<HubOrder[]>('/hubs/orders'),
   // `received_item_ids` are the items seen in the bag; anything bought but not listed is recorded as missing and needs a note.
   receiveHubOrder: (id: string, body: { received_item_ids: string[]; note?: string; photos?: string[] }) => request<HubOrder>(`/hubs/orders/${id}/receive`, { method: 'POST', body }),

@@ -215,6 +215,8 @@ services:
         value: k19bfqog
       - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
         value: quika_chat
+      - key: NEXT_PUBLIC_HUB_APP_URL  # Qyka Hub's store link, put in the WhatsApp invite (optional)
+        sync: false
 
   # A daily encrypted copy of the database, stored OUTSIDE Render (see docs/runbook.md, "Backups").
   - type: cron
@@ -336,3 +338,5 @@ services:
         value: k19bfqog
       - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
         value: quika_chat
+      - key: NEXT_PUBLIC_HUB_APP_URL  # Qyka Hub's store link, put in the WhatsApp invite (optional)
+        sync: false

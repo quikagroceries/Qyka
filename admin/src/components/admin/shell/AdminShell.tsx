@@ -7,6 +7,7 @@ import SearchField from "@/components/ui/SearchField";
 import { PageSearchProvider, usePageSearchContext } from "@/components/layout/PageSearchContext";
 import { api } from "@/lib/api";
 import { usePolling } from "@/lib/usePolling";
+import { LEVEL_LABEL, type AdminLevel } from "@/lib/adminLevel";
 
 /** Fired by any admin page after it changes an application, so the sidebar count updates at once. */
 export const APPLICATIONS_CHANGED = "admin:applications-changed";
@@ -44,7 +45,7 @@ function SidebarBody({
     }
     return out;
   }, [items]);
-  const isOwner = user?.admin_level === "owner";
+  const levelLabel = LEVEL_LABEL[(user?.admin_level as AdminLevel) || "support"] || "Support";
 
   return (
     <div className="flex h-full flex-col">
@@ -97,7 +98,7 @@ function SidebarBody({
           </span>
           <div className="min-w-0 flex-1 leading-tight">
             <p className="truncate text-[13px] font-semibold text-ink">{user?.full_name || user?.email || "Admin"}</p>
-            <p className="text-[11px] text-faint">{isOwner ? "Owner" : "Support"}</p>
+            <p className="text-[11px] text-faint">{levelLabel}</p>
           </div>
           <button
             type="button"

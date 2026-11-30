@@ -56,6 +56,16 @@ class User(Base):
     # Only meaningful for role ADMIN. NULL on an admin is treated as SUPPORT
     # (least privilege) - every way of creating an admin sets it explicitly.
     admin_level: Mapped[AdminLevel | None] = mapped_column(Enum(AdminLevel), nullable=True)
+    # Admin two-factor sign-in (an authenticator app; see app/admin/two_factor.py). The secret is
+    # encrypted at rest; it is pending (set, not yet enabled) until the first code from the app is right.
+    totp_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # JSON list of sha256 hashes of the unused one-time recovery codes.
+    totp_recovery: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The last 30-second step a code was accepted for: the same code can't be used twice.
+    totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    totp_failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    totp_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Verification
     is_phone_verified: Mapped[bool] = mapped_column(Boolean, default=False)
