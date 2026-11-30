@@ -48,30 +48,36 @@ function AddAdminCard({ onAdded }) {
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<any>(null);
   const [level, setLevel] = useState<AdminLevel>("support");
+  // The email already has a Qyka account: ask before turning that account into the admin.
+  const [existing, setExisting] = useState(false);
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function add(convert: boolean) {
     setError(""); setBusy(true);
     try {
-      const admin = await api.addAdmin({ email, full_name: name || undefined, temporary_password: password, level });
-      setAdded({ email: admin.email, password, level: admin.level });
-      setEmail(""); setName(""); setPassword(generatePassword());
+      const admin = await api.addAdmin({ email, full_name: name || undefined, temporary_password: password, level, ...(convert ? { convert_existing: true } : {}) });
+      setAdded({ email: admin.email, password, level: admin.level, converted: convert });
+      setEmail(""); setName(""); setPassword(generatePassword()); setExisting(false);
       onAdded();
     } catch (err: any) {
-      setError(
-        err.message.startsWith("409") ? (err.message.includes("already an admin") ? "That email is already an admin." : "That email already belongs to a customer or agent account - use a different one.")
-        : "Could not add the admin. (" + err.message + ")"
-      );
+      const msg = String(err.message || "");
+      if (msg.startsWith("409") && msg.includes("non-admin account")) setExisting(true);
+      else if (msg.startsWith("409") && msg.includes("already an admin")) setError("That email is already an admin. Change their level in the list below instead.");
+      else setError(errMsg(err) || "Could not add the admin.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault();
+    void add(false);
   }
 
   return (
     <Card className="mb-6">
       <SectionHeader icon="plus" title="Add an admin" subtitle="They'll sign in with this email and the temporary password, then set their own password and two-factor sign-in." className="mb-4" />
       <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2">
-        <Input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <Input type="email" placeholder="Email" value={email} onChange={(e) => { setEmail(e.target.value); setExisting(false); }} required />
         <Input placeholder="Full name (optional)" value={name} onChange={(e) => setName(e.target.value)} />
         <div className="flex gap-2 sm:col-span-2">
           <Input value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required
@@ -98,13 +104,28 @@ function AddAdminCard({ onAdded }) {
           </div>
         </div>
         {error && <p className="text-sm text-red-600 sm:col-span-2">{error}</p>}
-        <div className="sm:col-span-2">
-          <Button type="submit" busy={busy}>Add admin</Button>
-        </div>
+        {existing ? (
+          <div className="space-y-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-sm text-ink sm:col-span-2">
+            <p className="font-semibold">{email} already uses the Qyka app. Turn that account into {level === "super" ? "a super admin" : level === "owner" ? "an owner" : "a support admin"}?</p>
+            <ul className="list-disc space-y-1 pl-5 text-muted">
+              <li>They&apos;re signed out of the Qyka app on every phone, and that account stops being a customer account. Their past orders stay on record.</li>
+              <li>They sign in here with the temporary password, choose their own, and set up two-factor sign-in.</li>
+              <li>It won&apos;t go through while they still work as an agent, rider or shopkeeper, have an order in progress, or have money in their wallet.</li>
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" busy={busy} onClick={() => void add(true)}>Turn it into an admin account</Button>
+              <Button type="button" variant="neutral" onClick={() => setExisting(false)} disabled={busy}>Use a different email</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="sm:col-span-2">
+            <Button type="submit" busy={busy}>Add admin</Button>
+          </div>
+        )}
       </form>
       {added && (
         <div className="mt-4 rounded-2xl bg-brand-green/10 p-4 text-sm text-ink">
-          <p className="font-semibold">{added.email} is now {added.level === "super" ? "a super admin" : added.level === "owner" ? "an owner" : "a support admin"}.</p>
+          <p className="font-semibold">{added.email} is now {added.level === "super" ? "a super admin" : added.level === "owner" ? "an owner" : "a support admin"}{added.converted ? " (their app account was turned into an admin account and signed out)" : ""}.</p>
           <p className="mt-1 text-muted">Send them this temporary password privately - it won&apos;t be shown again:</p>
           <p className="mt-2 select-all break-all font-mono text-base">{added.password}</p>
         </div>

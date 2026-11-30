@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin import two_factor
@@ -104,23 +104,26 @@ async def list_admins(db: AsyncSession) -> list[dict]:
 
 async def create_admin(
     db: AsyncSession, *, email: str, full_name: str | None, temporary_password: str,
-    level: AdminLevel = AdminLevel.SUPPORT,
+    level: AdminLevel = AdminLevel.SUPPORT, convert_existing: bool = False,
 ) -> dict:
     """A brand-new admin account on a temporary password they must replace
-    at first sign-in. Never promotes an existing customer/agent account -
-    admin access shouldn't quietly inherit someone's orders and wallet."""
+    at first sign-in. An email that already has a Qyka account is refused
+    unless `convert_existing` asks to turn that account into the admin (see
+    convert_to_admin) - it never happens quietly."""
     email = email.strip().lower()
     if "@" not in email:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter a valid email")
     result = await db.execute(select(User).where(User.email == email))
     existing = result.scalar_one_or_none()
     if existing is not None:
-        detail = (
-            "That email is already an admin"
-            if await roles.has_active(db, existing, UserRole.ADMIN)
-            else "That email already belongs to a non-admin account"
+        if await roles.has_active(db, existing, UserRole.ADMIN):
+            raise HTTPException(status.HTTP_409_CONFLICT, "That email is already an admin")
+        if not convert_existing:
+            # The admin page spots "non-admin account" and offers to convert it.
+            raise HTTPException(status.HTTP_409_CONFLICT, "That email already belongs to a non-admin account")
+        return await convert_to_admin(
+            db, user=existing, full_name=full_name, temporary_password=temporary_password, level=level,
         )
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     user = User(
         email=email,
         full_name=(full_name or "").strip() or None,
@@ -133,6 +136,70 @@ async def create_admin(
         basket_cap_kobo=await platform.default_basket_cap_kobo(db),
     )
     db.add(user)
+    await db.flush()
+    await roles.grant(db, user=user, role=UserRole.ADMIN)
+    await db.refresh(user)
+    return _admin_out(user)
+
+
+# Orders that are finished one way or another (a DRAFT was never sent): anything else is still in progress.
+_DONE = (OrderStatus.DRAFT, OrderStatus.DELIVERED, OrderStatus.CLOSED, OrderStatus.CANCELLED, OrderStatus.CANCELLED_UNPAID)
+
+
+async def convert_to_admin(
+    db: AsyncSession, *, user: User, full_name: str | None, temporary_password: str, level: AdminLevel,
+) -> dict:
+    """Turn someone's existing Qyka account (a customer) into an admin.
+
+    Admins stand alone, so this is a hand-over, not an extra role:
+    * refused while they still work as an agent, rider or shopkeeper (end that
+      role first), have an order in progress, or have money in their wallet -
+      nothing is left half-way or stranded;
+    * every Qyka app sign-in ends now and their phones stop getting pushes, so
+      no phone session ever carries admin powers;
+    * the customer role ends (past orders stay on record, against the account);
+    * they sign in to the admin dashboard with the temporary password, must
+      replace it, and set up two-factor sign-in.
+    """
+    from app.auth import sessions
+    from app.notifications.models import PushToken
+    from app.wallet import service as wallet_service
+
+    held = await roles.held_roles(db, user.id)
+    staff = held & roles.STAFF_ROLES
+    if staff:
+        role = sorted(staff, key=lambda r: r.value)[0]
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"That account works as {roles.label(role)}. End that role first (Users, then the person, then End role), then try again.",
+        )
+    in_progress = (await db.execute(
+        select(Order.id).where(Order.customer_id == user.id, Order.status.notin_(_DONE)).limit(1)
+    )).first()
+    if in_progress is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That account has an order still in progress. Try again once it's delivered or cancelled.",
+        )
+    balance = await wallet_service.get_balance(db, user.id)
+    if balance and balance > 0:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"That account has ₦{balance:,.2f} in its wallet. Refund or clear it first, then try again.",
+        )
+
+    for other in held - {UserRole.ADMIN}:
+        await roles.revoke(db, user=user, role=other)
+    await sessions.revoke_all(db, user.id, reason="made an admin")
+    await db.execute(delete(PushToken).where(PushToken.user_id == user.id))
+    user.password_hash = hash_password(temporary_password)
+    user.must_change_password = True
+    user.admin_level = level
+    user.active_role = UserRole.ADMIN
+    user.is_email_verified = True
+    if (full_name or "").strip():
+        user.full_name = full_name.strip()
+    two_factor.reset(user)
     await db.flush()
     await roles.grant(db, user=user, role=UserRole.ADMIN)
     await db.refresh(user)

@@ -348,7 +348,7 @@ export const api = {
   getSystemStatus: () => request("/admin/system"),
   // What the background worker has been doing (owners only): each job, its last run, and whether it is overdue.
   getBackgroundJobs: () => request("/admin/jobs"),
-  addAdmin: (body: { email: string; full_name?: string; temporary_password: string; level?: "super" | "owner" | "support" }) =>
+  addAdmin: (body: { email: string; full_name?: string; temporary_password: string; level?: "super" | "owner" | "support"; convert_existing?: boolean }) =>
     request("/admin/admins", { method: "POST", body }),
   removeAdmin: (userId) => request(`/admin/admins/${userId}`, { method: "DELETE" }),
   changeAdminPassword: (current_password: string, new_password: string) =>

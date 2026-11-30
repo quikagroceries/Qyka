@@ -228,6 +228,7 @@ async def create_admin(
     return await admin_service.create_admin(
         db, email=body.email, full_name=body.full_name,
         temporary_password=body.temporary_password, level=body.level,
+        convert_existing=body.convert_existing,
     )
 
 

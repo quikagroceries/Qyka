@@ -22,6 +22,9 @@ class AdminCreateIn(BaseModel):
     # Support by default: owner (everything but managing admins) and super
     # (everything) have to be asked for.
     level: AdminLevel = AdminLevel.SUPPORT
+    # The email already has a Qyka account (a customer): turn THAT account into
+    # the admin, rather than refusing. See admin.service.convert_to_admin.
+    convert_existing: bool = False
 
 
 class AdminLevelIn(BaseModel):
