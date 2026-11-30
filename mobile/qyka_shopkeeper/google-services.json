@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "499134488390",
+    "project_id": "qyka-c9d7f",
+    "storage_bucket": "qyka-c9d7f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499134488390:android:bf16b0cc5ffced9bc28f47",
+        "android_client_info": {
+          "package_name": "com.qyka.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3XSZHoCalyssHBe8gRMmk2N-qsps7Bgg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:499134488390:android:6687d22baed07ff8c28f47",
+        "android_client_info": {
+          "package_name": "com.qyka.hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3XSZHoCalyssHBe8gRMmk2N-qsps7Bgg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -5,6 +5,7 @@ import { api, ApiError, refreshTokens, toUser } from '@/lib/api';
 import { GUEST } from '@/lib/mock';
 import { agentData } from '@/lib/agentData';
 import { notificationStore } from '@/lib/notifications';
+import { unregisterForPush } from '@/lib/push';
 import { notice as showNotice } from '@/lib/dialog';
 import { inboxStore } from '@/lib/inbox';
 import { rider } from '@/lib/riderStore';
@@ -72,6 +73,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // `remote` tells the server to end this sign-in too. It is skipped when the server is the one who said it's over.
   const endSession = useCallback((to: 'welcome' | 'sign-in' | undefined, remote: boolean) => {
     if (remote && userRef.current && userRef.current.id !== GUEST.id) void api.logout().catch(() => undefined);
+    // This phone stops getting their push notifications (needs no sign-in, so it can run alongside the logout).
+    void unregisterForPush();
     void clearTokens();
     resetStores();
     setUser(null);

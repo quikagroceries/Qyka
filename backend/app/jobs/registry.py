@@ -16,6 +16,7 @@ from app.auth import service as auth_service
 from app.auth import sessions as auth_sessions
 from app.jobs import runner
 from app.kyc import service as kyc_service
+from app.notifications import push as push_service
 from app.payments import service as payments_service
 
 
@@ -28,6 +29,7 @@ class Job:
 
 
 JOBS: list[Job] = [
+    Job("send_push", timedelta(seconds=10), "Send new notifications to people's phones (push)", push_service.send_pending),
     Job("expire_stale_orders", timedelta(seconds=60), "Cancel orders whose payment window has closed (after checking Paystack)", payments_service.expire_stale_orders),
     Job("prune_otp_codes", timedelta(hours=1), "Delete sign-in codes that expired over a day ago", auth_service.prune_otp_codes),
     Job("prune_auth_sessions", timedelta(hours=1), "Delete sign-in sessions that ended over 30 days ago", auth_sessions.prune),

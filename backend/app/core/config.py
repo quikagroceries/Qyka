@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     # touch, and an optional dead-man's-switch URL it pings so an outside
     # monitor can tell if the worker has stopped.
     jobs_batch_size: int = 500
+    # Optional: Expo's "enhanced push security" access token. Needed only if that's switched on in the Expo account.
+    expo_access_token: str = ""
     jobs_heartbeat_url: str = ""
 
     # JIT transfer safety caps — the last line of defence with OTP disabled.

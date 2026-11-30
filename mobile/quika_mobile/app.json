@@ -7,7 +7,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "qyka",
     "userInterfaceStyle": "light",
-    "ios": {},
+    "ios": {
+      "bundleIdentifier": "com.qyka.app"
+    },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
@@ -19,7 +21,9 @@
         "googleMaps": {
           "apiKey": ""
         }
-      }
+      },
+      "package": "com.qyka.app",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "favicon": "./assets/images/favicon.png",
@@ -50,11 +54,30 @@
         }
       ],
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#EE9A5A",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "06b2b8fe-5f51-4e6d-8055-2d027b1a5900"
+      }
+    },
+    "owner": "ftgeorge"
   }
 }

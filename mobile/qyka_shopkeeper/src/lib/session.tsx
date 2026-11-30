@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { api, refreshTokens, toUser } from '@/lib/api';
 import { hub } from '@/lib/hubStore';
 import { notificationStore } from '@/lib/notifications';
+import { unregisterForPush } from '@/lib/push';
 import { inboxStore } from '@/lib/inbox';
 import { walletStore } from '@/lib/wallet';
 import { clearTokens, hasRefreshToken, loadRefreshToken, setTokens, setUnauthorizedHandler, type Tokens } from '@/lib/token';
@@ -48,6 +49,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // `remote` tells the server to end this sign-in too. It is skipped when the server is the one who said it's over.
   const endSession = useCallback((remote: boolean) => {
     if (remote && userRef.current) void api.logout().catch(() => undefined);
+    // This phone stops getting their push notifications (needs no sign-in, so it can run alongside the logout).
+    void unregisterForPush();
     void clearTokens();
     resetStores();
     setUser(null);

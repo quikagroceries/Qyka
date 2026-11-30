@@ -397,6 +397,10 @@ export const api = {
   linkEmail: (email: string, code: string) => request<ServerUser>('/auth/link-email', { method: 'POST', body: { email, code } }),
   updateProfile: (body: { avatar_url?: string | null; full_name?: string; default_delivery_address?: string | null; default_delivery_landmark?: string | null; default_delivery_latitude?: number | null; default_delivery_longitude?: number | null }) => request<ServerUser>('/auth/me', { method: 'PATCH', body }),
   health: () => request<{ status: string }>('/health'),
+  /** This phone's Expo push token, for the signed-in person (see lib/push.ts). */
+  registerPushToken: (body: { token: string; app: 'qyka' | 'hub'; platform: 'android' | 'ios' }) =>
+    request<null>('/notifications/push-token', { method: 'POST', body }),
+  removePushToken: (token: string) => request<null>('/notifications/push-token/remove', { method: 'POST', body: { token } }),
 
   // --- Catalogue ---
   getMarkets: () => request<ServerMarket[]>('/markets'),

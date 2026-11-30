@@ -9,7 +9,7 @@ from app.markets.models import Agent, Market  # noqa: F401
 from app.orders.models import Order, OrderItem  # noqa: F401
 from app.payments.models import Transaction  # noqa: F401
 from app.wallet.models import Wallet, WalletLedger  # noqa: F401
-from app.notifications.models import Notification  # noqa: F401
+from app.notifications.models import Notification, PushToken  # noqa: F401
 from app.jit.models import (  # noqa: F401
     SpendingAuthorization, Seller, VendorAccount, VendorTransfer,
 )
