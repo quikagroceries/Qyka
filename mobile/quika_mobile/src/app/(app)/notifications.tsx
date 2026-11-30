@@ -55,7 +55,6 @@ export default function Notifications() {
     const role = user?.role;
     if (role === 'rider') router.push('/rider');
     else if (role === 'agent') router.push(`/agent/orders/${n.order_id}`);
-    else if (role === 'shopkeeper') router.push(`/shopkeeper/orders/${n.order_id}`);
     else router.push(`/customer/orders/${n.order_id}`);
   };
 

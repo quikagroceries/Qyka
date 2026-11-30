@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname, useRouter } from "next/navigation";
 import { api, setUnauthorizedHandler } from "@/lib/api";
 import { clearShared } from "@/lib/sharedQuery";
-import { clearToken, getToken, isAdminPath, saveRefreshToken, saveToken, type Realm } from "@/lib/session";
+import { clearToken, getToken, saveRefreshToken, saveToken } from "@/lib/session";
 
 const DUTY_KEY = "qyka_agent_on_duty";
 
@@ -20,29 +20,16 @@ export function AuthProvider({ children }: any) {
   const [dutyBusy, setDutyBusy] = useState(false);
   const [dutyError, setDutyError] = useState("");
   const [hydrated, setHydrated] = useState(false);
-  // The main app and the admin portal are two separate worlds with their own
-  // session (see lib/session.ts). Which one this provider is serving is decided
-  // by the page: the token, the user and every redirect below follow it.
-  const realm: Realm = isAdminPath(pathname) ? "admin" : "customer";
-  const [tokenRealm, setTokenRealm] = useState<Realm | null>(null);
 
   const handleLogout = useCallback(() => {
     clearShared(); // never show the next person the last one's cached data
     // End this sign-in on the server as well (quietly: it may already be over, and the page signs out either way).
-    if (realm === "customer" && getToken(realm)) void api.logout().catch(() => {});
-    clearToken(realm);
-    if (realm === "customer") localStorage.removeItem(DUTY_KEY);
+    if (getToken()) void api.logout().catch(() => {});
+    clearToken();
+    localStorage.removeItem(DUTY_KEY);
     setToken(null);
     setUser(null);
     setLoading(false);
-    if (realm === "admin") {
-      // Never bounce someone off the hidden sign-in page itself. Elsewhere in
-      // the admin, a signed-out visitor goes to the public homepage - not to a
-      // login page - so /admin doesn't reveal where the real sign-in lives.
-      if (!pathname.startsWith("/admin")) return;
-      router.replace("/");
-      return;
-    }
     // Stay on guest-capable surfaces; otherwise bounce to login
     if (pathname === "/shop" || pathname === "/") {
       return;
@@ -50,29 +37,25 @@ export function AuthProvider({ children }: any) {
     if (pathname !== "/login") {
       router.replace("/login");
     }
-  }, [pathname, router, realm]);
+  }, [pathname, router]);
 
-  // (Re)load the session whenever the realm changes - e.g. moving from the
-  // main app into the admin portal starts from that portal's own session.
+  // Load the saved session once, on first render in the browser.
   useEffect(() => {
-    const stored = getToken(realm);
+    const stored = getToken();
     setToken(stored);
-    setTokenRealm(realm);
     setUser(null);
-    if (realm === "customer") {
-      const dutyStored = localStorage.getItem(DUTY_KEY);
-      setOnDuty(dutyStored === null ? true : dutyStored === "true");
-    }
+    const dutyStored = localStorage.getItem(DUTY_KEY);
+    setOnDuty(dutyStored === null ? true : dutyStored === "true");
     setLoading(!!stored);
     setHydrated(true);
-  }, [realm]);
+  }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(handleLogout);
   }, [handleLogout]);
 
   useEffect(() => {
-    if (!hydrated || tokenRealm !== realm) return;
+    if (!hydrated) return;
     if (!token) {
       setUser(null);
       setLoading(false);
@@ -81,13 +64,10 @@ export function AuthProvider({ children }: any) {
     setLoading(true);
     api.me()
       .then((u) => {
-        // A session only counts in its own world: an admin account is never
-        // signed in on the main app, and nobody else is ever signed in to the
-        // admin portal (this also retires any old admin token left in the
-        // main app's storage).
-        const isAdminAccount = (u?.role || "").toUpperCase() === "ADMIN";
-        if (isAdminAccount !== (realm === "admin")) {
-          clearToken(realm);
+        // Admin accounts belong to the separate admin portal (admin/ in this
+        // repo) and are never signed in on this site.
+        if ((u?.role || "").toUpperCase() === "ADMIN") {
+          clearToken();
           setToken(null);
           setUser(null);
           return;
@@ -96,7 +76,7 @@ export function AuthProvider({ children }: any) {
       })
       .catch(() => handleLogout())
       .finally(() => setLoading(false));
-  }, [token, hydrated, tokenRealm, realm, handleLogout]);
+  }, [token, hydrated, handleLogout]);
 
   useEffect(() => {
     if (!user || (user.role || "").toUpperCase() !== "AGENT") return;
@@ -109,11 +89,10 @@ export function AuthProvider({ children }: any) {
   }, [user]);
 
   const handleLoggedIn = useCallback((t, refreshToken?: string | null) => {
-    saveToken(realm, t);
-    if (realm === "customer") saveRefreshToken(refreshToken);
-    setTokenRealm(realm);
+    saveToken(t);
+    saveRefreshToken(refreshToken);
     setToken(t);
-  }, [realm]);
+  }, []);
 
   const handleToggleDuty = useCallback(async (nextMode) => {
     setDutyError("");
@@ -150,7 +129,6 @@ export function AuthProvider({ children }: any) {
     if (!user) return "/shop";
     const r = (user.role || "").toUpperCase();
     if ((r === "CUSTOMER" || r === "AGENT") && !user.full_name) return "/setup";
-    if (r === "ADMIN") return "/admin";
     if (r === "SHOPKEEPER") return "/shopkeeper";
     if (r === "RIDER") return "/rider";
     if (r === "AGENT" && effectiveOnDuty) return "/agent";

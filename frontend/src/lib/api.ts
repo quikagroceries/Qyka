@@ -1,4 +1,4 @@
-import { currentRealm, getRefreshToken, getToken, saveRefreshToken, saveToken } from "@/lib/session";
+import { getRefreshToken, getToken, saveRefreshToken, saveToken } from "@/lib/session";
 // Falls back to localhost so local dev keeps working even without a .env
 // (see .env.example) - but any real deployment must set NEXT_PUBLIC_API_BASE_URL,
 // or every request silently targets a dev machine that isn't there.
@@ -34,12 +34,12 @@ async function doRefresh(): Promise<boolean> {
   });
   if (res.ok) {
     const t = await res.json();
-    saveToken("customer", t.access_token);
+    saveToken(t.access_token);
     saveRefreshToken(t.refresh_token);
     return true;
   }
   // Another request of ours just used this token: its result is already saved.
-  if (res.status === 401 && /in progress/i.test(await res.text())) return !!getToken("customer");
+  if (res.status === 401 && /in progress/i.test(await res.text())) return !!getToken();
   return false;
 }
 
@@ -80,7 +80,7 @@ async function request(path: string, { method = "GET", body, silent = false }: {
   };
   let { res, token } = await send();
   // The access token is short-lived: when it's refused, swap the refresh token for a new pair and try once more.
-  if (res.status === 401 && token && !silent && currentRealm() === "customer" && (await refreshSession())) {
+  if (res.status === 401 && token && !silent && (await refreshSession())) {
     ({ res, token } = await send());
   }
   if (!res.ok) {

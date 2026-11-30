@@ -14,13 +14,12 @@ import { Button, SafeAreaView } from '@/components/ui';
 import { hasActiveRole, type Lock, type StaffRole } from '@/lib/home';
 import { useSession } from '@/lib/session';
 
-const TITLE: Record<StaffRole, string> = { agent: 'Agent', rider: 'Rider', shopkeeper: 'Hub' };
+const TITLE: Record<StaffRole, string> = { agent: 'Agent', rider: 'Rider' };
 
 // What each job's dashboard will have once it is unlocked: shown now so people can see what they're working towards.
 const FEATURES: Record<StaffRole, string[]> = {
   agent: ['Go on duty', 'Orders to shop', 'Earnings', 'Messages'],
   rider: ['Open jobs', 'My deliveries', 'Earnings', 'Payouts'],
-  shopkeeper: ['Orders at your hub', 'Hand-overs', 'Earnings'],
 };
 
 const LOCK = ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'];

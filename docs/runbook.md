@@ -12,10 +12,11 @@ Written for the person who owns Qyka, not for a DevOps specialist. Every step sa
 |---|---|---|
 | **qyka** (the API) | The server the phone app talks to (orders, sign-in, payments...). Its address is `https://qyka.onrender.com` | Render, Docker, from `backend/` |
 | **qyka-worker** | The clock: cancels orders whose payment window closed, clears old sign-in codes and sessions. **Without it, unpaid orders never lapse.** | Render Background Worker, same code as the API |
-| **qyka-web** | The **marketing website** and the **admin dashboard** (where you review and approve agents and riders). Customers, agents and riders use the **phone app**, not the website | Render, Node, from `frontend/` |
+| **qyka-web** | The **marketing website**. Customers, agents and riders use the **phone app**, not the website | Render, Node, from `frontend/` |
+| **qyka-admin** | The **admin dashboard** (where you review and approve agents and riders), a separate site on its own address | Render, Node, from `admin/` |
 | **qyka-db** | The database. Everything is in here | Render Postgres 16 |
 | **qyka-backup** | A nightly encrypted copy of the database, stored *outside* Render | Render Cron Job |
-| **staging copy** | `qyka-staging` (the staging API), `qyka-staging-worker`, `qyka-staging-web`, `qyka-staging-db`: a practice copy on test keys and fake money | Render, deploys from the `staging` branch |
+| **staging copy** | `qyka-staging` (the staging API), `qyka-staging-worker`, `qyka-staging-web`, `qyka-staging-admin`, `qyka-staging-db`: a practice copy on test keys and fake money | Render, deploys from the `staging` branch |
 
 Outside Render: **Paystack** (payments), **Termii** (SMS codes), **Resend** (email), **Cloudinary** (photos), **Sentry** (error reports), **Google** (sign-in, maps), **LiveKit** (calls), and an **uptime monitor** and a **backup bucket** you choose below.
 
@@ -63,12 +64,14 @@ Create a Sentry project (Python/FastAPI) and copy its DSN into `SENTRY_DSN`. Per
 2. Render dashboard → **New → Blueprint** → choose this repository.
 3. Render lists everything in `render.yaml` and **asks for each secret** (the `sync: false` ones). Fill them in from the table in [section 3](#3-every-setting-what-it-is-and-where-it-comes-from). `JWT_SECRET` is generated for you.
 4. **Before confirming, check you don't already have a service called `qyka` in Render.** The API is named `qyka` so that its address is `https://qyka.onrender.com` (your earlier notes mention that address, so one may exist from before). If it does, rename or delete the old one first; a Render address can belong to only one service, and the blueprint would clash with it. If you'd rather not touch it, rename the API in `render.yaml` (for example `qyka-api`) and use `https://qyka-api.onrender.com` everywhere this guide says `qyka.onrender.com`.
-5. Confirm. Render builds the database, API, worker, website and backup job, for production and staging.
+5. Confirm. Render builds the database, API, worker, website, admin portal and backup job, for production and staging.
 6. Watch the first deploy of each service. The API runs `alembic upgrade head` (the migrations) once, then switches over only when `/health/ready` says ok.
 
 ### 2.7 Point your website domain at it
+In `qyka-admin` → **Settings → Custom Domains**, add the admin portal's address (for example `admin.qykagroceries.com`), or use its Render address `qyka-admin.onrender.com`. Set its `NEXT_PUBLIC_API_BASE_URL` to `https://qyka.onrender.com`. Admins sign in at that address plus the hidden sign-in path (the same one the website used before the admin moved out).
+
 In `qyka-web` → **Settings → Custom Domains**, add `quikagroceries.com` (and `www.`) now, and `qykagroceries.com` (and `www.`) when you move; create the DNS records Render shows you at your registrar. The API needs nothing: it stays at `https://qyka.onrender.com`.
-- set `ALLOWED_ORIGINS` (production group) to **every website address**, comma-separated, `https://` only: `https://quikagroceries.com,https://www.quikagroceries.com,https://qykagroceries.com,https://www.qykagroceries.com`. When the move is finished, remove the old pair. (This setting only governs browsers, i.e. the website and admin; the phone app is unaffected.)
+- set `ALLOWED_ORIGINS` (production group) to **every website address and the admin portal's address**, comma-separated, `https://` only: `https://quikagroceries.com,https://www.quikagroceries.com,https://qykagroceries.com,https://www.qykagroceries.com,https://admin.qykagroceries.com`. When the move is finished, remove the old pair. (This setting only governs browsers, i.e. the website and admin; the phone app is unaffected.)
 - set the website's `NEXT_PUBLIC_API_BASE_URL` to `https://qyka.onrender.com` and `NEXT_PUBLIC_SITE_URL` to whichever website address is live (switch it at the move; search engines use it).
 - once `qykagroceries.com` is live, make the old address forward to it at your registrar (a permanent redirect), so old links keep working.
 - do the same, with a staging address, for the staging copy (or just use `qyka-staging-web.onrender.com`, which is fine for staging).
@@ -220,7 +223,7 @@ Tick every box. Items that need *you* (not code) are the ones most often forgott
 **Accounts and approvals**
 - [ ] Termii sender ID approved, and the account has credit
 - [ ] Paystack live keys issued; webhook set to `https://qyka.onrender.com/payments/webhook`
-- [ ] The website domain points at `qyka-web` (HTTPS works); `ALLOWED_ORIGINS` lists every website address
+- [ ] The website domain points at `qyka-web` and the admin address at `qyka-admin` (HTTPS works); `ALLOWED_ORIGINS` lists every website address and the admin address
 - [ ] Resend domain verified; `EMAIL_FROM` uses it
 - [ ] Google sign-in origin added for the real domain
 - [ ] The Cloudinary and Termii keys that were pasted into chat during development have been **rotated** and the new ones set in Render

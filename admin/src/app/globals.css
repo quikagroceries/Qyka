@@ -1,0 +1,493 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Semantic palette ──────────────────────────────────────────────────────
+   Space-separated RGB triplets so Tailwind's `rgb(var(--x) / <alpha-value>)`
+   opacity syntax works (see tailwind.config.js). Qyka is light-only by
+   design (no dark surfaces, anywhere) - these are the only values these
+   tokens ever take, app shell and auth alike, so the two always match
+   exactly. Brand hues (orange/green/gold) carry meaning and aren't themed
+   at all. `.force-light` stays defined (identical values) as a no-op so
+   existing usages don't need to be touched. */
+:root {
+  --canvas: 240 236 224;
+  --canvas-deep: 229 222 205;
+  --ink: 26 26 26;
+  --surface: 255 255 255;
+  --surface-2: 253 250 245;
+  --sunken: 240 238 235;
+  --sunken-2: 247 245 242;
+  --line: 238 238 232;
+  --line-strong: 224 221 211;
+  --muted: 74 74 74;
+  --faint: 155 155 155;
+  --chalk: 244 240 230;
+  --ground-wash: 240 236 224;
+  --ground-wash-alpha: 0.88;
+  --auth-wash: 10 10 10;
+  --auth-wash-alpha: 0.78;
+}
+
+/* ── Fluid type scale ─────────────────────────────────────── */
+.text-display {
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
+}
+
+.text-h2 {
+  font-size: clamp(1.875rem, 4vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.text-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* ── Text wrapping ────────────────────────────────────────── */
+.text-balance {
+  text-wrap: balance;
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
+
+.force-light {
+  --canvas: 240 236 224;
+  --canvas-deep: 229 222 205;
+  --ink: 26 26 26;
+  --surface: 255 255 255;
+  --surface-2: 253 250 245;
+  --sunken: 240 238 235;
+  --sunken-2: 247 245 242;
+  --line: 238 238 232;
+  --line-strong: 224 221 211;
+  --muted: 74 74 74;
+  --faint: 155 155 155;
+  --chalk: 244 240 230;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
+  color: rgb(var(--ink));
+  background-color: rgb(var(--canvas));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Warm market atmosphere — soft color fields + fine grain */
+.market-atmosphere {
+  background-color: #efe6d9;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 0% 0%, rgba(232, 84, 30, 0.14), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 100% 8%, rgba(14, 122, 60, 0.12), transparent 50%),
+    radial-gradient(ellipse 60% 45% at 70% 100%, rgba(242, 183, 5, 0.14), transparent 55%),
+    linear-gradient(180deg, #f4ebe0 0%, #efe6d9 40%, #e8dcc9 100%);
+}
+
+.market-grain {
+  position: relative;
+}
+
+.market-grain::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.section-wash-green {
+  background:
+    radial-gradient(ellipse 70% 80% at 10% 20%, rgba(14, 122, 60, 0.08), transparent 55%),
+    radial-gradient(ellipse 50% 60% at 90% 80%, rgba(242, 183, 5, 0.1), transparent 50%),
+    #f3ebe0;
+}
+
+.section-wash-how {
+  background:
+    linear-gradient(180deg, #efe6d9 0%, #f7f1e7 45%, #efe6d9 100%);
+}
+
+.panel-orange-rich {
+  background: linear-gradient(145deg, #f06a32 0%, #e8541e 42%, #c94416 100%);
+}
+
+.panel-green-rich {
+  background: linear-gradient(145deg, #17a35a 0%, #0e7a3c 45%, #094f28 100%);
+}
+
+/* Meal-Monkey-style jagged section edges */
+.edge-torn-top {
+  --c: #211a14;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 20 Q30 0 60 20 T120 20 T180 20 T240 20 T300 20 T360 20 T420 20 T480 20 T540 20 T600 20 T660 20 T720 20 T780 20 T840 20 T900 20 T960 20 T1020 20 T1080 20 T1140 20 T1200 20 V40 H0Z'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 40' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 20 Q30 0 60 20 T120 20 T180 20 T240 20 T300 20 T360 20 T420 20 T480 20 T540 20 T600 20 T660 20 T720 20 T780 20 T840 20 T900 20 T960 20 T1020 20 T1080 20 T1140 20 T1200 20 V40 H0Z'/%3E%3C/svg%3E");
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+}
+
+.wave-divider {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 48px;
+  line-height: 0;
+  overflow: hidden;
+}
+
+/* Solid CSS wave — repeating mask so scroll can shift it seamlessly */
+.wave-divider__scallop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 200%;
+  pointer-events: none;
+  will-change: transform;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 48' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 24 Q50 0 100 24 T200 24 T300 24 T400 24 T500 24 T600 24 T700 24 T800 24 T900 24 T1000 24 T1100 24 T1200 24 V48 H0Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 48' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M0 24 Q50 0 100 24 T200 24 T300 24 T400 24 T500 24 T600 24 T700 24 T800 24 T900 24 T1000 24 T1100 24 T1200 24 V48 H0Z'/%3E%3C/svg%3E");
+  -webkit-mask-size: 50% 100%;
+  mask-size: 50% 100%;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+  -webkit-mask-position: left center;
+  mask-position: left center;
+}
+
+.ring-segment {
+  background: conic-gradient(
+    #e8541e 0deg 90deg,
+    #0e7a3c 90deg 180deg,
+    #f2b705 180deg 270deg,
+    #e8541e 270deg 360deg
+  );
+}
+
+.dashed-ring {
+  border: 2px dashed currentColor;
+}
+
+/* Open-app CTA — rounded slab (phone sits outside / overflows) */
+.app-cta-slab {
+  border-radius: 2rem;
+}
+
+@media (min-width: 640px) {
+  .app-cta-slab {
+    border-radius: 2.5rem;
+  }
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.float-y {
+  animation: float-y 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-y {
+    animation: none !important;
+  }
+}
+
+/* Settings → Appearance → "Reduce motion" (device-local, on <html>). */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* SplitReveal's per-line mask — each line needs its own clipped box so the
+   line inside can slide up into view without bleeding into its neighbours. */
+.split-line {
+  display: block;
+  overflow: hidden;
+}
+
+/* Fixed, page-wide grain — the "bespoke/tactile" texture pass on the
+   marketing site. Extremely low alpha; a still SVG turbulence filter is
+   cheaper than any animated/PNG noise texture. */
+.grain-overlay {
+  position: relative;
+}
+.grain-overlay::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Same texture, for white/near-white surfaces (app-shell chrome like the
+   sidebar and top bar, not the marketing site's cream canvas) - `overlay`
+   blend mode is mathematically a no-op on a pure-white or pure-black base
+   (the formula collapses to the base color at both extremes), so it was
+   rendering completely invisibly on `bg-surface` (#FFFFFF). `multiply`
+   always darkens regardless of the base lightness, so it actually shows up
+   here; confirmed via pixel-variance sampling, not just "should work." */
+.grain-overlay-light {
+  position: relative;
+}
+.grain-overlay-light::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+
+
+/* ── Shop system - was a deliberately separate white "product surface" vs.
+   the rest of the app's cream wash; unified onto the same cream canvas as
+   the sidebar/dashboard/auth screens now, per explicit direction. Product
+   cards/chips/inputs inside Shop stay on bg-surface (white) so they still
+   read as raised controls against this background, same pattern as the
+   sidebar's collapse-toggle button staying white against its cream rail. */
+.shop-shell {
+  min-height: 100vh;
+  background: rgb(var(--canvas));
+}
+
+.shop-input {
+  width: 100%;
+  border-radius: 9999px;
+  border: none;
+  background: rgb(var(--sunken));
+  padding: 0.7rem 1rem 0.7rem 2.75rem;
+  font-size: 0.9375rem;
+  color: rgb(var(--ink));
+  outline: none;
+}
+
+.shop-input::placeholder {
+  color: rgb(var(--ink) / 0.4);
+}
+
+.shop-input:focus {
+  background: rgb(var(--surface));
+  box-shadow: 0 0 0 2px rgba(232, 84, 30, 0.35);
+}
+
+.shop-input:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.shop-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  border: 1px solid rgb(var(--line-strong));
+  background: rgb(var(--surface));
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(var(--muted));
+  transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.shop-chip:hover {
+  border-color: rgb(var(--faint));
+  color: rgb(var(--ink));
+}
+
+.shop-chip:active {
+  transform: scale(0.98);
+}
+
+.shop-chip-active {
+  border-color: rgb(var(--ink));
+  background: rgb(var(--ink));
+  color: rgb(var(--surface));
+}
+
+.shop-chip-active:hover {
+  border-color: rgb(var(--ink));
+  color: rgb(var(--surface));
+}
+
+.shop-card {
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(var(--surface));
+  text-align: left;
+  border: 1px solid rgb(var(--line));
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.shop-card:hover {
+  transform: translateY(-2px);
+  border-color: rgb(var(--line-strong));
+  box-shadow: 0 12px 28px rgba(33, 26, 20, 0.08);
+}
+
+.shop-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgb(var(--faint));
+}
+
+.shop-title {
+  font-family: var(--font-bricolage), "Bricolage Grotesque", system-ui, sans-serif;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: rgb(var(--ink));
+  line-height: 1.15;
+}
+
+@media (min-width: 768px) {
+  .shop-title {
+    font-size: 2rem;
+  }
+}
+
+.shop-sub {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: rgb(var(--muted));
+}
+
+/* Faint produce-line texture for the Shop content area — the same idea as
+   .market-grain (near-invisible surface texture, not a decoration to
+   notice), but drawn from the app's own leaf/chili icon paths instead of
+   generic noise, so it reads as "grocery market" up close without
+   competing with the cards and photography sitting on top of it. Scattered
+   at an irregular scale/rotation per tile (not a rigid repeating grid) so
+   it doesn't read as wallpaper. */
+.shop-texture {
+  background-color: transparent;
+}
+
+/* LiveKit's call UI ships with its own generic blue-on-black theme
+   (@livekit/components-styles). Retint just the accent/background tokens to
+   the brand palette instead of rebuilding the whole control bar/video grid -
+   !important because these need to beat the library's own same-specificity
+   [data-lk-theme=default] rule regardless of CSS import order. */
+[data-lk-theme="default"] {
+  --lk-bg: #17110c !important;
+  --lk-bg2: #211a14 !important;
+  --lk-bg3: #2c231b !important;
+  --lk-bg4: #382c22 !important;
+  --lk-accent-fg: #fff !important;
+  --lk-accent-bg: #e8541e !important;
+  --lk-accent2: #f06a32 !important;
+  --lk-accent3: #f37f4d !important;
+  --lk-accent4: #f69468 !important;
+  --lk-success: #0e7a3c !important;
+  --lk-danger: #dc2626 !important;
+  --lk-border-color: rgba(255, 255, 255, 0.12) !important;
+  --lk-font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif !important;
+  --lk-border-radius: 0.875rem !important;
+}
+
+
+
+/* Inner scroll areas (tab rows, chip rows, panels, tables, chat, the bag...)
+   scroll exactly as before but don't draw the browser's scrollbar track - it
+   read as stray lines inside cards and rows. Keyed on Tailwind's overflow
+   utilities so every current and future scroll container is covered without
+   each one repeating the arbitrary-property incantation. The PAGE's own
+   scrollbar (html/body) is deliberately left alone. */
+.overflow-auto,
+.overflow-x-auto,
+.overflow-y-auto,
+.overflow-scroll,
+.overflow-x-scroll,
+.overflow-y-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.overflow-auto::-webkit-scrollbar,
+.overflow-x-auto::-webkit-scrollbar,
+.overflow-y-auto::-webkit-scrollbar,
+.overflow-scroll::-webkit-scrollbar,
+.overflow-x-scroll::-webkit-scrollbar,
+.overflow-y-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* ── Hero sky (components/marketing/SkyScene) ─────────────────────────────
+   Clouds drift across the scene on very slow loops; stars twinkle;
+   the sun's halo breathes. Everything is staggered with negative delays, so
+   under prefers-reduced-motion we just pause the animations and the pieces
+   stay where the stagger put them (a still, composed sky) instead of
+   collapsing into one spot. cqw = % of the sky scene's width. */
+@keyframes sky-drift {
+  from { transform: translate3d(-26cqw, 0, 0); }
+  to   { transform: translate3d(112cqw, 0, 0); }
+}
+@keyframes sky-twinkle {
+  0%, 100% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.88); }
+  50%      { opacity: 1;    transform: translate(-50%, -50%) scale(1.06); }
+}
+@keyframes sky-breathe {
+  0%, 100% { transform: translate(-50%, -50%) scale(1);    opacity: 0.85; }
+  50%      { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+}
+.sky-drift   { animation: sky-drift linear infinite; will-change: transform; }
+.sky-twinkle { animation: sky-twinkle ease-in-out infinite; }
+.sky-breathe { animation: sky-breathe ease-in-out 6s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sky-drift, .sky-twinkle, .sky-breathe { animation-play-state: paused; }
+}
+
+/* ── Admin console ─────────────────────────────────────────────────────────────────────────────────────────────
+   The admin is a working tool, not the shopping app: neutral and flat, with tighter corners, no hand-drawn warmth.
+   Everything below is scoped to .admin-ui, so the customer site and the phone-style screens are untouched. The same
+   semantic colour tokens are re-pointed to a cool-neutral set, so every existing admin screen picks it up without
+   being edited. Light only (no dark surfaces anywhere in Qyka). */
+.admin-ui {
+  --canvas: 246 246 243;
+  --canvas-deep: 236 235 230;
+  --surface: 255 255 255;
+  --surface-2: 250 250 248;
+  --sunken: 243 242 239;
+  --sunken-2: 248 248 246;
+  --line: 229 228 222;
+  --line-strong: 212 211 203;
+  --muted: 84 84 84;
+  --faint: 128 128 128;
+  font-size: 14px;
+}
+.admin-ui .font-display { font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif; letter-spacing: -0.015em; }
+.admin-ui .rounded-3xl { border-radius: 0.75rem; }
+.admin-ui .rounded-2xl { border-radius: 0.5rem; }
+.admin-ui .rounded-xl  { border-radius: 0.4rem; }
+.admin-ui .shadow-sm, .admin-ui .shadow-card, .admin-ui .shadow-md { box-shadow: 0 1px 2px rgb(20 20 20 / 0.05); }
+.admin-ui input, .admin-ui select, .admin-ui textarea { border-radius: 0.5rem; }
+.admin-ui .animate-page-in { animation-duration: 140ms; }
+/* Admin buttons: the shared Button is sized for thumbs on the shop screens; an admin console wants it denser. */
+.admin-ui button[class*="min-h-[44px]"] { min-height: 38px; font-size: 0.875rem; padding-inline: 1rem; }

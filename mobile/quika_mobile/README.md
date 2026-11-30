@@ -1,6 +1,6 @@
 # Qyka mobile (Expo)
 
-React Native app for customers, agents, riders and shopkeepers. **UI only:**
+React Native app for customers, agents and riders (hub shopkeepers have their own app in `../qyka_shopkeeper`). **UI only:**
 there is no backend, network, storage, camera or payment code. Every screen
 renders static sample data from `src/lib/mock.ts`, and actions only change
 local screen state. Admin and the investor view stay on the web.

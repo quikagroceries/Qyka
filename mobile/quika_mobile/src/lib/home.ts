@@ -4,8 +4,8 @@ import type { ApplicationSummary, Role, User } from '@/lib/types';
 // (their roles and applications), never from anything remembered on this phone.
 
 /** The jobs that have their own dashboard. */
-export type StaffRole = 'agent' | 'rider' | 'shopkeeper';
-export const STAFF: StaffRole[] = ['agent', 'rider', 'shopkeeper'];
+export type StaffRole = 'agent' | 'rider';
+export const STAFF: StaffRole[] = ['agent', 'rider'];
 
 export type LockState = 'draft' | 'pending' | 'changes_requested' | 'suspended';
 /** A staff dashboard that shows but is mostly switched off: the person hasn't been approved yet, or has been paused. */
@@ -29,12 +29,11 @@ export function lockFor(user: User | null | undefined, role: StaffRole): Lock | 
   const grant = user.roles?.find((g) => g.role === role);
   if (grant?.status === 'active') return null;
   if (grant?.status === 'suspended') return { role, state: 'suspended', application: null };
-  if (role === 'shopkeeper') return null; // hubs are set up by Qyka, never applied for
   const application = openApplication(user, role);
   return application ? { role, state: application.status as LockState, application } : null;
 }
 
-export type Home = '/customer/new-order' | '/agent' | '/rider' | '/shopkeeper';
+export type Home = '/customer/new-order' | '/agent' | '/rider';
 
 /**
  * Which app a signed-in person opens:
@@ -45,7 +44,8 @@ export type Home = '/customer/new-order' | '/agent' | '/rider' | '/shopkeeper';
  */
 export function homeRoute(user: User | null | undefined, preferCustomer: boolean): Home | null {
   if (!user) return null;
-  if (user.role === 'admin') return null;
+  // Admins use the admin website, and hub shopkeepers the Qyka Hub app: neither has a home in this app.
+  if (user.role === 'admin' || user.role === 'shopkeeper') return null;
   if ((STAFF as string[]).includes(user.role)) {
     const role = user.role as StaffRole;
     const grant = user.roles?.find((g) => g.role === role);

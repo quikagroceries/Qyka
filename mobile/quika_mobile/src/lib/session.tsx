@@ -3,7 +3,6 @@ import { AppState } from 'react-native';
 
 import { api, ApiError, refreshTokens, toUser } from '@/lib/api';
 import { GUEST } from '@/lib/mock';
-import { hub } from '@/lib/hubStore';
 import { agentData } from '@/lib/agentData';
 import { notificationStore } from '@/lib/notifications';
 import { notice as showNotice } from '@/lib/dialog';
@@ -53,7 +52,6 @@ function resetStores() {
   orderStore.reset();
   agentOrderStore.reset();
   agentData.reset();
-  hub.reset();
   rider.reset();
   walletStore.reset();
   inboxStore.reset();

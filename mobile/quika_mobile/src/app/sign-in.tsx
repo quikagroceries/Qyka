@@ -21,7 +21,6 @@ const ROLE_COPY: Record<string, { label: string; headline: string; art: number }
   customer: { label: 'Customer', headline: 'Welcome back', art: require('../../assets/illustrations/person-shopping-list.webp') },
   agent: { label: 'Agent', headline: "Let's get you shopping the market", art: require('../../assets/illustrations/scene-agent-laptop-delivery.webp') },
   rider: { label: 'Rider', headline: "Let's get you riding", art: require('../../assets/illustrations/char-rider-scooter.webp') },
-  shopkeeper: { label: 'Shopkeeper', headline: "Let's open your hub", art: require('../../assets/illustrations/map-pin-storefront.webp') },
 };
 
 // Real sign-in: a one-time code is sent to your phone or email, and verifying it signs you in. The account's own role decides
@@ -171,14 +170,6 @@ export default function SignIn() {
               <Pressable onPress={() => router.dismissTo('/welcome')} hitSlop={8}>
                 <Text className="text-sm font-bold text-brand-orange-dark">Choose a different option</Text>
               </Pressable>
-              {picked !== 'shopkeeper' ? (
-                <>
-                  <Text className="text-sm text-faint">|</Text>
-                  <Pressable onPress={() => router.replace({ pathname: '/sign-in', params: { role: 'shopkeeper' } })} hitSlop={8}>
-                    <Text className="text-sm font-bold text-ink">Shopkeeper</Text>
-                  </Pressable>
-                </>
-              ) : null}
             </View>
             <Text className="mt-4 max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
           </View>

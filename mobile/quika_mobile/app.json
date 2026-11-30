@@ -10,7 +10,7 @@
     "ios": {},
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#EE9A5A",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },

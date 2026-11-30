@@ -36,7 +36,7 @@ envVarGroups:
       # ---- you provide these (the runbook says where each comes from) ----
       - key: KYC_ENCRYPTION_KEY        # a Fernet key. LOSING IT MAKES SAVED ID FORMS UNREADABLE: keep a copy
         sync: false
-      - key: ALLOWED_ORIGINS           # the WEBSITE addresses only (marketing site + admin), comma-separated, e.g. https://quikagroceries.com,https://qykagroceries.com. The phone app isn't a browser and isn't affected by this.
+      - key: ALLOWED_ORIGINS           # the WEBSITE addresses only (marketing site + the admin portal), comma-separated, e.g. https://quikagroceries.com,https://admin.qykagroceries.com. The phone app isn't a browser and isn't affected by this.
         sync: false
       - key: PAYSTACK_SECRET_KEY       # sk_live_...
         sync: false
@@ -85,7 +85,7 @@ envVarGroups:
         generateValue: true
       - key: KYC_ENCRYPTION_KEY        # use a DIFFERENT key from production
         sync: false
-      - key: ALLOWED_ORIGINS           # https://<the staging website>
+      - key: ALLOWED_ORIGINS           # https://<the staging website>,https://<the staging admin>
         sync: false
       - key: PAYSTACK_SECRET_KEY       # sk_test_... (staging never touches real money)
         sync: false
@@ -192,6 +192,30 @@ services:
       - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
         sync: false
 
+  # The admin portal: its own app (admin/), its own address. Add that address to ALLOWED_ORIGINS above.
+  - type: web
+    name: qyka-admin
+    runtime: node
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: main
+    rootDir: admin
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - admin/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_BASE_URL  # the API's address: https://qyka.onrender.com
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        value: quika_chat
+
   # A daily encrypted copy of the database, stored OUTSIDE Render (see docs/runbook.md, "Backups").
   - type: cron
     name: qyka-backup
@@ -284,6 +308,29 @@ services:
       - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address: https://qyka-staging.onrender.com
         sync: false
       - key: NEXT_PUBLIC_SITE_URL      # the staging site's own address (staging must not claim the real one)
+        sync: false
+      - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+        value: k19bfqog
+      - key: NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET
+        value: quika_chat
+
+  - type: web
+    name: qyka-staging-admin
+    runtime: node
+    region: frankfurt
+    plan: starter                      # TODO(plan)
+    branch: staging
+    rootDir: admin
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - admin/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_API_BASE_URL  # the STAGING API's address: https://qyka-staging.onrender.com
         sync: false
       - key: NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
         value: k19bfqog

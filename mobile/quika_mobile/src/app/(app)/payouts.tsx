@@ -12,7 +12,7 @@ import { api, type Bank } from '@/lib/api';
 import { clockTime, dayLabel, errMsg, naira } from '@/lib/format';
 import { STATUS_LABEL, usePayouts } from '@/lib/payouts';
 
-/** Take earnings out to a bank account. Shared by the agent, the rider and the shopkeeper. */
+/** Take earnings out to a bank account. Shared by the agent and the rider. */
 export default function Payouts() {
   const router = useRouter();
   const { summary, history, error, loaded, reload } = usePayouts();

@@ -117,7 +117,7 @@ function ApplyForm({ cfg }: { cfg: EarnConfig["form"] }) {
   const [signedInAs, setSignedInAs] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!getToken("customer")) return;
+    if (!getToken()) return;
     let live = true;
     api.me()
       .then((u: any) => {
