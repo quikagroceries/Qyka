@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
 import { Text } from '@/components/Text';
+import { useColors } from '@/lib/theme';
 
 /** Keeps just the 10 digits after +234: drops a leading 0 or 234, and groups them as 801 234 5678. */
 export function formatNgPhone(input: string): string {
@@ -18,6 +19,7 @@ const ALIGN = { includeFontPadding: false, textAlignVertical: 'center' } as cons
 
 /** A Nigerian phone number. Looks like `Field`: fixed +234 on the left, the number formatted as you type. */
 export default function PhoneField({ value, onChange, locked = false }: { value: string; onChange: (formatted: string) => void; locked?: boolean }) {
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
   return (
     <View className={'h-[54px] flex-row items-center rounded-full border pl-5 pr-4 ' + (locked ? 'border-line bg-line/30' : 'bg-surface ') + (focused && !locked ? 'border-brand-orange' : 'border-line')}>
@@ -33,7 +35,7 @@ export default function PhoneField({ value, onChange, locked = false }: { value:
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         placeholder="801 234 5678"
-        placeholderTextColor="#9B9B9B"
+        placeholderTextColor={colors.faint}
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
         autoComplete="tel"

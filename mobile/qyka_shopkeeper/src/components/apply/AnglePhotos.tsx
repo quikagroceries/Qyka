@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Svg, { Path } from 'react-native-svg';
 
 import { ProofViewer } from '@/components/GoodsPhotos';
@@ -79,7 +80,7 @@ export default function AnglePhotos({ slots, photos, onChange, error }: { slots:
                           </View>
                         )}
                         <View className={'absolute bottom-1.5 left-1.5 rounded-full px-2 py-0.5 ' + (!proof || st?.ok ? 'bg-brand-army' : 'bg-amber-600')}>
-                          <Text className="text-[10px] font-bold text-white">{!proof || st?.ok ? '✓' : '!'}</Text>
+                          <Text className="text-[10px] font-bold text-canvas">{!proof || st?.ok ? '✓' : '!'}</Text>
                         </View>
                       </Pressable>
                     ) : (

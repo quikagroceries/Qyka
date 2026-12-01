@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Image } from '@/components/Image';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
+import { useT } from '@/lib/i18n';
 
 import CallScreen from '@/components/customer/CallScreen';
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
@@ -14,6 +16,7 @@ import { isPending, useMessages } from '@/lib/chat';
 import { captureProof } from '@/lib/proof';
 import { useSession } from '@/lib/session';
 import type { Conversation } from '@/lib/types';
+import { useColors } from '@/lib/theme';
 
 const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z', 'M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'];
 const PHONE = ['M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'];
@@ -37,6 +40,8 @@ const QUICK_REPLIES = ['Hello', 'On it', 'Almost done', 'Thank you'];
 
 /** One order's chat, live from the server. `backTo` is where the back arrow goes only when there is nothing to go back to (e.g. a deep link); otherwise it returns to where you came from; `who` names the other side. */
 export default function ChatScreen({ orderId, backTo, who }: { orderId: string; backTo: string; who: 'Customer' | 'Your agent' }) {
+  const colors = useColors();
+  const t = useT();
   const router = useRouter();
   const { user } = useSession();
   const chat = useMessages(orderId);
@@ -128,7 +133,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
               accessibilityLabel={`Call ${other?.full_name || 'your agent'}`}
               hitSlop={6}
               className="h-11 w-11 items-center justify-center rounded-full active:bg-sunken">
-              <Icon paths={PHONE} color="#1A1A1A" size={22} />
+              <Icon paths={PHONE} color={colors.ink} size={22} />
             </Pressable>
           ) : null}
         </View>
@@ -222,14 +227,14 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
             style={{ shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 5 }, elevation: 6 }}>
             <Pressable onPress={addPhoto} accessibilityRole="button" accessibilityLabel="Send a photo" hitSlop={4} className="h-11 w-11 items-center justify-center rounded-full active:bg-sunken">
               <View style={{ marginTop: -3 }}>
-                <Icon paths={CAMERA} color="#1A1A1A" size={24} />
+                <Icon paths={CAMERA} color={colors.ink} size={24} />
               </View>
             </Pressable>
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="Type a message"
-              placeholderTextColor="#9B9B9B"
+              placeholder={t("Type a message")}
+              placeholderTextColor={colors.faint}
               multiline
               style={{ maxHeight: 120, paddingTop: 13, paddingBottom: 11, lineHeight: 20 }}
               className="font-body min-h-[44px] flex-1 px-1 text-base text-ink"
@@ -240,7 +245,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
               accessibilityLabel="Send message"
               className={'h-11 w-11 items-center justify-center rounded-full ' + (text.trim() ? 'bg-brand-orange active:bg-brand-orange-dark' : 'bg-sunken')}
               style={({ pressed }) => ({ transform: [{ scale: pressed && text.trim() ? 0.94 : 1 }] })}>
-              <Icon paths={SEND} color={text.trim() ? '#1A1A1A' : '#B9B3A8'} size={20} width={2.25} />
+              <Icon paths={SEND} color={text.trim() ? colors.ink : colors.faint} size={20} width={2.25} />
             </Pressable>
           </View>
         </View>

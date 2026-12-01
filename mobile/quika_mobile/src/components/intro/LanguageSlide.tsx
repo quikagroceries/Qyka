@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
@@ -42,7 +43,7 @@ export default function LanguageSlide({ width, active, onChoose }: { width: numb
                 <Text className="text-sm text-muted">{l.description}</Text>
               </View>
               <View className={'h-7 w-7 items-center justify-center rounded-full border-2 ' + (on ? 'border-brand-orange-dark bg-brand-orange-dark' : 'border-line-strong')}>
-                {on ? <Text className="text-sm font-extrabold text-white">✓</Text> : null}
+                {on ? <Text className="text-sm font-extrabold text-canvas">✓</Text> : null}
               </View>
             </Pressable>
           );

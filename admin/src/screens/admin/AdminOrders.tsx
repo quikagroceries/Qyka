@@ -20,6 +20,11 @@ import { marketTone, TONE_COVER } from "@/lib/vendorVisuals";
 import { coverImageForMarket } from "@/lib/markets";
 import { summarizeOrderStatus } from "@/lib/orderStatus";
 import { usePolling } from "@/lib/usePolling";
+import ActivityTimeline from "@/components/admin/activity/ActivityTimeline";
+import OrderChat from "@/components/admin/activity/OrderChat";
+import RouteTrail from "@/components/admin/activity/RouteTrail";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { isOwnerOrAbove } from "@/lib/adminLevel";
 
 // An overview, not a live feed; paused while the tab is hidden (usePolling).
 const POLL_MS = 15000;
@@ -32,6 +37,7 @@ const ADMIN_CANCELLABLE = new Set([
 ]);
 
 export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned }: any) {
+  const { user: me } = useAuth();
   const [order, setOrder] = useState<any>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -312,6 +318,10 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
             agents={agents}
             onDone={() => { refresh(); onAssigned?.(); }}
           />
+
+          <ActivityTimeline orderId={orderId} title="What happened" description="Every step of this order and who took it, newest first." />
+          {isOwnerOrAbove(me) && <OrderChat orderId={orderId} />}
+          {isOwnerOrAbove(me) && <RouteTrail orderId={orderId} title="Agent and rider route" />}
 
           {order.status === "shopping" && (
             <Card>

@@ -15,6 +15,7 @@ import { LanguageProvider } from '@/lib/language';
 import { SplashProvider, useSplash } from '@/lib/splash';
 import { SessionProvider, useSession } from '@/lib/session';
 import { SignInPromptProvider } from '@/lib/signInPrompt';
+import { ThemeProvider, useColors, useTheme } from '@/lib/theme';
 
 // Signed-out people start on the intro slides, whatever order the screens are declared in.
 export const unstable_settings = { anchor: 'intro' };
@@ -24,6 +25,7 @@ SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 200, fade: true });
 
 function Navigator({ fontsReady }: { fontsReady: boolean }) {
+  const colors = useColors();
   const { user, ready } = useSession();
   const { done: splashDone, finish } = useSplash();
   // Until the saved sign-in has been checked, we don't know which screens to show.
@@ -31,7 +33,7 @@ function Navigator({ fontsReady }: { fontsReady: boolean }) {
   // Signed-out people land on the role picker (welcome), never straight on a login form.
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShown: false, animation: 'fade_from_bottom', contentStyle: { backgroundColor: '#F0ECE0' } }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'fade_from_bottom', contentStyle: { backgroundColor: colors.canvas } }}>
           <Stack.Protected guard={!!user}>
             <Stack.Screen name="(app)" options={{ animation: 'fade' }} />
           </Stack.Protected>
@@ -45,6 +47,12 @@ function Navigator({ fontsReady }: { fontsReady: boolean }) {
       {!splashDone ? <SplashOverlay ready={fontsReady} onDone={finish} /> : null}
     </View>
   );
+}
+
+// Light icons on a dark screen and dark ones on a light screen, following the theme.
+function ThemedStatusBar() {
+  const { scheme } = useTheme();
+  return <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
 export default function RootLayout() {
@@ -61,15 +69,17 @@ export default function RootLayout() {
   if (!fontsReady) return null;
   return (
     <LanguageProvider>
+      <ThemeProvider>
+      <ThemedStatusBar />
       <SessionProvider>
         <SplashProvider>
           <SignInPromptProvider>
-            <StatusBar style="dark" />
-            <Navigator fontsReady={fontsReady} />
+              <Navigator fontsReady={fontsReady} />
             <DialogHost />
           </SignInPromptProvider>
         </SplashProvider>
       </SessionProvider>
+      </ThemeProvider>
     </LanguageProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Image } from '@/components/Image';
 import { Text } from '@/components/Text';
 
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
@@ -96,7 +97,7 @@ function Timeline({ order, onPreview }: { order: AgentOrder; onPreview: (u: stri
           <View key={r.key} className="flex-row gap-3">
             <View className="items-center">
               <View className={'h-8 w-8 items-center justify-center rounded-full ' + (done ? 'bg-brand-army' : isCurrent ? 'bg-brand-orange' : 'bg-sunken')}>
-                {done ? <Text className="font-extrabold text-white">✓</Text> : <View className="h-2 w-2 rounded-full bg-faint" />}
+                {done ? <Text className="font-extrabold text-canvas">✓</Text> : <View className="h-2 w-2 rounded-full bg-faint" />}
               </View>
               {!last ? <View className={'my-1 w-0.5 flex-1 ' + (done ? 'bg-brand-army/40' : 'bg-line-strong')} /> : null}
             </View>

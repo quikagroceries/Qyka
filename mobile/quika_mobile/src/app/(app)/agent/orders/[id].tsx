@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Image } from '@/components/Image';
 import BankPicker from '@/components/BankPicker';
 import { Text } from '@/components/Text';
 
@@ -18,6 +19,8 @@ import { useMarkets } from '@/lib/catalog';
 import { agentOrderStore, useAgentOrder, useAgentOrderState, useAgentOrderSync } from '@/lib/orderStore';
 import type { Place, ProofPhoto } from '@/lib/proof';
 import type { AgentOrder, OrderItem, Purchase } from '@/lib/types';
+import { useDaylightWhileMounted } from '@/lib/theme';
+import { useJobLocation } from '@/lib/jobLocation';
 
 // The agent's shopping screen, live from the server (mirrors the web's shared Shopping screen).
 
@@ -209,6 +212,8 @@ function ItemRow({
 }
 
 export default function AgentOrderScreen() {
+  // Shopping in the market, in daylight: adaptive mode keeps the clear daytime look while this order is open.
+  useDaylightWhileMounted();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   // The order comes from the server and is asked for again every few seconds, so the customer's approvals and payments show up here.
@@ -241,6 +246,8 @@ export default function AgentOrderScreen() {
   const [notice, setNotice] = useState('');
 
   const status = found?.status;
+  // Where the agent is, about once a minute, from accepting the order until it's dropped at the hub.
+  useJobLocation(!!status && ['agent_assigned', 'shopping', 'awaiting_payment', 'paid'].includes(status));
   const marketId = found?.market_id;
   const boughtCount = found ? found.items.filter((it) => it.confirmed_price != null).length : 0;
 

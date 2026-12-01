@@ -16,6 +16,7 @@ import { useSuggestedEmail } from '@/lib/useSuggestedEmail';
 import { useAssignedMarket } from '@/lib/agentData';
 import { isEmail } from '@/lib/validate';
 import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
 
 const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z', 'M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'];
 const IMAGE = ['M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z', 'M9 9.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z', 'm21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'];
@@ -24,7 +25,8 @@ const LOCK = ['M19 11H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 
 
 /** One photo action: an icon over its label, in an equal-width tile. */
 function PhotoAction({ icon, label, onPress, disabled, danger }: { icon: string[]; label: string; onPress: () => void; disabled?: boolean; danger?: boolean }) {
-  const color = danger ? '#B3261E' : '#D9702F';
+  const colors = useColors();
+  const color = danger ? colors.danger : colors['brand-orange-dark'];
   return (
     <Pressable
       onPress={onPress}
@@ -45,6 +47,7 @@ function PhotoAction({ icon, label, onPress, disabled, danger }: { icon: string[
 
 /** A detail you can see but not change here: a normal white field, with a lock (or a Verified badge) so it reads as locked on purpose. */
 function LockedField({ value, verified }: { value: string; verified?: boolean }) {
+  const colors = useColors();
   return (
     <View className="min-h-[54px] flex-row items-center justify-between gap-3 rounded-full border border-line bg-surface pl-5 pr-4">
       <Text className="flex-1 text-base text-ink" numberOfLines={1}>
@@ -56,7 +59,7 @@ function LockedField({ value, verified }: { value: string; verified?: boolean })
           <Text className="text-[11px] font-bold text-brand-army">Verified</Text>
         </View>
       ) : (
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#8A7F74" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={colors.faint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
           {LOCK.map((d) => (
             <Path key={d} d={d} />
           ))}

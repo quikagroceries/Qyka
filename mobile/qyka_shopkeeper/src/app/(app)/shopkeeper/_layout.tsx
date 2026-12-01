@@ -10,6 +10,7 @@ import { Button, SafeAreaView } from '@/components/ui';
 import { api, type HubSetup as Setup } from '@/lib/api';
 import { lockFor } from '@/lib/home';
 import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
 
 // Whose hub is known to be set up (for the rest of this launch), so the dashboard never flashes the loading screen again.
 let setUpFor: string | null = null;
@@ -17,6 +18,7 @@ let setUpFor: string | null = null;
 // The tabs live in (tabs); an order's page pushes on top of them, so tapping an order always opens it. A newly approved
 // shopkeeper sees the setup checklist instead, until their hub is set up.
 export default function ShopkeeperLayout() {
+  const colors = useColors();
   const { user, home } = useSession();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [error, setError] = useState('');
@@ -57,7 +59,7 @@ export default function ShopkeeperLayout() {
     if (!setup.done) return <HubSetup setup={setup} onChanged={load} />;
   }
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#F0ECE0' } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Screen name="(tabs)" />
     </Stack>
   );

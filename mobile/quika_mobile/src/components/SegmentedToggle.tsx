@@ -4,6 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Path } from 'react-native-svg';
 
 import { Text } from '@/components/Text';
+import { useColors } from '@/lib/theme';
 
 const PAD = 5;
 
@@ -22,6 +23,7 @@ function Icon({ paths, color }: { paths: string[]; color: string }): ReactNode {
 
 /** A pill switch where one peach capsule springs between the options, like the tab bar's. */
 export default function SegmentedToggle<T extends string>({ value, onChange, segments }: { value: T; onChange: (v: T) => void; segments: Segment<T>[] }) {
+  const colors = useColors();
   const [width, setWidth] = useState(0);
   const segW = segments.length ? Math.max(width - PAD * 2, 0) / segments.length : 0;
   const idx = Math.max(segments.findIndex((s) => s.id === value), 0);
@@ -41,7 +43,7 @@ export default function SegmentedToggle<T extends string>({ value, onChange, seg
         const on = s.id === value;
         return (
           <Pressable key={s.id} onPress={() => onChange(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} className="flex-1 flex-row items-center justify-center gap-2 py-3">
-            <Icon paths={s.icon} color={on ? '#1A1A1A' : '#8A7F74'} />
+            <Icon paths={s.icon} color={on ? colors.ink : colors.faint} />
             <Text className={'text-sm font-bold ' + (on ? 'text-ink' : 'text-muted')}>{s.label}</Text>
             {s.count ? (
               <View className={'min-w-[20px] items-center rounded-full px-1.5 py-0.5 ' + (on ? 'bg-ink' : 'bg-sunken')}>

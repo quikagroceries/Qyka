@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Svg, { Path } from 'react-native-svg';
 
 import PhotoProblem from '@/components/PhotoProblem';
@@ -17,7 +18,7 @@ export function ProofViewer({ photo, onClose }: { photo: ProofPhoto | null; onCl
       <Pressable onPress={onClose} className="flex-1 items-center justify-center bg-black/90 p-4">
         {photo ? <Image source={{ uri: photo.uri }} className="h-full w-full" resizeMode="contain" /> : null}
         {s ? (
-          <View className="absolute bottom-12 left-5 right-5 rounded-2xl bg-white/95 px-4 py-3">
+          <View className="absolute bottom-12 left-5 right-5 rounded-2xl bg-surface/95 px-4 py-3">
             <Text className={'text-sm font-bold ' + (s.ok ? 'text-brand-army' : 'text-amber-700')}>{s.text}</Text>
           </View>
         ) : null}
@@ -78,7 +79,7 @@ export default function GoodsPhotos({ photos, onChange, place, max = 4, hint, er
                 <Pressable onPress={() => setViewing(p)} accessibilityLabel="View photo">
                   <Image source={{ uri: p.uri }} className="h-20 w-20 rounded-xl bg-sunken" />
                   <View className={'absolute bottom-1 left-1 rounded-full px-1.5 py-0.5 ' + (stamps[i].ok ? 'bg-brand-army' : 'bg-amber-600')}>
-                    <Text className="text-[10px] font-bold text-white">{stamps[i].ok ? '✓' : '!'}</Text>
+                    <Text className="text-[10px] font-bold text-canvas">{stamps[i].ok ? '✓' : '!'}</Text>
                   </View>
                 </Pressable>
                 <Pressable

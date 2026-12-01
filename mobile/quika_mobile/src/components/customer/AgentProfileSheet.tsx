@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 

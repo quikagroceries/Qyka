@@ -13,6 +13,7 @@ import { Text } from '@/components/Text';
 import { Button, SafeAreaView } from '@/components/ui';
 import { hasActiveRole, type Lock, type StaffRole } from '@/lib/home';
 import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
 
 const TITLE: Record<StaffRole, string> = { agent: 'Agent', rider: 'Rider' };
 
@@ -24,9 +25,10 @@ const FEATURES: Record<StaffRole, string[]> = {
 
 const LOCK = ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'];
 
-function LockIcon({ color = '#8A8478' }: { color?: string }) {
+function LockIcon({ color }: { color?: string }) {
+  const colors = useColors();
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color ?? colors.faint} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       {LOCK.map((d) => (
         <Path key={d} d={d} />
       ))}

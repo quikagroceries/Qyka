@@ -7,6 +7,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import { Text } from '@/components/Text';
 import { Avatar, SafeAreaView } from '@/components/ui';
 import type { Person } from '@/lib/types';
+import { useColors } from '@/lib/theme';
 
 const MIC = ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'];
 const SPEAKER = ['M11 5 6 9H2v6h4l5 4V5Z', 'M15.54 8.46a5 5 0 0 1 0 7.07', 'M19.07 4.93a10 10 0 0 1 0 14.14'];
@@ -54,6 +55,7 @@ function Ring({ delay, active }: { delay: number; active: boolean }) {
 const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 function Control({ label, paths, on, onPress }: { label: string; paths: string[]; on?: boolean; onPress: () => void }) {
+  const colors = useColors();
   return (
     <View className="items-center gap-2">
       <Pressable
@@ -65,8 +67,8 @@ function Control({ label, paths, on, onPress }: { label: string; paths: string[]
           transform: [{ scale: pressed ? 0.94 : 1 }],
         })}
       >
-        <Icon paths={paths} color={on ? '#FFFFFF' : '#1A1A1A'} />
-        {label === 'Mute' && on ? <View className="absolute h-0.5 w-8 rotate-45 rounded-full bg-white" /> : null}
+        <Icon paths={paths} color={on ? colors.canvas : colors.ink} />
+        {label === 'Mute' && on ? <View className="absolute h-0.5 w-8 rotate-45 rounded-full bg-canvas" /> : null}
       </Pressable>
       <Text className="text-xs font-semibold text-muted">{label}</Text>
     </View>

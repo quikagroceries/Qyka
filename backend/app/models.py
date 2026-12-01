@@ -27,3 +27,5 @@ from app.jobs.models import JobRun  # noqa: F401
 from app.market_changes.models import MarketChangeRequest  # noqa: F401
 from app.agent_applications.guarantor_models import GuarantorCall  # noqa: F401
 from app.waitlist.models import AppWaitlist  # noqa: F401
+from app.activity.models import ActivityEvent, LocationPing  # noqa: F401
+import app.activity.recorder  # noqa: F401,E402  (registers the activity log's save hook)

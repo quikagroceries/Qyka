@@ -145,6 +145,8 @@ async def get_current_user(
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account has been suspended")
     if (holder := user_id_var.get()) is not None:
         holder["id"] = str(user.id)  # so this request's log line says who it was (an id, never a name or number)
+        # ...and the activity log (app/activity/recorder.py) which job they were acting in.
+        holder["role"] = user.active_role.value if user.active_role else None
     return user
 
 

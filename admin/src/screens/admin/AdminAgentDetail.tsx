@@ -11,9 +11,14 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { CardSkeleton } from "@/components/ui/Skeleton";
+import ActivityTimeline from "@/components/admin/activity/ActivityTimeline";
+import RouteTrail from "@/components/admin/activity/RouteTrail";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { isOwnerOrAbove } from "@/lib/adminLevel";
 
 /** One agent on their own page: standing, ID verification, role and account control, and recent work. */
 export default function AdminAgentDetail({ id }: { id: string }) {
+  const { user: me } = useAuth();
   const [agent, setAgent] = useState<any>(null);
   const [account, setAccount] = useState<any>(null); // the generic user record UserAdminActions edits
   const [note, setNote] = useState("");
@@ -126,6 +131,9 @@ export default function AdminAgentDetail({ id }: { id: string }) {
           </Panel>
 
           {account && <UserAdminActions detail={account} onChanged={() => void load()} />}
+
+          <ActivityTimeline person={id} title="What they've done" description="Duty, orders, chats and calls, newest first." />
+          {isOwnerOrAbove(me) && <RouteTrail userId={id} title="Where they went on jobs" />}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-[72px]">

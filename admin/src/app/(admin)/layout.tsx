@@ -10,6 +10,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { api } from "@/lib/api";
 import { ADMIN_NAV } from "@/lib/nav";
 import { isOwnerOrAbove, isSuper } from "@/lib/adminLevel";
+import { useTrackAdminNavigation } from "@/lib/navHistory";
 
 function activeKeyFromPath(pathname) {
   if (pathname.startsWith("/admin/applications")) return "applications";
@@ -29,6 +30,8 @@ function activeKeyFromPath(pathname) {
   if (pathname.startsWith("/admin/content")) return "content";
   if (pathname.startsWith("/admin/platform")) return "platform";
   if (pathname.startsWith("/admin/settings")) return "settings";
+  if (pathname.startsWith("/admin/activity")) return "activity";
+  if (pathname.startsWith("/admin/launch-list")) return "launch";
   return "dashboard";
 }
 
@@ -77,6 +80,7 @@ function useIdleLogout(active: boolean, onIdle: () => void) {
 }
 
 export default function AdminLayout({ children }: any) {
+  useTrackAdminNavigation();
   const { user, setUser, handleLogout } = useAuth();
   const pathname = usePathname();
   useIdleLogout(!!user, handleLogout);

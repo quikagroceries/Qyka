@@ -8,7 +8,8 @@ import FloatingTabBar from '@/components/FloatingTabBar';
 // Shared tab bar look for the role apps: a floating, semi-transparent pill.
 export const tabScreenOptions = {
   headerShown: true,
-  sceneStyle: { backgroundColor: '#F0ECE0' },
+  // Transparent: the theme paints the app background behind every tab (src/lib/theme.tsx).
+  sceneStyle: { backgroundColor: 'transparent' },
   header: (props: Parameters<typeof AppHeader>[0]) => <AppHeader {...props} />,
   tabBarStyle: { position: 'absolute' as const, backgroundColor: 'transparent', borderTopWidth: 0, elevation: 0 },
 };

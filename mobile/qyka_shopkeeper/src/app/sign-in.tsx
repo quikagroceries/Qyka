@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import AuthBackdrop from '@/components/auth/AuthBackdrop';

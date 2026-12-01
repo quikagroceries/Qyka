@@ -134,6 +134,9 @@ async def claim(db: AsyncSession, *, user: User, order_id: uuid.UUID) -> dict:
         select(Order).where(Order.id == order_id).options(selectinload(Order.items))
         .execution_options(populate_existing=True)
     )).scalar_one()
+    # Claimed with one direct UPDATE (first come, first served), which the activity watcher can't see: log it here.
+    from app.activity.recorder import log as activity_log
+    activity_log(db, "job.claimed", "Rider claimed the delivery", order=order)
     return await _job(db, order, mine=True)
 
 

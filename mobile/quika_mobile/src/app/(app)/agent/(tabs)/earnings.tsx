@@ -1,14 +1,17 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/Text';
 
 import EarningsView from '@/components/EarningsView';
 import { useAgentData } from '@/lib/agentData';
+import { useColors } from '@/lib/theme';
 
 export default function AgentEarnings() {
+  const colors = useColors();
   const { summary, loaded, error } = useAgentData();
   if (!summary) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#F0ECE0' }}>
-        <Text style={{ textAlign: 'center', color: error ? '#B3261E' : '#4A4A4A' }}>{loaded && error ? error : 'Loading your earnings…'}</Text>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: colors.canvas }}>
+        <Text style={{ textAlign: 'center', color: error ? colors.danger : colors.muted }}>{loaded && error ? error : 'Loading your earnings…'}</Text>
       </View>
     );
   }

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Image, Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import Logo from '@/components/Logo';

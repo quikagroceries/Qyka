@@ -10,6 +10,7 @@ import { SafeAreaView } from '@/components/ui';
 import { api, type AppNotification, type NotificationPrefs } from '@/lib/api';
 import { clockTime, dayLabel } from '@/lib/format';
 import { notificationStore, useNotifications } from '@/lib/notifications';
+import { useColors } from '@/lib/theme';
 
 const PREFS: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
   { key: 'order_updates', label: 'Order updates', hint: 'Shopping, delivery and changes to your order' },
@@ -19,6 +20,7 @@ const PREFS: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
 ];
 
 export default function Notifications() {
+  const colors = useColors();
   const router = useRouter();
   const { items, unread, loaded, error } = useNotifications();
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
@@ -112,7 +114,7 @@ export default function Notifications() {
                   <Text className="text-base font-semibold text-ink">{p.label}</Text>
                   <Text className="text-xs text-muted">{p.hint}</Text>
                 </View>
-                <Switch value={prefs ? prefs[p.key] : true} disabled={!prefs} onValueChange={(v) => void toggle(p.key, v)} trackColor={{ true: '#EE9A5A', false: '#E0DDD3' }} thumbColor="#FFFFFF" ios_backgroundColor="#E0DDD3" />
+                <Switch value={prefs ? prefs[p.key] : true} disabled={!prefs} onValueChange={(v) => void toggle(p.key, v)} trackColor={{ true: '#EE9A5A', false: colors['line-strong'] }} thumbColor="#FFFFFF" ios_backgroundColor={colors['line-strong']} />
               </View>
             ))}
           </View>

@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { Image, ScrollView, Text as RNText, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -11,6 +12,7 @@ import { Button, SafeAreaView } from '@/components/ui';
 import { clockTime, dayLabel, naira, shortId } from '@/lib/format';
 import { useServerEarnings } from '@/lib/earnings';
 import { useAvailable } from '@/lib/payouts';
+import { useColors } from '@/lib/theme';
 
 /** Real figures from the server. */
 export type LiveEarnings = { today: string; week: string; total: string; pending: string; count: number; recent: { id: string; amount: string; at: string }[] };
@@ -117,11 +119,12 @@ export default function EarningsView({ subtitle, unit = 'deliveries', live }: { 
 
 /** The rider's or the hub's earnings screen: loads the server's figures, then shows them. */
 export function ServerEarnings({ kind, subtitle, unit }: { kind: 'rider' | 'hub'; subtitle: string; unit?: string }) {
+  const colors = useColors();
   const { data, error, loaded } = useServerEarnings(kind);
   if (!data) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: '#F0ECE0' }}>
-        <RNText style={{ textAlign: 'center', color: error ? '#B3261E' : '#4A4A4A' }}>{loaded && error ? error : 'Loading your earnings…'}</RNText>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, backgroundColor: colors.canvas }}>
+        <Text style={{ textAlign: 'center', color: error ? colors.danger : colors.muted }}>{loaded && error ? error : 'Loading your earnings…'}</Text>
       </View>
     );
   }

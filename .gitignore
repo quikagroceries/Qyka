@@ -12,3 +12,6 @@ node_modules/
 
 # Browser-testing screenshots and logs (Playwright MCP)
 .playwright-mcp/
+
+# Database dumps (contain personal data)
+backend/backups/

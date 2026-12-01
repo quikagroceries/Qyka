@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Image } from '@/components/Image';
 
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
@@ -146,7 +147,7 @@ export function ChoiceCard({ label, selected, onPress }: { label: string; select
       className={'flex-row items-center justify-between rounded-2xl border-2 px-4 py-3.5 active:opacity-80 ' + (selected ? 'border-brand-orange bg-brand-orange/10' : 'border-line bg-surface')}>
       <Text className="flex-1 text-base font-bold text-ink">{label}</Text>
       <View className={'h-6 w-6 items-center justify-center rounded-full border-2 ' + (selected ? 'border-brand-orange-dark bg-brand-orange-dark' : 'border-line-strong')}>
-        {selected ? <Text className="text-xs font-extrabold text-white">✓</Text> : null}
+        {selected ? <Text className="text-xs font-extrabold text-canvas">✓</Text> : null}
       </View>
     </Pressable>
   );

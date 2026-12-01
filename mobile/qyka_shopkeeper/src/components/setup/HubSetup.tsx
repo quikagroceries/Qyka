@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -12,6 +13,7 @@ import { Text } from '@/components/Text';
 import { Button, SafeAreaView } from '@/components/ui';
 import { api, ApiError, type HubSetup as Setup } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { useColors } from '@/lib/theme';
 
 const CHECK = 'M20 6 9 17l-5-5';
 
@@ -35,9 +37,10 @@ const WALKTHROUGH = [
 ];
 
 function Tick({ done, n }: { done: boolean; n: number }) {
+  const colors = useColors();
   return done ? (
     <View className="h-8 w-8 items-center justify-center rounded-full bg-brand-army">
-      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+      <Svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke={colors.canvas} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
         <Path d={CHECK} />
       </Svg>
     </View>

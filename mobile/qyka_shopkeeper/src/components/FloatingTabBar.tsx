@@ -5,6 +5,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/Text';
+import { useColors } from '@/lib/theme';
 
 /**
  * A slim, solid white floating pill. One peach capsule slides behind the
@@ -14,6 +15,7 @@ import { Text } from '@/components/Text';
 const PAD = 6;
 
 export default function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets: navInsets }: BottomTabBarProps) {
+  const colors = useColors();
   const safe = useSafeAreaInsets();
   const insets = { bottom: Math.max(safe.bottom, navInsets?.bottom ?? 0) };
   const activeKey = state.routes[state.index]?.key;
@@ -35,7 +37,7 @@ export default function FloatingTabBar({ state, descriptors, emitter, navigateTo
       <View
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         className="flex-row items-center rounded-full border border-line"
-        style={{ padding: PAD, backgroundColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+        style={{ padding: PAD, backgroundColor: colors.surface, shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 18, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
         {tabW > 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -53,7 +55,7 @@ export default function FloatingTabBar({ state, descriptors, emitter, navigateTo
           };
           return (
             <Pressable key={route.key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: focused }} accessibilityLabel={label} className="flex-1 items-center gap-0.5 py-2">
-              {options.tabBarIcon?.({ focused, color: focused ? '#2A2118' : '#8A7F74', size: 22 })}
+              {options.tabBarIcon?.({ focused, color: focused ? colors.ink : colors.faint, size: 22 })}
               <Text className={'text-[10px] font-bold ' + (focused ? 'text-ink' : 'text-faint')}>{label}</Text>
             </Pressable>
           );

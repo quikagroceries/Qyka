@@ -5,10 +5,15 @@ import { api } from "@/lib/api";
 import { errMsg } from "@/lib/hubUtils";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import UserAdminActions from "@/components/admin/UserAdminActions";
+import DeleteAccountPanel from "@/components/admin/DeleteAccountPanel";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { isOwnerOrAbove, isSuper } from "@/lib/adminLevel";
 import { Field, Fields, Notice, Panel, Pill } from "@/components/admin/kit";
 import { shortDate } from "@/components/admin/applicationMeta";
 import Button from "@/components/ui/Button";
 import { CardSkeleton } from "@/components/ui/Skeleton";
+import ActivityTimeline from "@/components/admin/activity/ActivityTimeline";
+import RouteTrail from "@/components/admin/activity/RouteTrail";
 
 const inputCls = "w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30";
 
@@ -22,6 +27,7 @@ export default function AdminUserDetail({ id }: { id: string }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [confirmSuspend, setConfirmSuspend] = useState(false);
+  const { user: me } = useAuth();
 
   const load = useCallback(async () => {
     try {
@@ -120,6 +126,9 @@ export default function AdminUserDetail({ id }: { id: string }) {
               </ul>
             )}
           </Panel>
+
+          <ActivityTimeline person={id} title="What they've done" description="Everything this person did, and everything on their orders, newest first." />
+          {isOwnerOrAbove(me) && <RouteTrail userId={id} title="Where they went on jobs" />}
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-[72px]">
@@ -171,6 +180,11 @@ export default function AdminUserDetail({ id }: { id: string }) {
                   <Button fullWidth variant={suspended ? "primary" : "neutral"} className={suspended ? "" : "!text-red-600"} onClick={() => setConfirmSuspend(true)}>
                     {suspended ? "Reactivate account" : "Suspend account"}
                   </Button>
+                )}
+                {isSuper(me) && (
+                  <div className="mt-3 border-t border-line pt-3">
+                    <DeleteAccountPanel key={detail.id} detail={detail} />
+                  </div>
                 )}
               </Panel>
             </>

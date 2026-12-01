@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import BackButton from "@/components/admin/BackButton";
 
 /**
  * The one page header for every admin screen: a breadcrumb line, the title, an optional one-line description, and
@@ -19,13 +20,14 @@ export default function AdminPageHeader({
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
-  /** A detail page's way back, shown in the breadcrumb: where it goes and what it's called. */
+  /** A detail page's way back: a Back button above the title (and a link in the breadcrumb). `label` is the list's name. */
   back?: { href: string; label: string };
   /** e.g. a StatTile row summarising the page */
   children?: ReactNode;
 }) {
   return (
     <header className="mb-6">
+      {back && <BackButton href={back.href} label={back.label.toLowerCase()} />}
       <nav className="mb-2 flex items-center gap-1.5 text-xs text-faint" aria-label="Breadcrumb">
         <span>Admin</span>
         {section && (<><span aria-hidden>/</span><span>{section}</span></>)}

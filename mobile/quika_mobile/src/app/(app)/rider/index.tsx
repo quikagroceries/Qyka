@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, View } from 'react-native';
+import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -13,6 +14,8 @@ import { ago, naira, shortId, splitAccent } from '@/lib/format';
 import type { ProofPhoto } from '@/lib/proof';
 import { rider, useRider } from '@/lib/riderStore';
 import type { RiderJob } from '@/lib/types';
+import { useDaylightWhileMounted } from '@/lib/theme';
+import { useJobLocation } from '@/lib/jobLocation';
 
 // A rider does one job at a time (the backend enforces it), so this screen is
 // either "the one job you're on" or "the pool you can take from". The job moves
@@ -186,6 +189,10 @@ export default function Jobs() {
 
   // A new job starts with no photos.
   const jobId = job?.id ?? null;
+  // On a live job the rider reads the phone outdoors: adaptive mode keeps the clear daytime look until it's delivered.
+  useDaylightWhileMounted(!!job);
+  // And where they are, about once a minute, until it's delivered (never without a job).
+  useJobLocation(!!job);
   const [photosFor, setPhotosFor] = useState<string | null>(jobId);
   if (photosFor !== jobId) {
     setPhotosFor(jobId);

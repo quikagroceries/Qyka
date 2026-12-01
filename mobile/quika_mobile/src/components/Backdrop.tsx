@@ -1,4 +1,5 @@
-import { Image, View, type ImageSourcePropType } from 'react-native';
+import { View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 
 export type BackdropPiece = {
   src: ImageSourcePropType;

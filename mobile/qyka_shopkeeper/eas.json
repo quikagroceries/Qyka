@@ -15,8 +15,7 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://qyka-staging.onrender.com",
-        "EXPO_PUBLIC_STAGING": "1"
+        "EXPO_PUBLIC_API_URL": "https://qyka.onrender.com"
       }
     },
     "production": {

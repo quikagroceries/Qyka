@@ -1,13 +1,19 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-export type LanguageCode = 'en' | 'pcm';
+import { LanguageNow, type LanguageCode } from '@/lib/i18n';
+
+export type { LanguageCode };
 
 export const LANGUAGES: { code: LanguageCode; native: string; description: string }[] = [
   { code: 'en', native: 'English', description: 'Use Qyka in English' },
-  { code: 'pcm', native: 'Naijá', description: 'Use Qyka in Pidgin' },
+  { code: 'pcm', native: 'Pidgin', description: 'Use Qyka in Pidgin' },
 ];
 
-// UI only for now: the choice lives in memory, and no screen is translated yet.
+const KEY = 'qyka_language';
+
+// The chosen language, remembered on this phone. Every screen follows it: Text, text boxes and dialogs translate through
+// lib/i18n.ts (Pidgin lines in lib/pidgin.ts).
 type Ctx = { language: LanguageCode; chosen: boolean; choose: (code: LanguageCode) => void };
 
 const LanguageContext = createContext<Ctx | null>(null);
@@ -15,12 +21,29 @@ const LanguageContext = createContext<Ctx | null>(null);
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<LanguageCode>('en');
   const [chosen, setChosen] = useState(false);
+
+  useEffect(() => {
+    SecureStore.getItemAsync(KEY)
+      .then((v) => {
+        if (v === 'en' || v === 'pcm') {
+          setLanguage(v);
+          setChosen(true);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
   const choose = useCallback((code: LanguageCode) => {
     setLanguage(code);
     setChosen(true);
+    void SecureStore.setItemAsync(KEY, code).catch(() => undefined);
   }, []);
   const value = useMemo(() => ({ language, chosen, choose }), [language, chosen, choose]);
-  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
+  return (
+    <LanguageContext.Provider value={value}>
+      <LanguageNow.Provider value={language}>{children}</LanguageNow.Provider>
+    </LanguageContext.Provider>
+  );
 }
 
 export function useLanguage(): Ctx {

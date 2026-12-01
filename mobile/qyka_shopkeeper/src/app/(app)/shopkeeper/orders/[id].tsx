@@ -1,7 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Image } from '@/components/Image';
 import { Text } from '@/components/Text';
+import { useT } from '@/lib/i18n';
 
 import Animated, { FadeInUp } from 'react-native-reanimated';
 
@@ -14,6 +16,7 @@ import { ago, shortId, splitAccent } from '@/lib/format';
 import { boughtItems, hub, useHub, useHubOrder } from '@/lib/hubStore';
 import type { ProofPhoto } from '@/lib/proof';
 import type { HubOrder } from '@/lib/types';
+import { useColors } from '@/lib/theme';
 
 // One order, one job at a time: which panel shows is decided by where the
 // order is in the hub's custody chain, so the shopkeeper only sees the next
@@ -24,6 +27,8 @@ const art = require('../../../../../assets/illustrations/order-handoff-vendor-cu
 const itemLabel = (it: HubOrder['items'][number]) => `${it.quantity ? `${it.quantity} × ` : ''}${it.description}`;
 
 export default function HubOrderScreen() {
+  const colors = useColors();
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   // The order comes from the server (the hub store asks again every few seconds). Once it has been handed over it leaves the
@@ -160,8 +165,8 @@ export default function HubOrderScreen() {
               onChangeText={setNote}
               multiline
               maxLength={500}
-              placeholder="What's missing, and anything the agent told you"
-              placeholderTextColor="#9B9B9B"
+              placeholder={t("What's missing, and anything the agent told you")}
+              placeholderTextColor={colors.faint}
               className={'font-body min-h-[64px] rounded-2xl border bg-surface p-3 text-base text-ink ' + (triedCheckIn && !note.trim() ? 'border-red-300' : 'border-line')}
             />
             {triedCheckIn && !note.trim() ? (

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Image, View, type ImageSourcePropType } from 'react-native';
+import { View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';

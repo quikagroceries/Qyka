@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, Switch, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, ScrollView, Switch, View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -14,6 +15,7 @@ import { useMarkets } from '@/lib/catalog';
 import EmailReminder from '@/components/EmailReminder';
 import { agentOrderStore, useAgentOrderState } from '@/lib/orderStore';
 import type { AgentOrder } from '@/lib/types';
+import { useColors } from '@/lib/theme';
 
 const readyToShop = (o: AgentOrder) => o.status === 'agent_assigned';
 const inProgress = (o: AgentOrder) => o.status === 'shopping';
@@ -72,6 +74,7 @@ function TaskCard({ order, market, tone, index, onOpen }: { order: AgentOrder; m
 }
 
 export default function AgentHome() {
+  const colors = useColors();
   const router = useRouter();
   const { orders, loaded, error } = useAgentOrderState();
   const { summary } = useAgentData();
@@ -171,9 +174,9 @@ export default function AgentHome() {
                 value={summary.is_available}
                 disabled={availBusy}
                 onValueChange={toggleAvailable}
-                trackColor={{ true: '#EE9A5A', false: '#E0DDD3' }}
+                trackColor={{ true: '#EE9A5A', false: colors['line-strong'] }}
                 thumbColor="#FFFFFF"
-                ios_backgroundColor="#E0DDD3"
+                ios_backgroundColor={colors['line-strong']}
               />
             </View>
             {availError ? <Text className="text-xs font-semibold text-red-700">{availError}</Text> : null}

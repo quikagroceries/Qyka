@@ -267,6 +267,9 @@ function HubCard({ hub, busy, onToggle, onRename, multiple, onChanged }: any) {
           {hub.is_active ? "Switch off" : "Switch on"}
         </Button>
         {isOwner && <ChangeShopkeeper hub={hub} onDone={onChanged} />}
+        <Link href={`/admin/activity?hub=${hub.id}`} className="inline-flex min-h-[40px] items-center rounded-full px-3 text-sm font-semibold text-brand-orange-dark hover:underline">
+          Activity
+        </Link>
       </div>
       {hub.is_active === false && hub.orders_at_hub > 0 && (
         <p className="text-xs text-muted">Switched off: no new drop-offs, but the orders already here carry on.</p>

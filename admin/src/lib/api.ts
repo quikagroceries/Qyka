@@ -305,6 +305,9 @@ export const api = {
     request(`/admin/agents/${userId}/duty`, { method: "POST", body: { on_duty: onDuty } }),
   suspendUser: (userId) => request(`/admin/users/${userId}/suspend`, { method: "POST" }),
   reactivateUser: (userId) => request(`/admin/users/${userId}/reactivate`, { method: "POST" }),
+  /** Super admins only: delete an account for good so its phone/email can be reused (erased, or anonymised if it has history). */
+  forceDeleteUser: (userId: string, body: { confirm: string; reason: string; write_off_wallet?: boolean }) =>
+    request(`/admin/users/${userId}/force-delete`, { method: "POST", body }),
   adjustWallet: (userId, body: { direction: "credit" | "debit"; amount: string; note: string }) =>
     request(`/admin/users/${userId}/wallet/adjust`, { method: "POST", body }),
   getVendorTransfers: (onlyFailed?: boolean) =>
@@ -376,6 +379,20 @@ export const api = {
   listHubs: () => request("/admin/hubs"),
   /** Who asked (on the website) to be told when the apps are in the stores. Owners only. */
   getLaunchList: () => request("/admin/waitlist"),
+  /** The activity log, newest first: everything, or one person / order / hub. `kind` may be a group like "chat.". */
+  getActivity: (q: { person?: string; order_id?: string; hub_id?: string; kind?: string; before?: string; limit?: number }) => {
+    const p = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => v !== undefined && v !== "" && p.set(k, String(v)));
+    return request(`/admin/activity?${p.toString()}`);
+  },
+  /** Owners and super admins: an order's whole chat. Each look is written to the audit log. */
+  getOrderChat: (orderId: string) => request(`/admin/orders/${orderId}/chat`),
+  /** Owners and super admins: where an agent or rider went while working (a person, an order, or both). */
+  getLocations: (q: { user_id?: string; order_id?: string }) => {
+    const p = new URLSearchParams();
+    Object.entries(q).forEach(([k, v]) => v && p.set(k, v));
+    return request(`/admin/locations?${p.toString()}`);
+  },
   /** Notes that our team sent the WhatsApp invite to Qyka Hub (the page opens WhatsApp itself). */
   markHubInvited: (hubId: string) => request(`/admin/hubs/${hubId}/invite-sent`, { method: "POST" }),
   createHub: (body: { full_name: string; phone: string; market_id: string; hub_name?: string }) =>

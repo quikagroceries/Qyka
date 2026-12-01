@@ -1,4 +1,5 @@
-import { Image, Pressable, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';

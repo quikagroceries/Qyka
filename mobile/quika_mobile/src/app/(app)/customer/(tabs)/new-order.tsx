@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
+import { Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { Text } from '@/components/Text';

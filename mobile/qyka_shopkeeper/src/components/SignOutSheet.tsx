@@ -1,4 +1,5 @@
-import { Image, Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Image } from '@/components/Image';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';

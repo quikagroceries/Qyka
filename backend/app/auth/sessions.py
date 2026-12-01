@@ -157,6 +157,10 @@ async def revoke_all(db: AsyncSession, user_id: uuid.UUID, reason: str) -> int:
         .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
         .values(revoked_at=_now(), revoked_reason=reason)
     )
+    if result.rowcount:
+        # One direct UPDATE for every device, which the activity watcher can't see: log it here.
+        from app.activity.recorder import log as activity_log
+        activity_log(db, "auth.sign_out", f"Signed out on every device ({reason})", actor_id=user_id)
     await db.flush()
     return result.rowcount or 0
 

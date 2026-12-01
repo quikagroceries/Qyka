@@ -1,12 +1,15 @@
 import Svg, { Circle, Path } from 'react-native-svg';
-import { ActivityIndicator, Image, Pressable, TextInput, View, type ImageSourcePropType, type TextInputProps } from 'react-native';
+import { ActivityIndicator, Pressable, TextInput, View, type ImageSourcePropType, type TextInputProps } from 'react-native';
+import { Image } from '@/components/Image';
 import { Text } from '@/components/Text';
+import { useT } from '@/lib/i18n';
 import { cssInterop } from 'nativewind';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { useEffect, useState } from 'react';
 import { illustrationForItem } from '@/lib/foodVisuals';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
+import { useColors } from '@/lib/theme';
 
 // react-native-safe-area-context's view doesn't take className on its own.
 cssInterop(SafeAreaView, { className: 'style' });
@@ -131,11 +134,14 @@ export function ErrorBanner({ message }: { message?: string | null }) {
 }
 
 export function Field({ onFocus, onBlur, ...props }: TextInputProps) {
+  const colors = useColors();
   const [focused, setFocused] = useState(false);
+  const t = useT();
   return (
     <TextInput
-      placeholderTextColor="#9B9B9B"
+      placeholderTextColor={colors.faint}
       {...props}
+      placeholder={props.placeholder ? t(props.placeholder) : props.placeholder}
       onFocus={(e) => {
         setFocused(true);
         onFocus?.(e);
@@ -156,6 +162,7 @@ export function Field({ onFocus, onBlur, ...props }: TextInputProps) {
 
 /** Big centred digit entry for the 4-digit handover codes. */
 export function CodeInput({ value, onChange, length = 4 }: { value: string; onChange: (v: string) => void; length?: number }) {
+  const colors = useColors();
   return (
     <TextInput
       value={value}
@@ -163,7 +170,7 @@ export function CodeInput({ value, onChange, length = 4 }: { value: string; onCh
       keyboardType="number-pad"
       maxLength={length}
       placeholder={'0'.repeat(length)}
-      placeholderTextColor="#9B9B9B"
+      placeholderTextColor={colors.faint}
       className="rounded-2xl bg-sunken py-3.5 text-center text-3xl font-extrabold tracking-[12px] text-ink"
     />
   );

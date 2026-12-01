@@ -1,12 +1,12 @@
 import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components/Text';
+import { useColors } from '@/lib/theme';
 
-const INK = '#1A1A1A';
-const TRACK = 'rgba(26, 26, 26, 0.2)';
 
 /** The intro's page indicator for any multi-step flow: current step a wide ink pill, finished steps tappable dots. */
 export default function StepDots({ labels, index, onGo }: { labels: string[]; index: number; onGo?: (i: number) => void }) {
+  const colors = useColors();
   return (
     <View className="items-center gap-2">
       <View className="flex-row items-center" style={{ gap: 6 }}>
@@ -17,7 +17,7 @@ export default function StepDots({ labels, index, onGo }: { labels: string[]; in
             hitSlop={8}
             accessibilityLabel={l}
             onPress={() => onGo?.(i)}
-            style={{ width: i === index ? 36 : 10, height: 10, borderRadius: 5, backgroundColor: i <= index ? INK : TRACK }}
+            style={{ width: i === index ? 36 : 10, height: 10, borderRadius: 5, backgroundColor: i <= index ? colors.ink : colors.ink + '33' }}
           />
         ))}
       </View>

@@ -1,3 +1,26 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Light defaults; src/lib/theme.tsx swaps these per theme. Keep in step with LIGHT in src/lib/palettes.ts. */
+:root {
+  --brand-orange: 238 154 90;
+  --brand-orange-dark: 217 112 47;
+  --brand-green: 168 173 92;
+  --brand-green-dark: 143 148 72;
+  --brand-army: 79 91 46;
+  --gold: 246 196 160;
+  --ink: 26 26 26;
+  --canvas: 240 236 224;
+  --canvas-deep: 229 222 205;
+  --chalk: 244 240 230;
+  --surface: 255 255 255;
+  --surface-2: 253 250 245;
+  --sunken: 240 238 235;
+  --sunken-2: 247 245 242;
+  --line: 238 238 232;
+  --line-strong: 224 221 211;
+  --muted: 74 74 74;
+  --faint: 155 155 155;
+  --danger: 179 38 30;
+}

@@ -16,6 +16,7 @@ from app.auth import service as auth_service
 from app.auth import sessions as auth_sessions
 from app.jobs import runner
 from app.kyc import service as kyc_service
+from app.activity import routes as activity_routes
 from app.notifications import push as push_service
 from app.payments import service as payments_service
 
@@ -34,6 +35,7 @@ JOBS: list[Job] = [
     Job("prune_otp_codes", timedelta(hours=1), "Delete sign-in codes that expired over a day ago", auth_service.prune_otp_codes),
     Job("prune_auth_sessions", timedelta(hours=1), "Delete sign-in sessions that ended over 30 days ago", auth_sessions.prune),
     Job("prune_kyc_uploads", timedelta(hours=1), "Remove identity photos that were started but never finished", kyc_service.prune_unconfirmed),
+    Job("prune_activity", timedelta(days=1), "Remove activity, location history and chat older than 12 months", activity_routes.prune),
     Job("prune_job_runs", timedelta(days=1), "Forget job history older than two weeks", runner.prune_runs),
 ]
 

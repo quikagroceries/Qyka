@@ -1,4 +1,5 @@
-import { Image, ScrollView, View, type ImageSourcePropType } from 'react-native';
+import { ScrollView, View, type ImageSourcePropType } from 'react-native';
+import { Image } from '@/components/Image';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import { Text } from '@/components/Text';
