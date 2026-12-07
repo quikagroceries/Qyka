@@ -30,7 +30,7 @@ export default function MarketingPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="grain-overlay min-h-screen bg-canvas text-ink">
+      <div className="grain-overlay min-h-screen overflow-x-clip bg-canvas text-ink">
         <MarketingHeader overlay />
         <FlyLayer targetId={HERO_LIST_ID} />
 
