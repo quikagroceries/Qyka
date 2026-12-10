@@ -8,6 +8,10 @@ import listShot from "@/assets/guides/send-list-s1-list.jpg";
 import marketShot from "@/assets/guides/send-list-s2-market.jpg";
 import addressShot from "@/assets/guides/send-list-s3-address.jpg";
 import estimateShot from "@/assets/guides/send-list-s4-estimate.jpg";
+import ordersShot from "@/assets/guides/track-order-s1-orders.jpg";
+import progressShot from "@/assets/guides/track-order-s2-progress.jpg";
+import agentShot from "@/assets/guides/track-order-s3-agent.jpg";
+import liveShot from "@/assets/guides/track-order-s4-live.jpg";
 
 /**
  * A short how-to, recorded from the real app: a looping, silent clip in a phone frame beside the steps it shows.
@@ -59,6 +63,42 @@ export const SEND_LIST_GUIDE: Guide = {
     },
   ],
 };
+
+export const TRACK_ORDER_GUIDE: Guide = {
+  id: "guide-track-order",
+  title: "Track your order",
+  sub: "See where your order is, from the market to your door.",
+  video: "/guides/track-order.mp4",
+  poster: "/guides/track-order-poster.jpg",
+  steps: [
+    {
+      title: "Open Track",
+      body: "Every order in progress is here, with a bar showing how far along it is.",
+      at: 0,
+      shot: ordersShot,
+    },
+    {
+      title: "See what's happening now",
+      body: "Tap the order. It says what your agent is doing right now and which step comes next.",
+      at: 4.0,
+      shot: progressShot,
+    },
+    {
+      title: "Meet your agent",
+      body: "Your agent's name is on the order. Tap Chat with agent to ask about an item or a stall.",
+      at: 8.0,
+      shot: agentShot,
+    },
+    {
+      title: "Watch items get bought",
+      body: "Live from the market ticks each item off as your agent buys it.",
+      at: 11.7,
+      shot: liveShot,
+    },
+  ],
+};
+
+export const GUIDES: Guide[] = [SEND_LIST_GUIDE, TRACK_ORDER_GUIDE];
 
 export default function HowToGuide({ guide = SEND_LIST_GUIDE }: { guide?: Guide }) {
   const still = useReducedMotion();

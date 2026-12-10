@@ -7,7 +7,7 @@ import { HELP_TOPICS } from "@/lib/helpContent";
 import { LANDING } from "@/content/landing";
 import MarketingCard from "@/components/marketing/MarketingCard";
 import { Section } from "@/components/marketing/Section";
-import HowToGuide from "@/components/marketing/HowToGuide";
+import HowToGuide, { GUIDES } from "@/components/marketing/HowToGuide";
 
 export default function HelpClient() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -72,7 +72,11 @@ export default function HelpClient() {
         <Section className="py-16 sm:py-24">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <h2 className="font-display text-2xl font-bold mb-10">See how it works</h2>
-            <HowToGuide />
+            <div className="space-y-20 sm:space-y-24">
+              {GUIDES.map((g) => (
+                <HowToGuide key={g.id} guide={g} />
+              ))}
+            </div>
           </div>
         </Section>
       )}
