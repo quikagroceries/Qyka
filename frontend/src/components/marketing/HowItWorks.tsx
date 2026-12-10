@@ -17,6 +17,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
 
 import { useT } from "@/lib/locale";
+import { DotGrid } from "@/components/marketing/craft";
 
 import tomatoes from "@/assets/illustrations/tomatoes.webp";
 import pepper from "@/assets/illustrations/pepper.webp";
@@ -617,9 +618,10 @@ export default function HowItWorks() {
         })}
       </ol>
 
-      {/* the stage */}
-      <div className="relative overflow-hidden rounded-[2rem] border border-line bg-surface p-4 shadow-sm sm:p-6">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-brand-orange/10 blur-3xl" />
+      {/* the stage, standing on a dot grid */}
+      <div className="relative">
+      <DotGrid className="-inset-8 opacity-35 sm:-inset-12" />
+      <div className="relative z-10 overflow-hidden rounded-[2rem] border border-line bg-surface p-4 shadow-[0_24px_50px_-28px_rgba(120,70,30,0.45)] sm:p-6">
         <div className="relative mb-4 flex items-center justify-between">
           <span className="rounded-full bg-[#FBE7D5] px-3 py-1 font-display text-xs font-extrabold text-ink">{st.step(step + 1)}</span>
           <span className="text-xs font-semibold text-faint">{st.example}</span>
@@ -655,7 +657,7 @@ export default function HowItWorks() {
 
         {step === 2 && !needItems && (
           <Link
-            href="/shop"
+            href="/#get-app"
             className="relative mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-brand-orange px-6 font-display font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.98]"
           >
             {st.cta}
@@ -664,6 +666,7 @@ export default function HowItWorks() {
             </svg>
           </Link>
         )}
+      </div>
       </div>
     </div>
   );

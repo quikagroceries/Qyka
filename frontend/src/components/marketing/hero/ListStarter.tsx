@@ -3,9 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 
-import { saveGuestDraft } from "@/lib/guestDraft";
 import { useT } from "@/lib/locale";
 import { ADD_ITEM_EVENT, useTypedPlaceholder } from "@/components/marketing/anim";
 import QuickPicks from "@/components/marketing/hero/QuickPicks";
@@ -13,7 +11,6 @@ import { formatItem, unitFor, type ListItem } from "@/components/marketing/hero/
 import { parseLine } from "@/components/marketing/hero/listHelpers";
 
 export default function ListStarter({ id }: { id: string }) {
-  const router = useRouter();
   const t = useT();
   const [text, setText] = useState("");
   const [items, setItems] = useState<ListItem[]>([]);
@@ -51,21 +48,12 @@ export default function ListStarter({ id }: { id: string }) {
     return () => window.removeEventListener(ADD_ITEM_EVENT, onAdd);
   }, []);
 
-  async function start(e?: FormEvent) {
+  // Ordering happens in the app: send them to the download buttons.
+  function start(e?: FormEvent) {
     e?.preventDefault();
     setBusy(true);
-    try {
-      const list = [...items.map(formatItem), text.trim()].filter(Boolean).join("\n");
-      if (list) {
-        // Loaded on demand so the landing page doesn't ship the list builder.
-        const { buildDraft } = await import("@/components/order/ListBuilder");
-        const draft = buildDraft("freetext", [{ item: "", price: "", qty: "1", note: "" }], list, "");
-        saveGuestDraft({ marketId: null, step: "list", stagedList: draft, address: "", marketSlug: null });
-      }
-    } catch {
-      /* fall through - the shop still opens, just with an empty list */
-    }
-    router.push("/shop");
+    document.getElementById("get-app")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => setBusy(false), 600);
   }
 
   const count = items.length;
@@ -75,11 +63,15 @@ export default function ListStarter({ id }: { id: string }) {
       onSubmit={start}
       aria-label="Start your list"
       className={
-        "rounded-[2rem] border bg-white/95 p-2.5 text-left shadow-[0_6px_20px_-10px_rgba(120,70,30,0.2)] backdrop-blur transition-shadow duration-300 sm:p-3 " +
-        (flash ? "border-brand-orange ring-4 ring-brand-orange/30" : "border-white")
+        "rounded-[2.2rem] border bg-white/95 p-3 text-left shadow-[0_18px_40px_-24px_rgba(120,70,30,0.35)] backdrop-blur transition-shadow duration-300 sm:p-4 " +
+        (flash ? "border-brand-orange ring-4 ring-brand-orange/30" : "border-[#E6D3C0]")
       }
     >
-      <div className="flex items-center gap-2 rounded-full bg-canvas py-1.5 pl-5 pr-1.5 ring-1 ring-line transition focus-within:ring-2 focus-within:ring-brand-orange sm:gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3 rounded-full bg-[#FBF7F1] py-1.5 pl-5 pr-4 ring-1 ring-[#E6D3C0] transition focus-within:ring-2 focus-within:ring-brand-orange">
+        <svg viewBox="0 0 24 24" className="hidden h-5 w-5 shrink-0 text-ink/60 sm:block" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <path d="M4 6h12M4 11h12M4 16h6M14.5 19.5l5.5-5.5-2-2-5.5 5.5-.5 2.5 2.5-.5Z" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         <label htmlFor={id} className="sr-only">{t.hero.listLabel}</label>
         <input
           id={id}
@@ -89,12 +81,13 @@ export default function ListStarter({ id }: { id: string }) {
           placeholder={placeholder || t.hero.searchPlaceholder}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className="min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink placeholder:text-faint focus:outline-none sm:text-lg"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-base text-ink placeholder:text-ink/55 focus:outline-none sm:text-lg"
         />
+      </div>
         <button
           type="submit"
           disabled={busy}
-          className="group/cta inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-full bg-brand-orange px-5 font-display text-base font-bold text-[#1A1A1A] transition hover:bg-brand-orange-dark active:scale-[0.98] disabled:opacity-60 sm:px-7"
+          className="group/cta inline-flex min-h-[56px] shrink-0 items-center justify-center gap-2 rounded-full bg-brand-orange px-5 font-display text-base font-bold text-[#1A1A1A] shadow-[0_8px_18px_-10px_rgba(217,112,47,0.8)] transition hover:bg-brand-orange-dark active:scale-[0.97] disabled:opacity-60 sm:px-8 sm:text-lg"
         >
           {busy ? t.hero.opening : t.hero.button}
           <svg viewBox="0 0 24 24" className="h-5 w-5 transition-transform group-hover/cta:translate-x-1" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>

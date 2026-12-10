@@ -36,10 +36,13 @@ export default function StoreButtons({
   app,
   onComingSoon,
   className = "",
+  soft = false,
 }: {
   app: AppKey;
   onComingSoon: (platform: Platform) => void;
   className?: string;
+  /** A lighter outline, for the hero where the waitlist button carries the weight. */
+  soft?: boolean;
 }) {
   const t = useT();
   return (
@@ -59,7 +62,10 @@ export default function StoreButtons({
           </>
         );
         const cls =
-          "inline-flex min-h-[56px] items-center gap-2 rounded-2xl border-2 border-ink/90 bg-surface px-3 py-2 sm:gap-3 sm:px-4 text-left transition hover:bg-[#FBE7D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark active:scale-[0.98]";
+          (soft
+            ? "inline-flex min-h-[64px] items-center gap-2 rounded-full border border-[#E6D3C0] bg-white/90 shadow-sm backdrop-blur hover:border-[#C9A88A] !pl-5 !pr-7 "
+            : "inline-flex min-h-[56px] items-center gap-2 rounded-2xl border-2 border-ink/90 bg-surface hover:bg-[#FBE7D5] ") +
+          "px-3 py-2 sm:gap-3 sm:px-4 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark active:scale-[0.98]";
         return href ? (
           <a key={platform} href={href} target="_blank" rel="noopener noreferrer" className={cls}>
             {body}

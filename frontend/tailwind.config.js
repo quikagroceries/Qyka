@@ -57,8 +57,11 @@ module.exports = {
         display: ["var(--font-bricolage)", "'Bricolage Grotesque'", "system-ui", "sans-serif"],
         // Editorial serif — marketing headlines only (see layout.tsx).
         serif: ["var(--font-fraunces)", "'Fraunces'", "Georgia", "serif"],
+        slab: ["var(--font-bitter)", "'Bitter'", "Georgia", "serif"],
         // Logo wordmark only ("Qyka" / "Groceries" in the expanded sidebar)
         // - never real UI text.
+        // Handwriting - the paper "Tell me when it's out" slips only.
+        hand: ["var(--font-caveat)", "'Caveat'", "cursive"],
         logo: ["var(--font-bagel-fat-one)", "'Bagel Fat One'", "system-ui", "sans-serif"],
       },
       boxShadow: {

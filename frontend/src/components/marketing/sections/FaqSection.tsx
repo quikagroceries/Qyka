@@ -97,7 +97,7 @@ function FaqList() {
 export default function FaqSection({ caption }: { caption: string }) {
   const t = useT();
   return (
-    <section id="faq" className="relative scroll-mt-24 border-t border-line bg-surface">
+    <section id="faq" className="relative scroll-mt-24">
       <SectionRider caption={caption} art={RIDER_ART} mode="still" at={6} />
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-[1fr_1.6fr]">
         <div>

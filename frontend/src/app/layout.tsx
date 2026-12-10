@@ -1,5 +1,5 @@
 import "./globals.css";
-import { Bagel_Fat_One, Bricolage_Grotesque, DM_Sans, Fraunces } from "next/font/google";
+import { Bagel_Fat_One, Bitter, Bricolage_Grotesque, Caveat, DM_Sans, Fraunces } from "next/font/google";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import LocaleSync from "@/components/marketing/LocaleSync";
 import { CONTACT_EMAIL } from "@/lib/contact";
@@ -45,6 +45,23 @@ const fraunces = Fraunces({
   axes: ["opsz", "SOFT", "WONK"],
   display: "swap",
   variable: "--font-fraunces",
+});
+
+// Slab serif for the home page hero headline: sturdy, printed-sign letterforms.
+const bitter = Bitter({
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-bitter",
+});
+
+// Handwriting - the "Tell me when it's out" paper slips only, so they read as written by hand.
+const caveat = Caveat({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  display: "swap",
+  variable: "--font-caveat",
 });
 
 export const metadata = {
@@ -142,7 +159,7 @@ export default async function RootLayout({ children }: any) {
         />
       </head>
       <body
-        className={`${dmSans.variable} ${bricolage.variable} ${fraunces.variable} ${bagelFatOne.variable} font-sans antialiased`}
+        className={`${dmSans.variable} ${bricolage.variable} ${fraunces.variable} ${bitter.variable} ${bagelFatOne.variable} ${caveat.variable} font-sans antialiased`}
         suppressHydrationWarning
       >
         <ContentBoot overrides={overrides}>

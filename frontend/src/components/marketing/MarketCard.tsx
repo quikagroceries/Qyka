@@ -21,6 +21,7 @@ export default function MarketCard({
   timeLabel,
   actionLabel,
   showCategories = false,
+  plainHeader = false,
 }: {
   market: Market;
   status: MarketCardStatus;
@@ -29,14 +30,35 @@ export default function MarketCard({
   timeLabel?: string;
   actionLabel: string;
   showCategories?: boolean;
+  /** A drawn district tag in place of the photo (used when the photo would repeat another card's). */
+  plainHeader?: boolean;
 }) {
-  const href = status === "open" ? `/shop?market=${market.slug}` : `/markets/${market.slug}`;
+  const href = `/markets/${market.slug}`;
 
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-canvas transition hover:-translate-y-1 hover:shadow-md"
+      className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-canvas transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_22px_40px_-20px_rgba(0,0,0,0.45)]"
     >
+      {plainHeader ? (
+        <div className="relative flex h-48 flex-col justify-between overflow-hidden bg-[#F3E6D6] p-5">
+          {/* a stall awning, drawn */}
+          <svg aria-hidden viewBox="0 0 240 40" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-7 w-full">
+            {Array.from({ length: 12 }, (_, i) => (
+              <path key={i} d={`M${i * 20} 0h20v24a10 10 0 0 1-20 0Z`} fill={i % 2 ? "#FFF6EA" : "#EE9A5A"} />
+            ))}
+          </svg>
+          <svg aria-hidden viewBox="0 0 120 120" className="absolute -bottom-6 -right-4 h-36 w-36 text-[#D9702F]/25 transition duration-300 group-hover:scale-105">
+            <path d="M60 8c-20 0-36 16-36 36 0 27 36 66 36 66s36-39 36-66C96 24 80 8 60 8Z" fill="none" stroke="currentColor" strokeWidth="6" />
+            <circle cx="60" cy="44" r="13" fill="none" stroke="currentColor" strokeWidth="6" />
+          </svg>
+          <span />
+          <span className="relative">
+            <span className="block font-display text-[0.7rem] font-extrabold tracking-[0.18em] text-[#D9702F]">{(market.state || "").toUpperCase()}</span>
+            <span className="mt-1 block font-display text-3xl font-extrabold leading-none tracking-tight text-ink">{market.city}</span>
+          </span>
+        </div>
+      ) : (
       <div className="relative h-48 overflow-hidden">
         <Image
           src={coverImageForMarket(market)}
@@ -48,11 +70,17 @@ export default function MarketCard({
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-black/0 to-black/0" />
       </div>
+      )}
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
           <h3 className="font-display text-xl font-extrabold">{market.name}</h3>
           <span className={"shrink-0 rounded-full px-2.5 py-1 text-[0.7rem] font-bold " + STATUS_PILL[status]}>
-            {status === "open" && <span className="mr-1 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-brand-green align-middle" />}
+            {status === "open" && (
+              <span className="relative mr-1.5 inline-flex h-1.5 w-1.5 align-middle">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-70 motion-reduce:hidden" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand-green" />
+              </span>
+            )}
             {statusLabel}
           </span>
         </div>

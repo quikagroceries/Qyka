@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 
 import { api } from "@/lib/api";
 import { useT } from "@/lib/locale";
@@ -12,6 +12,8 @@ import { refreshWaitlistStats, useWaitlistStats } from "@/lib/useWaitlistStats";
 import { guessPlatform } from "@/components/marketing/LaunchSlip";
 import { Reveal } from "@/components/marketing/motion";
 import Eyebrow from "@/components/marketing/Eyebrow";
+import { HandInput, PAPER, Written } from "@/components/marketing/paper";
+import { Tilt } from "@/components/marketing/craft";
 
 export const WAITLIST_ID = "waitlist";
 /** The form card itself: on phones it sits below the explanation, so buttons jump straight here. */
@@ -30,14 +32,100 @@ const DRAFT_KEY = "qyka_waitlist_draft";
 const JOINED_KEY = "qyka_waitlist_joined";
 
 const NEXT_HREF: Record<Role, string> = {
-  customer: "/#hero-list",
-  agent: "/for-agents#apply",
-  rider: "/for-riders#apply",
+  customer: "/login",
+  agent: "/#get-app",
+  rider: "/#get-app",
 };
 
-const inputClass =
-  "min-h-[48px] w-full rounded-2xl border border-line-strong bg-canvas px-4 text-base text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange";
-const labelClass = "mb-1 block text-sm font-semibold text-ink";
+// Small printed labels above each handwritten line (one 36px row of the slip each).
+const labelClass = "block text-[0.8rem] font-semibold leading-[36px] text-muted";
+const errClass = "-mt-1 mb-1 text-sm font-semibold text-red-700";
+
+/** One of the three roles: a card on the slip, ticked by hand when chosen. */
+function RoleCard({ on, label, art, onPress }: { on: boolean; label: string; art: string; onPress: () => void }) {
+  const still = useReducedMotion();
+  return (
+    <motion.button
+      type="button"
+      aria-pressed={on}
+      onClick={onPress}
+      whileTap={still ? undefined : { scale: 0.97 }}
+      className={
+        "relative flex min-h-[76px] flex-1 flex-col items-start justify-between gap-1 rounded-2xl border-2 px-3 pb-2 pt-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark " +
+        (on
+          ? "border-brand-orange bg-[#FBE7D5] shadow-[0_3px_0_#D9702F]"
+          : "border-ink/15 bg-white shadow-[0_3px_0_rgba(33,26,20,0.12)] hover:-translate-y-0.5 hover:border-ink/30")
+      }
+    >
+      <span aria-hidden className="text-xl leading-none">{art}</span>
+      <span className="font-hand text-[1.1rem] font-bold leading-none text-ink sm:text-[1.3rem]">{label}</span>
+      <span className="absolute right-2.5 top-2.5 h-[18px] w-[18px] rotate-[-2deg] rounded-[3px] border-[1.5px] border-ink/60 bg-white">
+        {on ? (
+          <svg viewBox="0 0 24 24" className="absolute -left-1 -top-2 h-7 w-7" aria-hidden>
+            <motion.path
+              d="M3 13.5c2.5 1.8 4.4 3.9 6 6.5C12 12.5 16.5 6.6 22 2.5"
+              fill="none"
+              stroke="#D9702F"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={still ? false : { pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 0.3, ease: "easeOut" }}
+            />
+          </svg>
+        ) : null}
+      </span>
+    </motion.button>
+  );
+}
+
+const ROLE_ART: Record<Role, string> = { customer: "🧺", agent: "🛒", rider: "🛵" };
+
+/**
+ * The founding member's pass: a market ticket with notched sides and a tear line, filled in with the name and
+ * city they're typing into the form, and their place in line once the public count shows.
+ */
+function FoundingPass({ name, city, place }: { name: string; city: string; place: number | null }) {
+  const p = useT().waitlist.pass;
+  const notch = "radial-gradient(circle at 0 50%, transparent 13px, #000 13.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 13px, #000 13.5px) right / 51% 100% no-repeat";
+  return (
+    <Tilt className="mt-8 max-w-md" max={7}>
+      <div
+        className="relative overflow-hidden rounded-2xl bg-[#2C4C32] text-[#FFF6EA] shadow-[0_22px_40px_-22px_rgba(44,76,50,0.8)]"
+        style={{ mask: notch, WebkitMask: notch }}
+      >
+        <div aria-hidden className="absolute inset-0" style={{ backgroundImage: "url(/images/market-map-grid.jpg)", backgroundSize: "cover", backgroundPosition: "center" }} />
+        <div className="relative flex">
+          <div className="min-w-0 flex-1 px-6 py-5">
+            <p className="font-display text-xs font-bold text-brand-orange">{p.title}</p>
+            <p className="mt-1 truncate font-hand text-[2rem] font-bold leading-tight">{name.trim() || p.yourName}</p>
+            <p className="mt-0.5 truncate text-sm text-[#FFF6EA]/75">{city.trim() || p.yourCity}</p>
+          </div>
+          {/* the tear line, and the stub */}
+          <div className="relative flex w-28 shrink-0 flex-col items-center justify-center border-l-2 border-dashed border-[#FFF6EA]/35 px-3 text-center">
+            <span aria-hidden className="grid h-11 w-11 place-items-center rounded-full bg-brand-orange font-display text-lg font-extrabold text-[#1A1A1A]">Q</span>
+            {place ? <span className="mt-2 font-display text-xs font-extrabold tabular-nums">{p.place(place)}</span> : null}
+          </div>
+        </div>
+      </div>
+    </Tilt>
+  );
+}
+
+// The slip, with a ticket's notches cut into both sides as well as the torn top.
+const NOTCH = "radial-gradient(circle at 0 58%, transparent 12px, #000 12.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 58%, transparent 12px, #000 12.5px) right / 51% 100% no-repeat";
+const SLIP: React.CSSProperties = {
+  ...PAPER,
+  maskImage: undefined,
+  WebkitMaskImage: undefined,
+  maskSize: undefined,
+  WebkitMaskSize: undefined,
+  mask: `radial-gradient(circle at 8px 0, transparent 7px, #000 7.5px) 0 0 / 16px 100% repeat-x, ${NOTCH}`,
+  maskComposite: "intersect, add, add",
+  WebkitMask: `radial-gradient(circle at 8px 0, transparent 7px, #000 7.5px) 0 0 / 16px 100% repeat-x, ${NOTCH}`,
+  WebkitMaskComposite: "source-in, source-over, source-over",
+};
 
 function readJson<T>(key: string): T | null {
   try {
@@ -74,12 +162,17 @@ export default function WaitlistSection() {
   const [errors, setErrors] = useState<Partial<Record<keyof Draft | "send", string>>>({});
   const [busy, setBusy] = useState(false);
   const [joined, setJoined] = useState<{ name: string; role: Role } | null>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const seen = useInView(paper, { once: true, amount: 0.3 });
 
   // Restore after hydration (the server has no localStorage).
   useEffect(() => {
     const saved = readJson<Draft>(DRAFT_KEY);
     const guess = guessPlatform();
-    setDraft({ ...EMPTY, platform: guess ?? "", ...(saved || {}) });
+    // Coming from For agents / For riders (?role=agent): start with that role picked.
+    const asked = new URLSearchParams(window.location.search).get("role");
+    const role = asked === "agent" || asked === "rider" ? (asked as Role) : null;
+    setDraft({ ...EMPTY, platform: guess ?? "", ...(saved || {}), ...(role ? { role } : {}) });
     setJoined(readJson(JOINED_KEY));
   }, []);
 
@@ -142,8 +235,21 @@ export default function WaitlistSection() {
   const showCount = stats && stats.total >= SHOW_COUNT_FROM;
 
   return (
-    <section id={WAITLIST_ID} className="relative mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
-      <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+    <section id={WAITLIST_ID} className="relative scroll-mt-24 bg-[#EFECE4]">
+      {/* the market pattern, faint enough that the form stays crisp; faded into the page at top and bottom */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-multiply"
+        style={{
+          backgroundImage: "url(/images/market-pattern-tile.jpg)",
+          backgroundSize: "672px auto",
+          maskImage: "linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent)",
+          WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent)",
+        }}
+      />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-canvas to-transparent" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-canvas to-transparent" />
+      <div className="relative mx-auto grid max-w-6xl items-start gap-10 px-4 py-16 sm:px-6 sm:py-28 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
         {/* What it is, how to join, where people are waiting, who to ask */}
         <Reveal y={24}>
           <Eyebrow>{w.eyebrow}</Eyebrow>
@@ -152,15 +258,7 @@ export default function WaitlistSection() {
           </h2>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">{w.sub}</p>
 
-          {showCount ? (
-            <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#FBE7D5] px-4 py-2 font-display text-sm font-bold text-brand-orange-dark">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-orange opacity-60 motion-reduce:hidden" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand-orange-dark" />
-              </span>
-              {w.waiting(stats.total)}
-            </p>
-          ) : null}
+          <FoundingPass name={draft.name} city={draft.city} place={showCount ? stats.total + 1 : null} />
 
           <h3 className="mt-10 font-display text-xl font-extrabold text-ink">{w.stepsTitle}</h3>
           <ol className="mt-4 grid gap-4">
@@ -201,8 +299,21 @@ export default function WaitlistSection() {
 
         {/* The form (or, once joined on this device, the confirmation) */}
         <Reveal y={24} delay={0.1}>
-          <div id={WAITLIST_FORM_ID} className="scroll-mt-24 rounded-[2rem] bg-[#FBE7D5] p-2 sm:p-3">
-            <div className="rounded-[1.6rem] bg-surface p-5 shadow-sm sm:p-8">
+          <div id={WAITLIST_FORM_ID} className="scroll-mt-24 lg:rotate-[0.7deg]">
+            {/* The waitlist, written on a market list slip like "Tell me when it's out". */}
+            {showCount ? (
+              <p className="relative z-10 mx-auto -mb-4 flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 font-display text-sm font-bold text-ink shadow-md ring-1 ring-line">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-green opacity-60 motion-reduce:hidden" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand-green" />
+                </span>
+                {w.waiting(stats.total)}
+              </p>
+            ) : null}
+            <div className="drop-shadow-[0_22px_30px_rgba(120,70,30,0.22)]">
+            <div ref={paper} className="relative bg-white pb-8 pl-14 pr-6 pt-10 sm:pr-10" style={SLIP}>
+              {/* terracotta band along the torn top edge */}
+              <span aria-hidden className="absolute inset-x-0 top-0 h-[10px] bg-brand-orange" />
               {joined ? (
                 <div role="status">
                   <motion.p
@@ -231,76 +342,58 @@ export default function WaitlistSection() {
                   </button>
                 </div>
               ) : (
-                <form onSubmit={submit} noValidate className="grid gap-4">
-                  <h3 className="font-display text-2xl font-extrabold text-ink">{w.formTitle}</h3>
+                <form onSubmit={submit} noValidate>
+                  <h3 className="font-hand text-[2.1rem] font-bold leading-[36px] text-ink">
+                    <Written text={w.formTitle} go={seen} perChar={0.045} />
+                  </h3>
 
-                  <div>
-                    <label htmlFor="wl-name" className={labelClass}>{w.name}</label>
-                    <input
-                      id="wl-name"
-                      autoComplete="name"
-                      maxLength={80}
-                      value={draft.name}
-                      onChange={(e) => update("name", e.target.value)}
-                      placeholder={w.namePlaceholder}
-                      aria-invalid={!!errors.name}
-                      className={inputClass}
-                    />
-                    {errors.name ? <p className="mt-1 text-sm font-semibold text-red-700">{errors.name}</p> : null}
-                  </div>
+                  <label htmlFor="wl-name" className={labelClass}>{w.name}</label>
+                  <HandInput
+                    id="wl-name"
+                    autoComplete="name"
+                    maxLength={80}
+                    value={draft.name}
+                    onChange={(v) => update("name", v)}
+                    placeholder={w.namePlaceholder}
+                    aria-invalid={!!errors.name}
+                  />
+                  {errors.name ? <p className={errClass}>{errors.name}</p> : null}
 
-                  <div>
-                    <label htmlFor="wl-contact" className={labelClass}>{w.contact}</label>
-                    <input
-                      id="wl-contact"
-                      autoComplete="on"
-                      maxLength={254}
-                      value={draft.contact}
-                      onChange={(e) => update("contact", e.target.value)}
-                      placeholder={w.contactPlaceholder}
-                      aria-invalid={!!errors.contact}
-                      className={inputClass}
-                    />
-                    {errors.contact ? <p className="mt-1 text-sm font-semibold text-red-700">{errors.contact}</p> : null}
-                  </div>
+                  <label htmlFor="wl-contact" className={labelClass}>{w.contact}</label>
+                  <HandInput
+                    id="wl-contact"
+                    autoComplete="on"
+                    maxLength={254}
+                    value={draft.contact}
+                    onChange={(v) => update("contact", v)}
+                    placeholder={w.contactPlaceholder}
+                    aria-invalid={!!errors.contact}
+                  />
+                  {errors.contact ? <p className={errClass}>{errors.contact}</p> : null}
 
-                  <div>
-                    <label htmlFor="wl-city" className={labelClass}>{w.city}</label>
-                    <input
-                      id="wl-city"
-                      autoComplete="address-level2"
-                      maxLength={60}
-                      value={draft.city}
-                      onChange={(e) => update("city", e.target.value)}
-                      placeholder={w.cityPlaceholder}
-                      aria-invalid={!!errors.city}
-                      className={inputClass}
-                    />
-                    {errors.city ? <p className="mt-1 text-sm font-semibold text-red-700">{errors.city}</p> : null}
-                  </div>
+                  <label htmlFor="wl-city" className={labelClass}>{w.city}</label>
+                  <HandInput
+                    id="wl-city"
+                    autoComplete="address-level2"
+                    maxLength={60}
+                    value={draft.city}
+                    onChange={(v) => update("city", v)}
+                    placeholder={w.cityPlaceholder}
+                    aria-invalid={!!errors.city}
+                  />
+                  {errors.city ? <p className={errClass}>{errors.city}</p> : null}
 
                   <fieldset>
                     <legend className={labelClass}>{w.role}</legend>
-                    <div id="wl-role" tabIndex={-1} className="grid gap-2 sm:grid-cols-3">
+                    <div id="wl-role" tabIndex={-1} className="mb-2 grid grid-cols-3 gap-2">
                       {(["customer", "agent", "rider"] as const).map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          aria-pressed={draft.role === r}
-                          onClick={() => update("role", r)}
-                          className={
-                            "min-h-[48px] rounded-2xl border px-3 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark " +
-                            (draft.role === r ? "border-ink bg-ink text-white" : "border-line-strong bg-canvas text-ink hover:bg-[#FBE7D5]")
-                          }
-                        >
-                          {w.roles[r]}
-                        </button>
+                        <RoleCard key={r} on={draft.role === r} label={w.roles[r]} art={ROLE_ART[r]} onPress={() => update("role", r)} />
                       ))}
                     </div>
-                    {errors.role ? <p className="mt-1 text-sm font-semibold text-red-700">{errors.role}</p> : null}
+                    {errors.role ? <p className={errClass}>{errors.role}</p> : null}
                   </fieldset>
 
-                  <fieldset className="flex flex-wrap items-center gap-2">
+                  <fieldset className="flex min-h-[72px] flex-wrap items-center gap-2">
                     <legend className="sr-only">{w.phone}</legend>
                     <span aria-hidden className="mr-1 text-sm font-semibold text-muted">{w.phone}</span>
                     {(["android", "ios"] as const).map((p) => (
@@ -319,20 +412,22 @@ export default function WaitlistSection() {
                     ))}
                   </fieldset>
 
-                  {errors.send ? <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-600">{errors.send}</p> : null}
+                  {errors.send ? <p role="alert" className="mb-3 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-600">{errors.send}</p> : null}
 
-                  <button
+                  <motion.button
                     type="submit"
                     disabled={busy}
-                    className="mt-1 inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-brand-orange px-6 font-display text-lg font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.98] disabled:opacity-60"
+                    whileTap={{ scale: 0.97 }}
+                    className="inline-flex min-h-[52px] items-center rounded-full bg-brand-orange px-8 font-display text-base font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark active:scale-[0.98] disabled:opacity-60"
                   >
-                    {busy ? w.busy : `${w.button} →`}
-                  </button>
-                  <p aria-live="polite" className="min-h-[1.25rem] text-center text-xs text-muted">
+                    {busy ? w.busy : draft.role ? w.buttonFor[draft.role] : w.button}
+                  </motion.button>
+                  <p aria-live="polite" className="mt-3 min-h-[1.25rem] text-xs text-muted">
                     {typedSomething ? w.saved : ""}
                   </p>
                 </form>
               )}
+            </div>
             </div>
           </div>
         </Reveal>
