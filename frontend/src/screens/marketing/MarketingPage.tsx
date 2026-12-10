@@ -15,6 +15,7 @@ import Hero from "@/components/marketing/sections/Hero";
 import ShopByItemStrip from "@/components/marketing/sections/ShopByItemStrip";
 import HowItWorksSection from "@/components/marketing/sections/HowItWorksSection";
 import GetAppSection from "@/components/marketing/sections/GetAppSection";
+import WaitlistSection from "@/components/marketing/sections/WaitlistSection";
 import MarketsSection from "@/components/marketing/sections/MarketsSection";
 import TrustSection from "@/components/marketing/sections/TrustSection";
 import EarnSection from "@/components/marketing/sections/EarnSection";
@@ -38,8 +39,13 @@ export default function MarketingPage() {
           <Hero caption={t.rider[0]} listId={HERO_LIST_ID} />
           <ShopByItemStrip caption={t.rider[1]} />
           <HowItWorksSection caption={t.rider[2]} />
+          <WaitlistSection />
           <GetAppSection caption={t.app.rider} />
-          <MarketsSection caption={t.rider[3]} launchedCount={launchedCount} liveMarkets={liveMarkets} hours={hours} />
+          {/* Hidden while there are no markets yet (an empty "0 open now" grid). It comes back
+              on its own once a market is added in Admin. */}
+          {liveMarkets && liveMarkets.length > 0 ? (
+            <MarketsSection caption={t.rider[3]} launchedCount={launchedCount} liveMarkets={liveMarkets} hours={hours} />
+          ) : null}
           <TrustSection />
           <EarnSection caption={t.rider[4]} />
           <FaqSection caption={t.rider[5]} />

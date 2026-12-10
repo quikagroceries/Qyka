@@ -12,6 +12,7 @@ import { errMsg } from "@/lib/hubUtils";
 
 const APP_NAME: Record<string, string> = { qyka: "Qyka", hub: "Qyka Hub" };
 const PLATFORM: Record<string, string> = { android: "Android", ios: "iPhone" };
+const ROLE: Record<string, string> = { customer: "Shopper", agent: "Agent", rider: "Rider" };
 
 /** Everyone who left a number or email on the website's "Tell me when it's out" slip, to message on launch day. */
 export default function AdminLaunchList() {
@@ -77,7 +78,10 @@ export default function AdminLaunchList() {
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-faint">
               <tr>
+                <th className="px-4 py-3 font-semibold">Name</th>
                 <th className="px-4 py-3 font-semibold">Contact</th>
+                <th className="px-4 py-3 font-semibold">City</th>
+                <th className="px-4 py-3 font-semibold">Wants to</th>
                 <th className="px-4 py-3 font-semibold">App</th>
                 <th className="px-4 py-3 font-semibold">Phone</th>
                 <th className="px-4 py-3 font-semibold">Joined</th>
@@ -86,7 +90,10 @@ export default function AdminLaunchList() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.contact + r.app} className="border-t border-line">
-                  <td className="px-4 py-3 font-medium text-ink">{r.contact}</td>
+                  <td className="px-4 py-3 font-medium text-ink">{r.name || "—"}</td>
+                  <td className="px-4 py-3 text-ink">{r.contact}</td>
+                  <td className="px-4 py-3 text-muted">{r.city || "—"}</td>
+                  <td className="px-4 py-3 text-muted">{ROLE[r.role] || "—"}</td>
                   <td className="px-4 py-3 text-muted">{APP_NAME[r.app] || r.app}</td>
                   <td className="px-4 py-3 text-muted">{PLATFORM[r.platform] || "Didn't say"}</td>
                   <td className="px-4 py-3 text-muted">{r.created_at ? new Date(r.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : ""}</td>

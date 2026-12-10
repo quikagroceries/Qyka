@@ -21,5 +21,8 @@ class AppWaitlist(Base):
     kind: Mapped[str] = mapped_column(String(10))           # "phone" | "email"
     app: Mapped[str] = mapped_column(String(10))            # "qyka" | "hub"
     platform: Mapped[str | None] = mapped_column(String(10), nullable=True)  # "android" | "ios" | None (didn't say)
+    name: Mapped[str | None] = mapped_column(String(80), nullable=True)      # as they typed it
+    city: Mapped[str | None] = mapped_column(String(60), nullable=True)      # as they typed it, e.g. "Ibadan"
+    role: Mapped[str | None] = mapped_column(String(10), nullable=True)      # "customer" | "agent" | "rider"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
