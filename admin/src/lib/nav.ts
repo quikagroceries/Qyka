@@ -63,6 +63,6 @@ export const ADMIN_NAV = [
   { key: "audit", label: "Audit log", icon: "clock", href: "/admin/audit", ownerOnly: true, group: "Administration" },
   { key: "platform", label: "Platform", icon: "star", href: "/admin/platform", ownerOnly: true, group: "Administration" },
   { key: "content", label: "Website text", icon: "chat", href: "/admin/content", ownerOnly: true, group: "Administration" },
-  { key: "launch", label: "Launch list", icon: "send", href: "/admin/launch-list", ownerOnly: true, group: "Administration" },
+  { key: "launch", label: "Waitlist", icon: "send", href: "/admin/launch-list", ownerOnly: true, group: "Administration" },
   { key: "settings", label: "Settings", icon: "settings", href: "/admin/settings", group: "Administration" },
 ];

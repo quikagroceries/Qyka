@@ -26,3 +26,5 @@ class AppWaitlist(Base):
     role: Mapped[str | None] = mapped_column(String(10), nullable=True)      # "customer" | "agent" | "rider"
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When this sign-up went out in the owners' daily digest email (waitlist/digest.py); None = not yet.
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

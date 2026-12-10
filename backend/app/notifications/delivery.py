@@ -24,10 +24,17 @@ _transport: httpx.AsyncBaseTransport | None = None
 
 
 async def send_email(to: str, kind: str, message: str) -> bool:
+    subject, text, html = notification_email(kind, message)
+    return await send_composed_email(to, kind, subject, text, html)
+
+
+async def send_composed_email(to: str, kind: str, subject: str, text: str, html: str) -> bool:
+    """Send an email whose subject and body the caller has already written
+    (e.g. the owners' waitlist digest). Same provider and same never-raise
+    rule as send_email; `kind` is only for the logs."""
     if not settings.email_api_key:
         logger.info("Email not configured; skipping %s email", kind)
         return False
-    subject, text, html = notification_email(kind, message)
     payload = {"from": settings.email_from, "to": [to], "subject": subject, "text": text, "html": html}
     headers = {"Authorization": f"Bearer {settings.email_api_key}"}
     try:

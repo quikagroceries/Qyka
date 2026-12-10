@@ -14,18 +14,27 @@ const APP_NAME: Record<string, string> = { qyka: "Qyka", hub: "Qyka Hub" };
 const PLATFORM: Record<string, string> = { android: "Android", ios: "iPhone" };
 const ROLE: Record<string, string> = { customer: "Shopper", agent: "Agent", rider: "Rider" };
 
-/** Everyone who left a number or email on the website's "Tell me when it's out" slip, to message on launch day. */
+/** The waitlist: everyone who joined on the website (name, contact, city, role), to search, filter and message on launch day. */
 export default function AdminLaunchList() {
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
   const [app, setApp] = useState<"all" | "qyka" | "hub">("all");
   const [copied, setCopied] = useState("");
+  const [role, setRole] = useState<"all" | "customer" | "agent" | "rider">("all");
+  const [q, setQ] = useState("");
 
   useEffect(() => {
     api.getLaunchList().then(setData).catch((e) => setError(errMsg(e)));
   }, []);
 
-  const rows: any[] = (data?.entries || []).filter((e: any) => app === "all" || e.app === app);
+  const all: any[] = data?.entries || [];
+  const needle = q.trim().toLowerCase();
+  const rows: any[] = all.filter((e: any) =>
+    (app === "all" || e.app === app) &&
+    (role === "all" || e.role === role) &&
+    (!needle || [e.name, e.contact, e.city].some((v) => (v || "").toLowerCase().includes(needle))),
+  );
+  const byRole = (r: string) => all.filter((e: any) => e.role === r).length;
   const copy = async (kind: "phone" | "email") => {
     const list = Array.from(new Set(rows.filter((r) => r.kind === kind).map((r) => r.contact))).join("\n");
     await navigator.clipboard?.writeText(list).catch(() => undefined);
@@ -37,12 +46,15 @@ export default function AdminLaunchList() {
       <AdminPageHeader
         icon="send"
         section="Administration"
-        title="Launch list"
-        description="People who asked on the website to be told when the apps are in the App Store and Google Play. Message them on launch day."
+        title="Waitlist"
+        description="Everyone who joined the waitlist on the website, with their name, city and what they want to do. Owners also get a daily email of new sign-ups. Message them on launch day."
       >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <StatTile label="Qyka" value={data ? data.counts.qyka : "—"} />
           <StatTile label="Qyka Hub" value={data ? data.counts.hub : "—"} />
+          <StatTile label="Shoppers" value={data ? byRole("customer") : "—"} />
+          <StatTile label="Agents" value={data ? byRole("agent") : "—"} />
+          <StatTile label="Riders" value={data ? byRole("rider") : "—"} />
         </div>
       </AdminPageHeader>
 
@@ -60,6 +72,26 @@ export default function AdminLaunchList() {
             {k === "all" ? "Both apps" : APP_NAME[k]}
           </button>
         ))}
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+        {(["all", "customer", "agent", "rider"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={role === k}
+            onClick={() => { setRole(k); setCopied(""); }}
+            className={"rounded-full px-4 py-1.5 text-sm font-semibold " + (role === k ? "bg-sunken text-ink ring-1 ring-inset ring-line-strong" : "text-muted hover:bg-sunken-2 hover:text-ink")}
+          >
+            {k === "all" ? "Everyone" : ROLE[k] + "s"}
+          </button>
+        ))}
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => { setQ(e.target.value); setCopied(""); }}
+          placeholder="Search name, contact or city"
+          aria-label="Search the waitlist"
+          className="h-9 w-full rounded-full border border-line-strong bg-surface px-4 text-sm text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none sm:w-64"
+        />
         <span className="flex-1" />
         <Button variant="neutral" className="text-sm" onClick={() => copy("phone")} disabled={!rows.some((r) => r.kind === "phone")}>
           {copied === "phone" ? "Phone numbers copied" : "Copy phone numbers"}
@@ -72,7 +104,7 @@ export default function AdminLaunchList() {
       {data === null && !error ? (
         <div className="space-y-2">{[0, 1].map((i) => <CardSkeleton key={i} />)}</div>
       ) : rows.length === 0 ? (
-        <EmptyState icon="send" title="Nobody yet" subtitle="Sign-ups from the website's Get the app section appear here." />
+        <EmptyState icon="send" title={all.length ? "No matches" : "Nobody yet"} subtitle={all.length ? "Try another filter or search." : "Sign-ups from the website's waitlist appear here."} />
       ) : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
