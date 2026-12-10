@@ -376,7 +376,20 @@ async def assign_agent(
     order.agent_id = agent_id
     order.agent_assigned_at = datetime.now(timezone.utc)
     await db.flush()
+    await _notify_new_order(db, order)
     return order
+
+
+async def _notify_new_order(db: AsyncSession, order: Order) -> None:
+    """Tell the agent they have a new order to shop - the moment they gain access to it."""
+    if order.agent_id is None:
+        return
+    market = (await db.execute(select(Market.name).where(Market.id == order.market_id))).scalar_one_or_none()
+    where = f" at {market}" if market else ""
+    await notif_service.send(
+        db, user_id=order.agent_id, order_id=order.id, kind="order_assigned",
+        message=f"You have a new order to shop{where}. Open it to get started.",
+    )
 
 
 async def release_order(
@@ -445,6 +458,7 @@ async def accept_proposal(
     order.proposed_agent_id = None
     order.agent_assigned_at = datetime.now(timezone.utc)
     await _transition(db, order, OrderStatus.AGENT_ASSIGNED)
+    await _notify_new_order(db, order)
     return order
 
 

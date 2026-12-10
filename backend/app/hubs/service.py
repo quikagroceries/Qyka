@@ -6,18 +6,19 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.auth.models import User
-from app.core.enums import OrderStatus
+from app.core.enums import OrderStatus, RiderStatus
 from app.core.media import is_our_cloudinary_url
 from app.hubs.models import Hub
 from app.markets.models import Market
 from app.payouts.models import PayoutAccount
 from app.notifications import service as notif_service
 from app.orders.models import Order
+from app.riders.models import Rider
 from app.orders.state_machine import IllegalTransition, assert_can_transition
 
 # Items that never made it into the bag: nothing to receive for them.
@@ -196,7 +197,29 @@ async def mark_ready(db: AsyncSession, *, user: User, order_id: uuid.UUID) -> di
     _transition(order, OrderStatus.READY_FOR_PICKUP)
     order.packed_at = datetime.now(timezone.utc)
     await db.flush()
+    await _notify_riders(db, order)
     return await _out(db, order)
+
+
+async def _notify_riders(db: AsyncSession, order: Order) -> None:
+    """Tell every active rider who can claim this order (same market, or riders not tied to one -
+    the same rule as riders.service.list_pool) that it's waiting at the hub. First to claim gets it."""
+    riders = (await db.execute(
+        select(Rider.user_id).where(
+            Rider.status == RiderStatus.ACTIVE,
+            Rider.user_id.is_not(None),
+            or_(Rider.market_id == order.market_id, Rider.market_id.is_(None)),
+        )
+    )).scalars().all()
+    if not riders:
+        return
+    market = (await db.execute(select(Market.name).where(Market.id == order.market_id))).scalar_one_or_none()
+    where = f" at {market}" if market else ""
+    for rider_user_id in riders:
+        await notif_service.send(
+            db, user_id=rider_user_id, order_id=order.id, kind="pickup_ready",
+            message=f"An order is ready to collect{where}. Claim it before another rider does.",
+        )
 
 
 async def handover(

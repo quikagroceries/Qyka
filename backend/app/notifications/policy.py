@@ -30,7 +30,10 @@ KIND_CATEGORY = {
     "item_overage": ORDER_UPDATES,
     "item_overage_decided": ORDER_UPDATES,
     "overage_approval": ORDER_UPDATES,
-    "agent_message": AGENT_MESSAGES,
+    "agent_message": AGENT_MESSAGES,     # chat: the agent wrote to the customer
+    "customer_message": AGENT_MESSAGES,  # chat: the customer wrote to the agent
+    "order_assigned": ORDER_UPDATES,     # an agent got a new order to shop
+    "pickup_ready": ORDER_UPDATES,       # riders: an order is waiting at a hub
     "offer": OFFERS,
     "market_change": ORDER_UPDATES,
 }

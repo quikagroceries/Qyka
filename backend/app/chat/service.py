@@ -7,7 +7,7 @@ orders.service.load_order_for_participant.
 
 import uuid
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth.models import User
 from app.chat.models import ChatRead, Message
 from app.markets.models import Market
+from app.notifications import service as notif_service
+from app.notifications.models import Notification
 from app.orders.models import Order
 from app.orders.service import load_order_for_participant
 
@@ -29,13 +31,54 @@ async def send_message(
     image_url: str | None,
     photo: dict | None = None,
 ) -> Message:
-    await load_order_for_participant(db, order_id, sender_id)
+    order = await load_order_for_participant(db, order_id, sender_id)
     message = Message(
         order_id=order_id, sender_id=sender_id, text=text, image_url=image_url, **(photo or {}),
     )
     db.add(message)
     await db.flush()
+    await _notify_other_side(db, order=order, sender_id=sender_id, text=text, has_photo=bool(image_url))
     return message
+
+
+# One chat notification per order per this long: a burst of messages ("hi", "the tomatoes are",
+# "photo") pings the other person once, not once a line. The in-app chat shows them all anyway.
+CHAT_NOTIFY_GAP = timedelta(minutes=2)
+
+
+async def _notify_other_side(
+    db: AsyncSession, *, order: Order, sender_id: uuid.UUID, text: str | None, has_photo: bool
+) -> None:
+    """Tell the other person on the order (customer <-> agent) that a message arrived, so they
+    hear about it with the app closed. Respects their "messages" switch in Settings."""
+    if sender_id == order.agent_id:
+        recipient, kind = order.customer_id, "agent_message"
+    else:
+        recipient, kind = order.agent_id, "customer_message"
+    if recipient is None:
+        return
+    recent = (await db.execute(
+        select(Notification.id).where(
+            Notification.user_id == recipient,
+            Notification.order_id == order.id,
+            Notification.kind == kind,
+            Notification.is_read.is_(False),
+            Notification.created_at >= datetime.now(timezone.utc) - CHAT_NOTIFY_GAP,
+        ).limit(1)
+    )).first()
+    if recent is not None:
+        return
+    sender = (await db.execute(select(User.full_name).where(User.id == sender_id))).scalar_one_or_none()
+    who = (sender or "").split(" ")[0] or ("Your agent" if kind == "agent_message" else "Your customer")
+    if text and text.strip():
+        body = " ".join(text.split())
+        body = body if len(body) <= 120 else body[:117] + "…"
+        message = f"{who}: {body}"
+    elif has_photo:
+        message = f"{who} sent a photo."
+    else:
+        message = f"{who} sent you a message."
+    await notif_service.send(db, user_id=recipient, order_id=order.id, kind=kind, message=message)
 
 
 async def list_messages(
