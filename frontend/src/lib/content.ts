@@ -85,7 +85,8 @@ export function applyOverrides(overrides: Record<string, string> | null | undefi
 export async function fetchOverrides(): Promise<Record<string, string>> {
   try {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-    const res = await fetch(`${base}/content`, { next: { revalidate: 60 } });
+    // A time limit, so a slow or sleeping API can't stall every page (and the build) that renders the root layout.
+    const res = await fetch(`${base}/content`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return {};
     return (await res.json()).overrides || {};
   } catch {

@@ -7,7 +7,7 @@ export async function getLiveFees(): Promise<{ serviceFeePercent: number; delive
   const fallback = LANDING.pricing.fees;
   try {
     const base = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-    const res = await fetch(`${base}/pricing`, { next: { revalidate: 60 } });
+    const res = await fetch(`${base}/pricing`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return fallback;
     const p = await res.json();
     return {

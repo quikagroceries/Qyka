@@ -90,7 +90,8 @@ const REVALIDATE_SECONDS = 300;
  * every page/link here is keyed on it. */
 export async function fetchMarkets(): Promise<Market[]> {
   try {
-    const res = await fetch(`${API_BASE}/markets`, { next: { revalidate: REVALIDATE_SECONDS } });
+    // A time limit, so a slow or sleeping API gives an empty list instead of stalling the build.
+    const res = await fetch(`${API_BASE}/markets`, { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
     const list = await res.json();
     return Array.isArray(list) ? list.filter((m) => typeof m?.slug === "string" && m.slug) : [];
@@ -104,6 +105,7 @@ export async function fetchMarkets(): Promise<Market[]> {
 export async function fetchMarketBySlug(slug: string): Promise<Market | null> {
   const res = await fetch(`${API_BASE}/markets/slug/${encodeURIComponent(slug)}`, {
     next: { revalidate: REVALIDATE_SECONDS },
+    signal: AbortSignal.timeout(8000),
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Market API returned ${res.status}`);
