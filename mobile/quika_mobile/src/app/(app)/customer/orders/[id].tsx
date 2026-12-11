@@ -6,6 +6,7 @@ import { Text } from '@/components/Text';
 
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
+import AgentChoicesSheet from '@/components/customer/AgentChoicesSheet';
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
 import OrderIdChip from '@/components/OrderIdChip';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -13,6 +14,7 @@ import { PROBLEM, Progress } from '@/components/customer/orderLook';
 import PaymentChooser from '@/components/customer/PaymentChooser';
 import { Avatar, Button, Card, Field, Float, ItemArt, SafeAreaView, SectionHeader, StatusBadge } from '@/components/ui';
 import { naira } from '@/lib/format';
+import { timeLeft, useNow } from '@/lib/notHere';
 import { api, type ProposedAgent } from '@/lib/api';
 import { useMarkets } from '@/lib/catalog';
 import { orderStore, useOrder, useOrderState, useOrderSync } from '@/lib/orderStore';
@@ -127,7 +129,7 @@ function Timeline({ order, onPreview }: { order: AgentOrder; onPreview: (u: stri
   );
 }
 
-function ItemLine({ item, purchase, onDecide, onPreview }: { item: OrderItem; purchase?: Purchase; onDecide: (d: 'buy_elsewhere' | 'dropped') => void; onPreview: (u: string) => void }) {
+function ItemLine({ item, purchase, onPreview }: { item: OrderItem; purchase?: Purchase; onPreview: (u: string) => void }) {
   const bought = item.confirmed_price != null;
   const dropped = item.availability === 'dropped';
   const unavailable = !bought && item.availability === 'unavailable';
@@ -151,8 +153,9 @@ function ItemLine({ item, purchase, onDecide, onPreview }: { item: OrderItem; pu
               {item.listed_price != null && Number(item.confirmed_price) < Number(item.listed_price) ? ` (saved ${naira(Number(item.listed_price) - Number(item.confirmed_price))})` : ''}
             </Text>
           ) : null}
-          {dropped ? <Text className="text-sm text-faint">You skipped this item</Text> : null}
-          {elsewhere ? <Text className="text-sm text-muted">Agent will look at another stall</Text> : null}
+          {dropped ? <Text className="text-sm text-faint">Left out · you won&apos;t pay for it</Text> : null}
+          {elsewhere ? <Text className="text-sm text-muted">Your agent is checking another stall</Text> : null}
+          {unavailable ? <Text className="text-sm font-semibold text-amber-700">Not found · your answer is needed above</Text> : null}
           {overagePending ? <Text className="text-sm font-semibold text-amber-700">Waiting for your approval of {naira(item.overage_requested_price ?? 0)}</Text> : null}
         </View>
         {purchase?.photo_ref ? (
@@ -161,15 +164,6 @@ function ItemLine({ item, purchase, onDecide, onPreview }: { item: OrderItem; pu
           </Pressable>
         ) : null}
       </View>
-      {unavailable ? (
-        <View className="gap-2 rounded-2xl bg-brand-orange/[0.12] p-3">
-          <Text className="text-sm font-semibold text-ink">Your agent couldn&apos;t find this at the stall. What now?</Text>
-          <View className="flex-row gap-2">
-            <Button label="Try another stall" className="flex-1" onPress={() => onDecide('buy_elsewhere')} />
-            <Button label="Skip it" variant="neutral" className="flex-1" onPress={() => onDecide('dropped')} />
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -197,6 +191,10 @@ export default function CustomerOrderScreen() {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [agentOpen, setAgentOpen] = useState(false);
+  // Ticks so an item waiting on an answer shows an up-to-date "8 min left".
+  const now = useNow();
+  const [choicesOpen, setChoicesOpen] = useState(false);
+  const [agentNotice, setAgentNotice] = useState('');
 
   const status = found?.status;
   const agentId = found?.agent_id;
@@ -286,6 +284,7 @@ export default function CustomerOrderScreen() {
   const exception = EXCEPTION.has(order.status);
   const showFeed = order.status === 'shopping' || order.status === 'awaiting_payment';
   const overages = items.filter((it) => it.availability === 'overage_pending');
+  const notHere = items.filter((it) => it.confirmed_price == null && it.availability === 'unavailable');
   const canChat = CHAT.has(order.status);
   const riderSaysDelivered = order.status === 'out_for_delivery' && !!order.rider_delivered_at;
   const purchaseFor = (it: OrderItem) => purchases.find((p) => p.id === it.vendor_transfer_id);
@@ -385,6 +384,36 @@ export default function CustomerOrderScreen() {
           </View>
         ) : (
           <>
+            {notHere.map((item) => {
+              const left = timeLeft(item.answer_by, now);
+              const agentFirst = agent?.full_name?.split(' ')[0] || 'Your agent';
+              return (
+                <View key={item.id} className="gap-3 rounded-3xl bg-brand-orange/[0.12] p-5">
+                  <View className="flex-row items-center justify-between gap-2">
+                    <Text className="text-xs font-bold uppercase tracking-wide text-brand-orange-dark">Your answer is needed</Text>
+                    {left ? <Text className="text-xs font-semibold text-muted">{left}</Text> : null}
+                  </View>
+                  <View className="flex-row items-center gap-3">
+                    <ItemArt name={item.description} />
+                    <View className="flex-1">
+                      <Text className="font-semibold text-ink">
+                        {item.quantity ? `${item.quantity} × ` : ''}
+                        {item.description}
+                      </Text>
+                      <Text className="text-sm text-muted">
+                        {agentFirst} couldn&apos;t find it{item.unavailable_note ? `: ${item.unavailable_note}` : ''}.
+                      </Text>
+                    </View>
+                  </View>
+                  <View className="flex-row gap-2">
+                    <Button label="Leave it out" variant="neutral" className="flex-1" disabled={busy} onPress={() => act(() => api.decideItem(order.id, item.id, 'dropped'))} />
+                    <Button label="Try another stall" className="flex-1" disabled={busy} onPress={() => act(() => api.decideItem(order.id, item.id, 'buy_elsewhere'))} />
+                  </View>
+                  <Text className="text-xs text-muted">No answer in time? We&apos;ll leave it out, and you won&apos;t pay for it.</Text>
+                </View>
+              );
+            })}
+
             {overages.map((item) => {
               const extra = Number(item.overage_requested_price) - Number(item.listed_price);
               return (
@@ -415,15 +444,42 @@ export default function CustomerOrderScreen() {
               </View>
             ) : null}
 
+            {order.status === 'draft' ? (
+              <Card accent>
+                {order.agent_wait_since ? (
+                  <>
+                    <Text className="text-lg font-bold text-ink">{"We'll tell you when an agent is free"}</Text>
+                    <Text className="text-sm text-muted">
+                      {"Every agent at this market is busy. As soon as one is free, we'll suggest them here and send you a notification. Your order is saved."}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Text className="text-lg font-bold text-ink">No agent is free right now</Text>
+                    <Text className="text-sm text-muted">
+                      {`Every agent at this market is busy. We can tell you the moment one is free, or you can cancel${depositPaid ? ' and your deposit goes back to your wallet' : ''}.`}
+                    </Text>
+                    <Button label="Tell me when an agent is free" disabled={busy} onPress={() => act(() => api.waitForAgent(order.id))} />
+                  </>
+                )}
+              </Card>
+            ) : null}
+
             {order.status === 'proposed' && !needsDeposit ? (
               <Card accent>
                 <Text className="text-lg font-bold text-ink">Your shopping agent</Text>
                 {proposed ? (
                   <Pressable onPress={() => setAgentOpen(true)} className="flex-row items-center gap-3 active:opacity-70">
                     <Avatar uri={proposed.avatar_url} name={proposed.full_name} className="h-14 w-14" />
-                    <View>
-                      <Text className="font-semibold text-ink">{proposed.full_name || 'Unnamed agent'}</Text>
-                      <Text className="text-sm text-faint">{proposed.phone}</Text>
+                    <View className="flex-1">
+                      <Text className="font-semibold text-ink">
+                        {proposed.full_name || 'Unnamed agent'}
+                        {proposed.verified ? <Text className="text-brand-army"> ✓</Text> : null}
+                      </Text>
+                      <Text className="text-sm text-muted">
+                        {proposed.rating != null ? `★ ${proposed.rating.toFixed(1)} (${proposed.rating_count})` : 'New agent'} · {proposed.orders_completed ?? 0} orders
+                      </Text>
+                      <Text className="text-xs font-semibold text-brand-orange-dark">See profile ›</Text>
                     </View>
                   </Pressable>
                 ) : (
@@ -431,8 +487,22 @@ export default function CustomerOrderScreen() {
                 )}
                 <View className="flex-row gap-2">
                   <Button label="Accept" className="flex-1" disabled={busy || !proposed} onPress={() => act(() => api.acceptAgent(order.id))} />
-                  <Button label="See another" variant="neutral" className="flex-1" disabled={busy || !proposed} onPress={() => act(() => api.seeAnotherAgent(order.id))} />
+                  <Button
+                    label="See another"
+                    variant="neutral"
+                    className="flex-1"
+                    disabled={busy || !proposed}
+                    onPress={() =>
+                      act(async () => {
+                        setAgentNotice('');
+                        const r = await api.seeAnotherAgent(order.id);
+                        if (r.outcome === 'choose') setChoicesOpen(true);
+                        else if (r.outcome === 'only_option') setAgentNotice(`${proposed?.full_name?.split(' ')[0] || 'This agent'} is the only agent free at this market right now.`);
+                      })
+                    }
+                  />
                 </View>
+                {agentNotice ? <Text className="text-sm text-muted">{agentNotice}</Text> : null}
               </Card>
             ) : null}
 
@@ -535,7 +605,7 @@ export default function CustomerOrderScreen() {
               <Card>
                 <SectionHeader title={paidOrLater ? 'What was bought' : 'Live from the market'} />
                 {items.map((it) => (
-                  <ItemLine key={it.id} item={it} purchase={purchaseFor(it)} onPreview={setPreview} onDecide={(d) => act(() => api.decideItem(order.id, it.id, d))} />
+                  <ItemLine key={it.id} item={it} purchase={purchaseFor(it)} onPreview={setPreview} />
                 ))}
               </Card>
             ) : null}
@@ -598,7 +668,23 @@ export default function CustomerOrderScreen() {
         )}
       </ScrollView>
 
-      <AgentProfileSheet person={agent ?? proposed} visible={agentOpen} onClose={() => setAgentOpen(false)} onChat={canChat ? () => router.push(`/customer/chat/${id}`) : undefined} />
+      <AgentProfileSheet
+        person={agent ?? proposed}
+        visible={agentOpen}
+        onClose={() => setAgentOpen(false)}
+        onChat={canChat ? () => router.push(`/customer/chat/${id}`) : undefined}
+        onChoose={!agent && proposed ? () => void act(() => api.acceptAgent(order.id)) : undefined}
+        chooseLabel={proposed ? `Accept ${proposed.full_name?.split(' ')[0] || 'agent'}` : undefined}
+      />
+      <AgentChoicesSheet
+        orderId={order.id}
+        visible={choicesOpen}
+        onClose={() => setChoicesOpen(false)}
+        onChosen={() => {
+          setChoicesOpen(false);
+          void orderStore.load(order.id);
+        }}
+      />
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <Pressable onPress={() => setPreview(null)} className="flex-1 items-center justify-center bg-black/90 p-4">

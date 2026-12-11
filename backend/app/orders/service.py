@@ -22,7 +22,7 @@ from app.orders import fee_settings, fees
 from app.platform_settings import service as platform
 from app.orders.models import Order, OrderItem
 from app.wallet import service as wallet_service
-from app.orders import assignment
+from app.orders import agent_profiles, assignment
 from app.notifications import service as notif_service
 from app.locations import delivery as delivery_area
 from app.markets import hours as market_hours
@@ -375,6 +375,7 @@ async def assign_agent(
     await _transition(db, order, OrderStatus.AGENT_ASSIGNED)
     order.agent_id = agent_id
     order.agent_assigned_at = datetime.now(timezone.utc)
+    order.agent_wait_since = None
     await db.flush()
     await _notify_new_order(db, order)
     return order
@@ -469,17 +470,17 @@ async def see_another(
     different one. Re-runs assignment excluding every agent already turned
     down for this order (including the one being rejected right now).
 
-    Three outcomes:
+    Four outcomes:
       - "proposed": a genuinely different agent was found and is now proposed.
-      - "only_option": nobody else is available - the SAME agent is still
-        the only candidate, so they're re-proposed rather than left with
-        nothing. rejected_agent_ids is NOT updated in this case (there's
-        nothing to gain by permanently excluding the only agent who covers
-        this market).
-      - "none": no agent is available at all (not even the one just
-        rejected, e.g. they went off-duty in the meantime) - the order
-        drops back to DRAFT for admin oversight, same as an order created
-        with nobody free.
+      - "only_option": nobody new, and exactly one agent (seen before) is
+        still free - they stay proposed rather than leaving the customer
+        with nothing.
+      - "choose": nobody new, but several agents the customer already saw
+        are still free - the app shows them to pick from (agent_choices,
+        choose_agent).
+      - "none": no agent is free at all - the order drops back to DRAFT.
+        The customer can ask to be told when one is free (wait_for_agent)
+        or cancel (the deposit goes back to their wallet).
     """
     order = await _load(db, order_id)
     if order.customer_id != customer_id:
@@ -503,20 +504,18 @@ async def see_another(
         await db.flush()
         return {"outcome": "proposed", "order": order}
 
-    # No genuinely different candidate. If this is the customer's FIRST
-    # rejection attempt for this order (nobody rejected yet) and the
-    # current agent is still legitimately available, they're the only
-    # agent in the whole market - re-propose rather than reject into a
-    # void. Once the customer has already been given at least one
-    # replacement before, further exhaustion is reported as "none" rather
-    # than endlessly re-offering whoever's left standing.
-    if not already_rejected:
-        still_only_one = await assignment.find_available_agent(
-            db, order.market_id, exclude_ids=already_rejected
-        )
-        if still_only_one is not None:
-            await db.flush()
-            return {"outcome": "only_option", "order": order}
+    # Nobody new. Never leave the customer with nothing while someone they
+    # already saw is still free: one left -> that agent stays proposed; two
+    # or more -> they pick from them (agent_choices / choose_agent).
+    still_free = await assignment.free_agents(db, order.market_id, only_ids=rejecting_now)
+    if still_free:
+        free_ids = [a.user_id for a in still_free]
+        if order.proposed_agent_id not in free_ids:
+            order.proposed_agent_id = free_ids[0]
+        if len(still_free) > 1:
+            order.rejected_agent_ids = [str(x) for x in rejecting_now]
+        await db.flush()
+        return {"outcome": "choose" if len(still_free) > 1 else "only_option", "order": order}
 
     order.proposed_agent_id = None
     order.rejected_agent_ids = [str(x) for x in rejecting_now]
@@ -582,11 +581,11 @@ async def finish_shopping(
             "before finishing shopping.",
         )
 
-    # Any item still flagged 'unavailable' means the customer never answered —
-    # fall back to buy-as-listed so an unresponsive customer doesn't block us.
+    # Any item still waiting on the customer ("not here", unanswered) is left
+    # out - never bought, never charged - and the customer is told.
     from app.orders import availability as _availability
     from app.orders import overage as _overage
-    _availability.resolve_unanswered(order)
+    await _availability.leave_out_unanswered(db, order)
     _overage.resolve_unanswered(order)
 
     confirmed = [it for it in order.items if it.confirmed_price is not None]
@@ -760,32 +759,114 @@ async def get_order(db: AsyncSession, order_id: uuid.UUID) -> Order:
 
 async def get_assigned_agent(
     db: AsyncSession, order_id: uuid.UUID, customer_id: uuid.UUID
-):
-    """The agent actually assigned to this order (accepted, not merely
-    proposed), for the order's own customer only. None until one is assigned."""
-    from app.auth.models import User
-
+) -> dict | None:
+    """The profile of the agent actually assigned to this order (accepted,
+    not merely proposed), for the order's own customer only. Same profile as
+    before accepting (agent_profiles), still with no phone number. None until
+    one is assigned."""
     order = await _load(db, order_id)
     if order.customer_id != customer_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your order")
     if order.agent_id is None:
         return None
-    result = await db.execute(select(User).where(User.id == order.agent_id))
-    return result.scalar_one_or_none()
+    return await agent_profiles.profile(db, order.agent_id)
 
 
-async def get_proposed_agent(db: AsyncSession, order_id: uuid.UUID):
-    """Display info (name, phone) for the currently proposed agent, so the
-    customer can actually see who they're being asked to accept - no
-    general user-lookup endpoint exists in this app, this is scoped
-    narrowly to the one case that needs it."""
-    from app.auth.models import User
-
+async def get_proposed_agent(db: AsyncSession, order_id: uuid.UUID) -> dict | None:
+    """The proposed agent's profile (agent_profiles: ratings, orders done,
+    reviews - no phone number), so the customer can see who they're being
+    asked to accept. None when there is no pending proposal."""
     order = await _load(db, order_id)
     if order.status is not OrderStatus.PROPOSED or order.proposed_agent_id is None:
         return None
-    result = await db.execute(select(User).where(User.id == order.proposed_agent_id))
-    return result.scalar_one_or_none()
+    return await agent_profiles.profile(db, order.proposed_agent_id)
+
+
+async def agent_choices(db: AsyncSession, order_id: uuid.UUID) -> list[dict]:
+    """Every agent free in the order's market right now, best rated first,
+    for the "pick an agent" list once "see another" has run out of new ones."""
+    order = await _load(db, order_id)
+    if order.status is not OrderStatus.PROPOSED:
+        return []
+    free = await assignment.free_agents(db, order.market_id)
+    found = await agent_profiles.profiles(db, [a.user_id for a in free])
+    return sorted(found, key=lambda p: (-(p["rating"] or 0), -p["orders_completed"]))
+
+
+async def choose_agent(
+    db: AsyncSession, *, order_id: uuid.UUID, customer_id: uuid.UUID, agent_id: uuid.UUID
+) -> Order:
+    """Customer picks a specific free agent from agent_choices and accepts
+    them in one step (same deposit gate and notification as accept_proposal)."""
+    order = await _load(db, order_id)
+    if order.customer_id != customer_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your order")
+    if order.status is not OrderStatus.PROPOSED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This order isn't choosing an agent")
+    free = await assignment.free_agents(db, order.market_id, only_ids=[agent_id])
+    if not free:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "That agent isn't free any more. Pick another."
+        )
+    order.proposed_agent_id = agent_id
+    await db.flush()
+    return await accept_proposal(db, order_id=order_id, customer_id=customer_id)
+
+
+async def wait_for_agent(
+    db: AsyncSession, *, order_id: uuid.UUID, customer_id: uuid.UUID
+) -> Order:
+    """Nobody was free: the customer asks to be told when an agent is.
+    match_waiting_orders then proposes the next free agent and notifies them.
+    If someone is already free again, they're proposed straight away."""
+    order = await _load(db, order_id)
+    if order.customer_id != customer_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your order")
+    if order.status is not OrderStatus.DRAFT:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This order isn't waiting for an agent")
+    agent = await assignment.find_available_agent(db, order.market_id)
+    if agent is not None:
+        order.proposed_agent_id = agent.user_id
+        order.rejected_agent_ids = []
+        order.agent_wait_since = None
+        await _transition(db, order, OrderStatus.PROPOSED)
+        return order
+    if order.agent_wait_since is None:
+        order.agent_wait_since = datetime.now(timezone.utc)
+    await db.flush()
+    return order
+
+
+async def match_waiting_orders(db: AsyncSession) -> int:
+    """Background job: for each order whose customer is waiting for an agent,
+    propose the next free agent in that market and tell the customer.
+    Oldest wait first; each agent is offered to one waiting order per run.
+    Idempotent: an order stops waiting the moment it is matched."""
+    waiting = (await db.execute(
+        select(Order)
+        .where(Order.status == OrderStatus.DRAFT, Order.agent_wait_since.is_not(None))
+        .order_by(Order.agent_wait_since)
+        .limit(100)
+    )).scalars().all()
+    offered: set[uuid.UUID] = set()
+    matched = 0
+    for order in waiting:
+        agent = await assignment.find_available_agent(db, order.market_id, exclude_ids=list(offered))
+        if agent is None:
+            continue
+        offered.add(agent.user_id)
+        order.proposed_agent_id = agent.user_id
+        order.rejected_agent_ids = []
+        order.agent_wait_since = None
+        await _transition(db, order, OrderStatus.PROPOSED)
+        market = await db.get(Market, order.market_id)
+        where = f" at {market.name}" if market and market.name else ""
+        await notif_service.send(
+            db, user_id=order.customer_id, order_id=order.id, kind="agent_found",
+            message=f"Good news: an agent{where} is free now. Open your order to see them and accept.",
+        )
+        matched += 1
+    return matched
 
 
 async def list_orders_for_agent(db: AsyncSession, agent_id: uuid.UUID) -> list[Order]:

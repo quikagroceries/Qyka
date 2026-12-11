@@ -22,6 +22,14 @@ class ReviewNoteIn(BaseModel):
     note: str | None = Field(default=None, max_length=1000)
 
 
+class RequestChangesIn(BaseModel):
+    """Send an application back. `fields` marks the exact parts to fix, each with
+    its own reason ({"id_document": "The photo is blurry"}); `note` is anything else."""
+
+    note: str | None = Field(default=None, max_length=1000)
+    fields: dict[str, str] = Field(default_factory=dict, max_length=40)
+
+
 class PublicApplyIn(BaseModel):
     """From the public For Agents / For Riders pages - no account needed."""
 
@@ -56,6 +64,8 @@ class AgentApplicationOut(BaseModel):
     updated_at: datetime | None = None
     # What an admin asked for / why not. Shown to the applicant.
     review_note: str | None = None
+    # The exact parts sent back to fix, with the reason for each (changes requested only).
+    flags: dict[str, str] | None = None
     # True when there is a full form (and documents) to review before deciding.
     has_form: bool = False
 
@@ -77,6 +87,8 @@ class ApplicationDetailOut(BaseModel):
     documents: list[DocumentOut] = []
     # Where each guarantor stands after our phone calls (None without a full form).
     guarantor_checks: dict | None = None
+    # What can be sent back to fix on this kind of form: [{key, label}], in form order.
+    flaggable: list[dict] = []
 
 
 class PublicApplyOut(BaseModel):

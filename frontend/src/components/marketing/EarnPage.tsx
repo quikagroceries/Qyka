@@ -1,10 +1,8 @@
 "use client";
 
 import { usePricing } from "@/lib/usePricing";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { api } from "@/lib/api";
-import { getToken } from "@/lib/session";
 import Link from "next/link";
 import Image, { type StaticImageData } from "next/image";
 import MarketingHeader from "@/components/marketing/MarketingHeader";
@@ -15,6 +13,7 @@ import { Float, PopIn } from "@/components/marketing/anim";
 import squiggle1 from "@/assets/illustrations/decorative-squiggle-1.webp";
 import squiggle2 from "@/assets/illustrations/decorative-squiggle-2.webp";
 import LaunchSlip from "@/components/marketing/LaunchSlip";
+import { WAITLIST_FORM_ID } from "@/components/marketing/sections/WaitlistSection";
 import StoreButtons from "@/components/marketing/StoreButtons";
 import { isLive, type Platform } from "@/lib/appLinks";
 import { useT } from "@/lib/locale";
@@ -43,7 +42,7 @@ export type EarnConfig = {
   };
   // Earnings estimate: `pay` picks which live figure (set by Qyka, see Admin > Platform and Delivery pay) it multiplies.
   estimator?: { pay: "agent" | "rider"; unit: string; min: number; max: number; start: number; footnote: string };
-  // Applying happens in the Qyka app (the full registration, saved as you go); the website form is the fallback.
+  // Applying happens in the Qyka app (the full registration, saved as you go); the website only takes waitlist sign-ups.
   app: { body: string; webTitle: string; webBody: string };
   other: { label: string; href: string; art: StaticImageData; blurb: string };
 };
@@ -95,149 +94,6 @@ function Estimator({ cfg }: { cfg: NonNullable<EarnConfig["estimator"]> }) {
         <p className="mt-1 text-xs text-faint">At ₦{perUnit.toLocaleString()} per {cfg.unit.toLowerCase().replace(/s$/, "")}. {cfg.footnote}</p>
       </div>
     </div>
-  );
-}
-
-// "409: {"detail":"..."}" -> the backend's own sentence, when it has one.
-function errorText(err: any) {
-  const m = /^\d{3}: ([\s\S]*)$/.exec(err?.message || "");
-  try {
-    const detail = m && JSON.parse(m[1]).detail;
-    if (typeof detail === "string") return detail;
-    if (Array.isArray(detail)) return "Please check the details and try again.";
-  } catch {}
-  return "Couldn't send your application. Check your connection and try again.";
-}
-
-const inputClass =
-  "min-h-[48px] w-full rounded-2xl border border-line-strong bg-canvas px-4 text-base text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange";
-
-function ApplyForm({ cfg }: { cfg: EarnConfig["form"] }) {
-  const [vals, setVals] = useState<Record<string, string>>({});
-  const [markets, setMarkets] = useState<any[]>([]);
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const needsMarkets = cfg.fields.some((f) => f.type === "market");
-  // Someone already signed in (by phone or email) shouldn't retype who they are.
-  const [signedInAs, setSignedInAs] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!getToken()) return;
-    let live = true;
-    api.me()
-      .then((u: any) => {
-        if (!live) return;
-        setVals((v) => ({
-          ...v,
-          full_name: v.full_name || u.full_name || "",
-          phone: v.phone || u.phone || "",
-        }));
-        setSignedInAs(u.full_name || u.phone || u.email || "your account");
-      })
-      .catch(() => {});
-    return () => { live = false; };
-  }, []);
-
-  useEffect(() => {
-    if (!needsMarkets) return;
-    api.getMarkets().then(setMarkets).catch(() => setMarkets([]));
-  }, [needsMarkets]);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setError(""); setBusy(true);
-    try {
-      const body: any = { kind: cfg.kind };
-      for (const f of cfg.fields) {
-        const v = (vals[f.key] || "").trim();
-        if (v) body[f.key] = v;
-      }
-      await api.submitApplication(body);
-      setSent(true);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (sent) {
-    return (
-      <PopIn className="flex items-start gap-3 rounded-2xl bg-brand-green/10 px-4 py-4">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-green text-white">
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden>
-            <path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-        <p className="pt-1 text-sm font-semibold text-brand-green">
-          Application received. We&apos;ll call you on the number you gave to take it from there.
-        </p>
-      </PopIn>
-    );
-  }
-  return (
-    <form onSubmit={submit} className="space-y-3">
-      {signedInAs && (
-        <p className="rounded-2xl bg-sunken-2/70 px-4 py-2.5 text-sm text-muted">
-          Signed in as <span className="font-semibold text-ink">{signedInAs}</span>. We&apos;ve filled in your details.
-        </p>
-      )}
-      {cfg.fields.map((f) => (
-        <div key={f.key}>
-          <label htmlFor={`f-${f.key}`} className="mb-1 block text-sm font-semibold text-ink">
-            {f.label}
-          </label>
-          {f.type === "market" ? (
-            <select
-              id={`f-${f.key}`}
-              required={f.required}
-              value={vals[f.key] || ""}
-              onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))}
-              className={inputClass}
-            >
-              <option value="">{f.required ? "Choose a market" : "No particular market"}</option>
-              {markets.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}{m.city ? ` — ${m.city}` : ""}</option>
-              ))}
-            </select>
-          ) : (
-            <input
-              id={`f-${f.key}`}
-              type={f.type === "tel" ? "tel" : "text"}
-              inputMode={f.type === "tel" ? "tel" : undefined}
-              autoComplete={f.key === "full_name" ? "name" : f.type === "tel" ? "tel" : undefined}
-              required={f.required}
-              value={vals[f.key] || ""}
-              onChange={(e) => setVals((v) => ({ ...v, [f.key]: e.target.value }))}
-              className={inputClass}
-            />
-          )}
-        </div>
-      ))}
-      {error && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-600">{error}</p>}
-      <button
-        type="submit"
-        disabled={busy}
-        className="mt-1 inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-brand-orange px-6 font-display text-lg font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.98] disabled:opacity-60"
-      >
-        {busy ? "Sending…" : `${cfg.heading} →`}
-      </button>
-    </form>
-  );
-}
-
-// Riders go through the full Sections A-E onboarding form (identity,
-// guarantors, license, vehicle docs, banking) on its own page rather than
-// the quick four-field ApplyForm agents use.
-function RiderApplyCta({ heading }: { heading: string }) {
-  return (
-    <Link
-      href="/become-rider"
-      className="inline-flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-brand-orange px-6 font-display text-lg font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.98]"
-    >
-      {heading} →
-    </Link>
   );
 }
 
@@ -328,7 +184,16 @@ function ApplySection({ cfg }: { cfg: EarnConfig }) {
             <h3 className="font-display text-2xl font-extrabold leading-tight text-ink">{cfg.app.webTitle}</h3>
             <p className="mt-2 max-w-md text-muted">{cfg.app.webBody}</p>
           </div>
-          <div>{cfg.form.kind === "rider" ? <RiderApplyCta heading="Register on the website" /> : <ApplyForm cfg={cfg.form} />}</div>
+          <div className="lg:justify-self-end">
+            {/* The website only takes waitlist sign-ups: registration itself happens in the app. */}
+            <Link
+              href={`/?role=${cfg.form.kind === "rider" ? "rider" : "agent"}#${WAITLIST_FORM_ID}`}
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-ink px-7 font-display font-bold text-white transition hover:bg-ink/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark active:scale-[0.98]"
+            >
+              Join the waitlist
+              <span aria-hidden>→</span>
+            </Link>
+          </div>
         </div>
       </Reveal>
     </section>

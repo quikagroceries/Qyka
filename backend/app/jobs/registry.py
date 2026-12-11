@@ -18,6 +18,8 @@ from app.jobs import runner
 from app.kyc import service as kyc_service
 from app.activity import routes as activity_routes
 from app.notifications import push as push_service
+from app.orders import availability as availability_service
+from app.orders import service as orders_service
 from app.payments import service as payments_service
 from app.waitlist import digest as waitlist_digest
 
@@ -32,6 +34,8 @@ class Job:
 
 JOBS: list[Job] = [
     Job("send_push", timedelta(seconds=10), "Send new notifications to people's phones (push)", push_service.send_pending),
+    Job("leave_out_unanswered_items", timedelta(seconds=30), "Leave out items the customer didn't answer about in time, and tell both sides", availability_service.expire_unanswered),
+    Job("match_waiting_orders", timedelta(seconds=60), "Offer a free agent to customers waiting for one, and tell them", orders_service.match_waiting_orders),
     Job("expire_stale_orders", timedelta(seconds=60), "Cancel orders whose payment window has closed (after checking Paystack)", payments_service.expire_stale_orders),
     Job("prune_otp_codes", timedelta(hours=1), "Delete sign-in codes that expired over a day ago", auth_service.prune_otp_codes),
     Job("prune_auth_sessions", timedelta(hours=1), "Delete sign-in sessions that ended over 30 days ago", auth_sessions.prune),

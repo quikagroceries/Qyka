@@ -12,6 +12,7 @@ from app.agent_applications.schemas import (
     ApplyAgentIn,
     PublicApplyIn,
     PublicApplyOut,
+    RequestChangesIn,
     ReviewNoteIn,
 )
 from app.admin import audit
@@ -177,12 +178,14 @@ async def my_guarantors(
 @router.post("/{application_id}/request-changes", response_model=AgentApplicationOut)
 async def request_changes(
     application_id: uuid.UUID,
-    body: ReviewNoteIn,
+    body: RequestChangesIn,
     db: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin("application.request_changes")),
 ) -> AgentApplicationOut:
-    """Send it back with a note saying what to fix."""
-    return await service.request_changes(db, application_id=application_id, admin=admin, note=body.note)
+    """Send it back: the exact parts to fix (each with a reason) and/or a note."""
+    return await service.request_changes(
+        db, application_id=application_id, admin=admin, note=body.note, fields=body.fields
+    )
 
 
 @router.post("/{application_id}/reject", response_model=AgentApplicationOut)

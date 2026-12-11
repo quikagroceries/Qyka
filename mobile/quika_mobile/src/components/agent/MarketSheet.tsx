@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import MarketChangeSection from '@/components/agent/MarketChangeSection';
@@ -18,7 +18,7 @@ export default function MarketSheet({ visible, onClose, current }: { visible: bo
   }, [keyboard]);
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={onLayout} className="flex-1">
+      <KeyboardAvoidingView behavior="padding" onLayout={onLayout} className="flex-1">
         <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
           <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">

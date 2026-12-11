@@ -34,6 +34,7 @@ KIND_CATEGORY = {
     "customer_message": AGENT_MESSAGES,  # chat: the customer wrote to the agent
     "order_assigned": ORDER_UPDATES,     # an agent got a new order to shop
     "pickup_ready": ORDER_UPDATES,       # riders: an order is waiting at a hub
+    "agent_found": ORDER_UPDATES,        # a free agent was found for a waiting order
     "offer": OFFERS,
     "market_change": ORDER_UPDATES,
 }

@@ -8,6 +8,7 @@ import { AgreeCard, Bullet, ChoiceCard, FormCard, FormField, SaveStatus, UploadF
 import GuarantorStep, { validateGuarantors, type Errors, type Guarantor } from '@/components/apply/GuarantorSection';
 import RegistrationDone from '@/components/apply/RegistrationDone';
 import { mapServerErrors, type ErrorTable } from '@/components/apply/serverErrors';
+import { FixList, useSentBack } from '@/components/apply/SentBack';
 import SignStep, { validateSign } from '@/components/apply/SignStep';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -181,10 +182,13 @@ function HubForm({ initial, draft, onExit, onDone }: { initial: ServerForm; draf
   const { user } = useSession();
   const { markets } = useMarkets();
   const scroller = useRef<ScrollViewInstance>(null);
-  const [step, setStep] = useState(0);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
   const [f, setF] = useState<Form>(() => fromServer(initial, user));
+  // What it was when opened: a part our team sent back counts as fixed once it differs from this.
+  const [start] = useState<Form>(() => fromServer(initial, user));
+  const sentBack = useSentBack(ERROR_TABLE, start, f);
+  const [step, setStep] = useState(sentBack.firstStep);
   const [submitting, setSubmitting] = useState(false);
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState('');
@@ -209,7 +213,7 @@ function HubForm({ initial, draft, onExit, onDone }: { initial: ServerForm; draf
   };
 
   // Errors only show once someone has tried to continue, then update live as they fix things.
-  const errors = { ...(tried ? validate(step, f) : {}), ...serverErrors };
+  const errors = { ...(tried ? validate(step, f) : {}), ...sentBack.errors, ...serverErrors };
   const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
   const next = async () => {
@@ -273,6 +277,8 @@ function HubForm({ initial, draft, onExit, onDone }: { initial: ServerForm; draf
         </Animated.View>
 
         <SaveStatus state={draft.saveState} />
+
+        <FixList items={sentBack.items} note={sentBack.note} onGo={(i) => { setTried(false); setStep(i); toTop(); }} />
 
         {submitError ? (
           <View className="rounded-2xl bg-red-50 px-4 py-3">

@@ -32,3 +32,6 @@ export const isAccountNumber = (v: string) => /^\d{10}$/.test(v);
 
 /** A vehicle plate: letters, numbers, spaces or dashes, 5 to 12 characters. */
 export const isPlate = (v: string) => /^[A-Za-z0-9\- ]{5,12}$/.test(v.trim());
+
+/** A Nigerian (FRSC) driver's licence number: 12 letters and digits, like ABC12345DE67. Spaces and dashes are ignored. */
+export const isLicenceNo = (v: string) => /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{12}$/.test(v.replace(/[\s-]/g, '').toUpperCase());

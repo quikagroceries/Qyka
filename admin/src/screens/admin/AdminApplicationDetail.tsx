@@ -47,6 +47,8 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
   const [markets, setMarkets] = useState<any[]>([]);
   const [action, setAction] = useState<null | "changes" | "reject">(null);
   const [note, setNote] = useState("");
+  // Sending back: the parts ticked as "fix this", each with the reason the applicant will read.
+  const [flags, setFlags] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
@@ -71,6 +73,7 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
       await fn();
       setAction(null);
       setNote("");
+      setFlags({});
       await load();
       setDone(message);
       window.dispatchEvent(new Event(APPLICATIONS_CHANGED));
@@ -107,6 +110,13 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
   const pending = app.status === "pending";
   const reasonRequired = action === "changes" || !!f;
   const noteOk = note.trim().length >= 3;
+  const flaggable: { key: string; label: string }[] = detail.flaggable || [];
+  const flagKeys = Object.keys(flags);
+  const flagsOk = flagKeys.every((k) => flags[k].trim().length >= 3);
+  // Sending back needs at least one ticked part (each with a reason) or a note.
+  const canSendBack = flagsOk && (flagKeys.length > 0 || noteOk);
+  const sentBackFlags: Record<string, string> | null = app.flags || null;
+  const labelOf = (k: string) => flaggable.find((x) => x.key === k)?.label || k;
   const title = app.full_name || app.phone || "Application";
   const gChecks = detail.guarantor_checks;
   const needsGuarantors = !!f && !!gChecks && !gChecks.all_confirmed;
@@ -189,7 +199,7 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
                     applicationId={app.id}
                     canCall={pending}
                     onChanged={() => void load()}
-                    onReplace={(slot, why) => { setNote(`${why} Please give a different guarantor and send your application again.`); setAction("changes"); }}
+                    onReplace={(slot, why) => { setFlags({ [`g${slot}_name`]: `${why} Please give a different guarantor.` }); setNote(""); setAction("changes"); }}
                   />
                 ))}
               </div>
@@ -273,10 +283,17 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
                 )}
               </dl>
 
-              {app.review_note && !pending && (
+              {(app.review_note || sentBackFlags) && !pending && (
                 <div className="rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-sm">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-faint">Note to applicant</p>
-                  <p className="mt-1 text-ink">{app.review_note}</p>
+                  {sentBackFlags && (
+                    <ul className="mt-1 space-y-1">
+                      {Object.entries(sentBackFlags).map(([k, why]) => (
+                        <li key={k} className="text-ink"><span className="font-semibold">{labelOf(k)}:</span> {why}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {app.review_note && <p className="mt-1 text-ink">{app.review_note}</p>}
                 </div>
               )}
 
@@ -338,33 +355,79 @@ export default function AdminApplicationDetail({ id }: { id: string }) {
 
               {pending && action && (
                 <div className="space-y-3 border-t border-line pt-4">
+                  {action === "changes" && flaggable.length > 0 && (
+                    <fieldset className="space-y-2">
+                      <legend className="text-sm font-semibold text-ink">Tick what needs fixing</legend>
+                      <p className="text-xs text-faint">
+                        The app takes them straight to each one with your reason, and they can&apos;t send it again until every ticked part has changed.
+                      </p>
+                      <div className="max-h-80 space-y-1 overflow-y-auto rounded-lg border border-line p-2">
+                        {flaggable.map(({ key, label }) => {
+                          const on = key in flags;
+                          return (
+                            <div key={key} className={"rounded-md px-2 py-1.5 " + (on ? "bg-brand-orange/10" : "")}>
+                              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  onChange={() =>
+                                    setFlags((cur) => {
+                                      const next = { ...cur };
+                                      if (on) delete next[key];
+                                      else next[key] = "";
+                                      return next;
+                                    })
+                                  }
+                                  className="h-4 w-4 accent-brand-orange"
+                                />
+                                {label}
+                              </label>
+                              {on && (
+                                <input
+                                  value={flags[key]}
+                                  onChange={(e) => setFlags((cur) => ({ ...cur, [key]: e.target.value }))}
+                                  maxLength={300}
+                                  autoFocus
+                                  aria-label={`What's wrong with ${label}`}
+                                  placeholder="What's wrong? e.g. too blurry to read"
+                                  className="mt-1.5 w-full rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30"
+                                />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  )}
                   <label className="block text-sm font-semibold text-ink" htmlFor="decision-note">
-                    {action === "changes" ? "What does the applicant need to fix? They will see this." : reasonRequired ? "Why are you rejecting this? They will see it." : "Reason (optional for older applications)"}
+                    {action === "changes"
+                      ? flagKeys.length > 0 ? "Anything else to tell them? (optional)" : "What does the applicant need to fix? They will see this."
+                      : reasonRequired ? "Why are you rejecting this? They will see it." : "Reason (optional for older applications)"}
                   </label>
                   <textarea
                     id="decision-note"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     maxLength={1000}
-                    rows={4}
-                    autoFocus
+                    autoFocus={action !== "changes" || flaggable.length === 0}
+                    rows={action === "changes" && flagKeys.length > 0 ? 2 : 4}
                     placeholder={action === "changes" ? "e.g. Your selfie is blurry; please retake it in good light." : "e.g. The NIN does not match the name on the ID."}
                     className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-faint focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/30"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       busy={busy}
-                      disabled={reasonRequired && !noteOk}
+                      disabled={action === "changes" ? !canSendBack : reasonRequired && !noteOk}
                       onClick={() =>
                         run(
-                          () => (action === "changes" ? api.requestApplicationChanges(app.id, note.trim()) : api.rejectAgentApplication(app.id, note.trim() || undefined)),
-                          action === "changes" ? "Sent back to the applicant." : "Application rejected.",
+                          () => (action === "changes" ? api.requestApplicationChanges(app.id, note.trim(), flags) : api.rejectAgentApplication(app.id, note.trim() || undefined)),
+                          action === "changes" ? (flagKeys.length ? `Sent back: ${flagKeys.length} thing${flagKeys.length === 1 ? "" : "s"} to fix.` : "Sent back to the applicant.") : "Application rejected.",
                         )
                       }
                     >
-                      {action === "changes" ? "Send back" : "Reject"}
+                      {action === "changes" ? (flagKeys.length ? `Send back (${flagKeys.length})` : "Send back") : "Reject"}
                     </Button>
-                    <Button variant="neutral" onClick={() => { setAction(null); setNote(""); }}>Cancel</Button>
+                    <Button variant="neutral" onClick={() => { setAction(null); setNote(""); setFlags({}); }}>Cancel</Button>
                   </div>
                 </div>
               )}

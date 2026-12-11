@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Enum, Integer, String, Text, func
+from sqlalchemy import JSON, DateTime, Enum, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -75,6 +75,16 @@ class AgentApplication(Base):
     )
     # An admin's reason: what to fix (changes requested) or why not (rejected).
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The exact parts an admin sent back: {field key: {"reason": ..., "was": fingerprint}}.
+    # "was" lets a resubmission prove each one was changed. Cleared when it's sent in again.
+    review_flags: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+    @property
+    def flags(self) -> dict[str, str] | None:
+        """Just the reasons, by field: what the applicant and the admin see."""
+        if not self.review_flags:
+            return None
+        return {k: v.get("reason", "") for k, v in self.review_flags.items()}
 
     @property
     def has_form(self) -> bool:

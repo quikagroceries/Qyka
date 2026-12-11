@@ -1,13 +1,16 @@
 import AddressPicker, { type AddressValue } from '@/components/AddressPicker';
 import { useState } from 'react';
 import Svg, { Path } from 'react-native-svg';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
 import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { Avatar, Button, Field } from '@/components/ui';
 import MarketChangeSection from '@/components/agent/MarketChangeSection';
+import { fixLabel } from '@/components/agent/SentBack';
+import { openApplication } from '@/lib/home';
+import { useRouter } from 'expo-router';
 import { api, uploadImage } from '@/lib/api';
 import { DEV_TOOLS } from '@/lib/devFlags';
 import { pickPhoto } from '@/lib/pickPhoto';
@@ -159,6 +162,57 @@ function EmailSection() {
 }
 
 /** The form inside the sheet. It mounts when the sheet opens, so it always starts from the saved details. */
+/**
+ * When our team sent an agent or rider registration back, the exact things to fix, right here in Edit profile.
+ * Tapping one opens the registration on that step, with the field marked and the reason under it.
+ */
+function RegistrationFixes({ onClose }: { onClose: () => void }) {
+  const { user } = useSession();
+  const router = useRouter();
+  const sentBack = (['agent', 'rider'] as const)
+    .map((kind) => ({ kind, app: openApplication(user, kind) }))
+    .filter(({ app }) => app?.status === 'changes_requested');
+  if (sentBack.length === 0) return null;
+  const open = (kind: 'agent' | 'rider', fix?: string) => {
+    onClose();
+    router.push({ pathname: '/apply', params: fix ? { role: kind, fix } : { role: kind } });
+  };
+  return (
+    <>
+      {sentBack.map(({ kind, app }) => {
+        const flags = Object.entries(app?.flags ?? {});
+        return (
+          <View key={kind} className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4">
+            <Text className="text-base font-extrabold text-ink">
+              Your {kind} registration: {flags.length ? `${flags.length} thing${flags.length === 1 ? '' : 's'} to fix` : 'please update it'}
+            </Text>
+            {flags.map(([key, why]) => (
+              <Pressable
+                key={key}
+                onPress={() => open(kind, key)}
+                accessibilityRole="button"
+                accessibilityLabel={`Fix ${fixLabel(key)}: ${why}`}
+                className="flex-row items-center gap-3 rounded-2xl bg-sunken px-3 py-2.5 active:opacity-70"
+              >
+                <View className="flex-1">
+                  <Text className="text-sm font-bold text-ink">{fixLabel(key)}</Text>
+                  <Text className="text-sm text-muted">{why}</Text>
+                </View>
+                <Text className="text-sm font-bold text-brand-orange-dark">Fix ›</Text>
+              </Pressable>
+            ))}
+            {app?.review_note ? <Text className="text-sm leading-5 text-muted">{app.review_note}</Text> : null}
+            <Button
+              label={flags.length ? 'Fix and send again' : 'Update and send again'}
+              onPress={() => open(kind, flags[0]?.[0])}
+            />
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
 function Form({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void }) {
   const { user, updateUser } = useSession();
   const realMarket = useAssignedMarket(user?.role === 'agent');
@@ -204,6 +258,8 @@ function Form({ onClose, onSaved }: { onClose: () => void; onSaved?: () => void 
         </Text>
         <Text className="text-sm text-muted">{agent ? 'Customers see your name and photo on their orders.' : 'These are what your agent and rider see.'}</Text>
       </View>
+
+      <RegistrationFixes onClose={onClose} />
 
       <View className="items-center gap-3">
         <View className="rounded-full bg-brand-orange/15 p-1.5">
@@ -266,7 +322,7 @@ export default function EditProfileSheet({ visible, onClose, onSaved }: { visibl
   const { maxHeight, onLayout } = useSheetSpace();
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={onLayout} className="flex-1">
+      <KeyboardAvoidingView behavior="padding" onLayout={onLayout} className="flex-1">
         <Animated.View entering={FadeIn.duration(200)} className="flex-1 justify-end bg-black/40">
           <Pressable className="flex-1" onPress={onClose} accessibilityLabel="Close" />
           <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">

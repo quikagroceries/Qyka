@@ -47,7 +47,7 @@ export default function MarketingFooter() {
                 {t.footer.tagline}
               </p>
               <Link
-                href="/shop"
+                href="/#get-app"
                 className="mt-5 inline-flex min-h-[44px] items-center rounded-full bg-brand-orange px-5 font-display font-bold text-[#1A1A1A] transition hover:bg-brand-orange-dark"
               >
                 {t.footer.start}

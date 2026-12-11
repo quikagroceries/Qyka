@@ -116,7 +116,7 @@ function EarnCard({ kind, title, blurb, image, tint }: { kind: 'agent' | 'rider'
     const copy = {
       draft: { badge: 'In progress', text: 'Your answers are saved. Finish your registration and send it in.', cta: 'Continue registration', go: apply },
       pending: { badge: 'Under review', text: "We're checking your documents and calling your guarantors. You'll be able to start once you're approved.", cta: 'See where it stands', go: openDashboard },
-      changes_requested: { badge: 'Needs changes', text: open.review_note ? `We need you to fix something: ${open.review_note}` : 'We need you to change something before we can approve you.', cta: 'Edit and send again', go: apply },
+      changes_requested: { badge: 'Needs changes', text: Object.keys(open.flags ?? {}).length ? `${Object.keys(open.flags ?? {}).length} thing${Object.keys(open.flags ?? {}).length === 1 ? '' : 's'} to fix. We'll take you straight to each one.` : open.review_note ? `We need you to fix something: ${open.review_note}` : 'We need you to change something before we can approve you.', cta: 'Edit and send again', go: apply },
     }[open.status as 'draft' | 'pending' | 'changes_requested'];
     return (
       <View className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4 ios:shadow-sm">

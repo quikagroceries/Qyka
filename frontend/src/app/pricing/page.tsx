@@ -188,7 +188,7 @@ export default async function PricingPage() {
         <Section className="py-16 sm:py-24 bg-surface text-center">
           <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
             <h2 className="font-display text-3xl font-bold mb-6">Ready to save time and money?</h2>
-            <MarketingLinkButton href="/shop">Start your list</MarketingLinkButton>
+            <MarketingLinkButton href="/#get-app">Get the app</MarketingLinkButton>
           </div>
         </Section>
       </main>

@@ -176,6 +176,8 @@ class ApplicationSummary(BaseModel):
     kind: ApplicationKind
     status: ApplicationStatus
     review_note: str | None = None
+    # The exact parts to fix, with the reason for each (changes requested only).
+    flags: dict[str, str] | None = None
     submitted_at: datetime | None = None
     reviewed_at: datetime | None = None
 

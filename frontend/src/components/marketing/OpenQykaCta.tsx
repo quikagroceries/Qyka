@@ -20,7 +20,7 @@ export default function OpenQykaCta({
 }) {
   return (
     <Link
-      href="/shop"
+      href="/#get-app"
       onClick={onClick}
       className={
         "inline-flex items-center gap-2 rounded-full bg-brand-orange py-1 pl-1 pr-3 text-[#1A1A1A] transition hover:bg-brand-orange-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold " +

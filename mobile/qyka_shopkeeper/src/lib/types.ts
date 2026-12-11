@@ -11,6 +11,8 @@ export type ApplicationSummary = {
   status: ApplicationStatus;
   /** What an admin asked for (changes requested) or why not (rejected). */
   review_note: string | null;
+  /** The exact parts our team sent back to fix, by the server's field key, with the reason for each. */
+  flags?: Record<string, string> | null;
   submitted_at: string | null;
   reviewed_at: string | null;
 };

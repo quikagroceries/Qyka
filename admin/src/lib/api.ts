@@ -436,8 +436,9 @@ export const api = {
   // One application with its decrypted form and ten-minute links to its private documents. Opening one is audited.
   getApplication: (id: string) => request(`/agent-applications/${id}`),
   // Send it back to the applicant with a note saying what to fix.
-  requestApplicationChanges: (id: string, note: string) =>
-    request(`/agent-applications/${id}/request-changes`, { method: "POST", body: { note } }),
+  // `fields` points at the exact parts to fix, each with its reason ({ selfie: "Too dark" }).
+  requestApplicationChanges: (id: string, note: string, fields: Record<string, string> = {}) =>
+    request(`/agent-applications/${id}/request-changes`, { method: "POST", body: { note: note || null, fields } }),
   // Pause or restore ONE role on someone's account (the rest of the account keeps working).
   suspendRole: (userId: string, role: string, note: string) =>
     request(`/admin/users/${userId}/roles/${role}/suspend`, { method: "POST", body: { note } }),

@@ -64,8 +64,8 @@ const CFG: EarnConfig = {
   ],
   app: {
     body: "Your registration is done in the app: your ID, two guarantors, your licence and photos of your vehicle. It saves as you go, so you can finish it in pieces. Once you're approved, jobs, pickup codes and your earnings all live there too.",
-    webTitle: "Can't wait for the app?",
-    webBody: "You can do the same registration on the website now. It's longer on a small screen, but nothing is lost: you'll sign in to the app with the same number later.",
+    webTitle: "Not out in your city yet?",
+    webBody: "Join the waitlist with your name, number and city. We'll tell you the day Qyka opens there, and you'll register in the app.",
   },
   form: {
     kind: "rider",

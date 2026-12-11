@@ -62,8 +62,8 @@ const CFG: EarnConfig = {
   ],
   app: {
     body: "Your registration is done in the app: your ID, two guarantors and the market you'll shop. It saves as you go, so you can finish it in pieces. Once you're approved, runs, customer chat, transfers and photo proof all happen there too.",
-    webTitle: "Can't wait for the app?",
-    webBody: "Send your name, number and market here. Our team will call you, and you'll finish your registration in the app when it's out.",
+    webTitle: "Not out in your city yet?",
+    webBody: "Join the waitlist with your name, number and city. We'll tell you the day Qyka opens there, and you'll register in the app.",
   },
   form: {
     kind: "agent",

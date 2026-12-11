@@ -51,6 +51,12 @@ class Order(Base):
     # already turned down. A JSON array of agent user-ids (not FK-enforced,
     # same loose-reference convention as agent_id itself).
     rejected_agent_ids: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Set when nobody was free and the customer chose "tell me when an agent
+    # is free": the match_waiting_orders job proposes the next free agent and
+    # notifies them, then clears this. None = not waiting.
+    agent_wait_since: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # Stamped every time agent_id is set (initial auto-assign, admin assign,
     # or re-assign after a release) - the customer-facing status timeline's
     # "Agent assigned" step. Always earlier than paid_at: an agent must be
@@ -278,11 +284,17 @@ class OrderItem(Base):
 
     # Not-available flow. When the agent can't find an item at the stall they
     # flag it 'unavailable'; the customer decides buy_elsewhere or drop; if they
-    # never answer, it falls back to buy-as-listed at shopping's end. A pinned
+    # don't answer within orders.availability.ANSWER_WITHIN it's left out
+    # (dropped), and the customer is told. A pinned
     # vendor being closed/out-of-stock/gone goes through this exact same flow -
     # "vendor unavailable" is not a distinct case from "item unavailable".
     #   pending | unavailable | buy_elsewhere | dropped | bought
     availability: Mapped[str] = mapped_column(String(20), default="pending")
+    # When the agent last said "not here", and why (a quick reason or a short
+    # note: "Sold out", "Only small ones left"). Drives the customer's answer
+    # window; cleared when the agent finds it after all.
+    unavailable_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    unavailable_note: Mapped[str | None] = mapped_column(String(140), nullable=True)
 
     confirmed_price: Mapped[Decimal | None] = mapped_column(
         Numeric(12, 2), nullable=True

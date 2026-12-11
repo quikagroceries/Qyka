@@ -87,13 +87,15 @@ export function useApplicationDraft(kind: 'agent' | 'rider') {
     await push();
   }, [push]);
 
-  // Leaving the screen: send what's left rather than lose it.
+  // Leaving the screen: send what's left rather than lose it. Then, once it has landed, ask the server again where the
+  // application stands: the "things to fix" lists elsewhere only count the parts that still haven't changed.
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
       if (waiting.current) void push().catch(() => undefined);
+      void inflight.current.then(() => refreshUser()).catch(() => undefined);
     },
-    [push],
+    [push, refreshUser],
   );
 
   /** Sends the registration in for review. Throws an ApiError whose `fields` say what to fix (keyed by the server's field names). */

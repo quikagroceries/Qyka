@@ -75,9 +75,12 @@ export async function captureProof(place?: Place): Promise<ProofPhoto | null> {
 
 const km = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
 
-/** One line for a photo: when, and whether it was where it should be. `ok` is false when it is flagged for review. */
+/** One line for a photo: when it was taken. In development builds only, also whether it was where it should be (`ok` false = flagged). */
 export function stamp(p: ProofPhoto): { text: string; ok: boolean } {
   const time = clockTime(p.takenAt);
+  // People only ever see when a photo was taken. Where it was taken is kept for our own review, never shown
+  // (no "location unavailable", no "flagged"); the detail below is for development builds only.
+  if (!__DEV__) return { text: time, ok: true };
   switch (p.check.state) {
     case 'at_place':
       return { text: `${time} · At ${p.check.placeName} ✓`, ok: true };

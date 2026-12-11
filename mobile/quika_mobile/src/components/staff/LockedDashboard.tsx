@@ -66,7 +66,9 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
       case 'changes_requested':
         return {
           title: 'A few things to fix',
-          body: 'We looked at your registration and need you to change something. Fix it and send it in again.',
+          body: Object.keys(lock.application?.flags ?? {}).length
+            ? `We looked at your registration and need you to change ${Object.keys(lock.application?.flags ?? {}).length === 1 ? 'one thing' : `${Object.keys(lock.application?.flags ?? {}).length} things`}. We'll take you straight to each one; then send it in again.`
+            : 'We looked at your registration and need you to change something. Fix it and send it in again.',
           note: lock.application?.review_note ?? null,
           action: { label: 'Edit and send again', onPress: apply },
         };

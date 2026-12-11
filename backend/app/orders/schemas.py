@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import model_validator, BaseModel, ConfigDict, Field
 
 from app.core.enums import OrderStatus
 
@@ -78,6 +78,13 @@ class AssignAgentIn(BaseModel):
 class OrderItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    @model_validator(mode="after")
+    def _answer_by(self):
+        if self.availability == "unavailable" and self.unavailable_at is not None:
+            from app.orders.availability import ANSWER_WITHIN
+            self.answer_by = self.unavailable_at + ANSWER_WITHIN
+        return self
+
     id: uuid.UUID
     description: str
     requested_note: str | None
@@ -85,6 +92,11 @@ class OrderItemOut(BaseModel):
     quantity: int | None
     preferred_stall_id: uuid.UUID | None
     availability: str
+    unavailable_at: datetime | None = None
+    unavailable_note: str | None = None
+    # When an unanswered "not here" is left out automatically (None unless
+    # the item is waiting on the customer).
+    answer_by: datetime | None = None
     confirmed_price: Decimal | None
     confirmed_at: datetime | None
     vendor_transfer_id: uuid.UUID | None
@@ -118,6 +130,7 @@ class OrderOut(BaseModel):
     delivery_address: str | None
     payment_window_expires_at: datetime | None
     agent_assigned_at: datetime | None
+    agent_wait_since: datetime | None = None
     paid_at: datetime | None
     packed_at: datetime | None
     hub_id: uuid.UUID | None
@@ -138,33 +151,39 @@ class OrderOut(BaseModel):
     items: list[OrderItemOut]
 
 
+class AgentReviewOut(BaseModel):
+    stars: int
+    comment: str | None
+    created_at: datetime
+
+
 class ProposedAgentOut(BaseModel):
-    """Just enough for the customer to recognize/accept the proposed agent -
-    no general user-lookup endpoint exists in this app, this is scoped
-    narrowly to the propose/accept flow."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    full_name: str | None
-    phone: str
-    avatar_url: str | None = None
-
-
-class AssignedAgentOut(BaseModel):
-    """The customer-facing card for the agent shopping their order: name and
-    photo only. Deliberately no phone number - contact goes through the
-    order chat/call, and the customer never needed the raw number."""
-
-    model_config = ConfigDict(from_attributes=True)
+    """What the customer sees about an agent before choosing them: real
+    ratings, orders done, time on Qyka, ID check and recent reviews.
+    Deliberately no phone number - a customer only browsing agents must not
+    collect their personal numbers; contact goes through the order chat."""
 
     id: uuid.UUID
     full_name: str | None
     avatar_url: str | None = None
+    verified: bool = False
+    rating: float | None = None
+    rating_count: int = 0
+    orders_completed: int = 0
+    agent_since: datetime | None = None
+    reviews: list[AgentReviewOut] = []
+
+
+class ChooseAgentIn(BaseModel):
+    agent_id: uuid.UUID
 
 
 class SeeAnotherOut(BaseModel):
-    outcome: str  # "proposed" | "only_option" | "none"
+    # "proposed": a new agent is proposed. "only_option": nobody new; the one
+    # free agent stays proposed. "choose": nobody new, but several agents the
+    # customer already saw are still free - show them to pick from
+    # (GET /orders/{id}/agent-choices). "none": nobody free; back to draft.
+    outcome: str
     order: OrderOut
 
 

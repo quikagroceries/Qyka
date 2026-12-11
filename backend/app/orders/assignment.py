@@ -35,6 +35,17 @@ async def find_available_agent(
     mechanism (orders.service.see_another) - agents the customer has already
     turned down for THIS order, so re-proposing never repeats one.
     """
+    stmt = (await _free_stmt(db, market_id)).order_by(Agent.id).limit(1)
+    # (Deterministic tie-break: without an ORDER BY, Postgres may return any
+    # matching row, so which agent gets picked would be unpredictable.)
+    if exclude_ids:
+        stmt = stmt.where(Agent.user_id.notin_(exclude_ids))
+    result = await db.execute(stmt)
+    return result.scalar_one_or_none()
+
+
+async def _free_stmt(db: AsyncSession, market_id: uuid.UUID):
+    """Agents assigned to this market who could take an order right now."""
     stmt = select(Agent).where(
         Agent.assigned_market_id == market_id,
         Agent.is_available.is_(True),
@@ -50,16 +61,25 @@ async def find_available_agent(
     # An owner can require every agent to be ID-verified before getting work.
     if await platform.get(db, "require_verified_agents"):
         stmt = stmt.where(Agent.verified_at.is_not(None))
-    if exclude_ids:
-        stmt = stmt.where(Agent.user_id.notin_(exclude_ids))
-    stmt = (
-        # Deterministic tie-break: without an ORDER BY, Postgres may return
-        # any matching row, so which agent gets picked would be unpredictable
-        # whenever more than one covers the same market.
-        stmt.order_by(Agent.id).limit(1)
-    )
-    result = await db.execute(stmt)
-    return result.scalar_one_or_none()
+    return stmt
+
+
+async def free_agents(
+    db: AsyncSession,
+    market_id: uuid.UUID,
+    *,
+    only_ids: list[uuid.UUID] | None = None,
+    limit: int = 20,
+) -> list[Agent]:
+    """Every agent free in this market right now (same rules as
+    find_available_agent), optionally limited to only_ids - the customer's
+    "pick from the agents you've seen" list."""
+    stmt = await _free_stmt(db, market_id)
+    if only_ids is not None:
+        if not only_ids:
+            return []
+        stmt = stmt.where(Agent.user_id.in_(only_ids))
+    return list((await db.execute(stmt.order_by(Agent.id).limit(limit))).scalars())
 
 
 async def set_agent_availability(

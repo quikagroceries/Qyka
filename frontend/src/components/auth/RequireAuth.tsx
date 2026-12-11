@@ -19,10 +19,9 @@ function LoadingScreen() {
 /**
  * Client-side gate for authenticated routes.
  * @param {"CUSTOMER"|"AGENT"|"RIDER"|"SHOPKEEPER"|Array<...>} [roles]
- * @param {"customer"|"agent"} [agentMode] — for AGENT role: which duty mode is allowed
  */
-export default function RequireAuth({ children, roles, agentMode }: any) {
-  const { token, user, loading, onDuty, homePath } = useAuth();
+export default function RequireAuth({ children, roles }: any) {
+  const { token, user, loading, homePath } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -48,20 +47,13 @@ export default function RequireAuth({ children, roles, agentMode }: any) {
       router.replace(homePath);
       return;
     }
-    if (role === "AGENT" && agentMode) {
-      const wantAgent = agentMode === "agent";
-      if (wantAgent && !onDuty) router.replace("/shop");
-      if (!wantAgent && onDuty) router.replace("/agent");
-    }
-  }, [loading, token, user, role, allowed, agentMode, onDuty, pathname, router, homePath, loginPath]);
+  }, [loading, token, user, role, allowed, pathname, router, homePath, loginPath]);
 
   if (loading || !token || !user) return <LoadingScreen />;
   if ((role === "CUSTOMER" || role === "AGENT") && !user.full_name && pathname !== "/setup") {
     return <LoadingScreen />;
   }
   if (allowed && !allowed.includes(role)) return <LoadingScreen />;
-  if (role === "AGENT" && agentMode === "agent" && !onDuty) return <LoadingScreen />;
-  if (role === "AGENT" && agentMode === "customer" && onDuty) return <LoadingScreen />;
 
   return children;
 }

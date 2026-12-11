@@ -214,7 +214,7 @@ async def test_item_unavailable_customer_drops(client, db_session_factory):
 
 
 @pytest.mark.asyncio
-async def test_item_unavailable_no_answer_falls_back(client, db_session_factory, monkeypatch):
+async def test_item_unavailable_no_answer_is_left_out(client, db_session_factory, monkeypatch):
     from app.orders.models import OrderItem
 
     async def fake_send(*, account_number, bank_code, amount_naira, reference, reason="x"):
@@ -238,10 +238,13 @@ async def test_item_unavailable_no_answer_falls_back(client, db_session_factory,
     await client.post(f"/orders/{oid}/items/{items[1]['id']}/unavailable", headers=agent_h)
 
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
-    # the unanswered item fell back to buy_elsewhere (buy-as-listed)
+    # the unanswered item is left out (never bought, never charged), and the customer is told
     async with db_session_factory() as s:
         spice = (await s.execute(select(OrderItem).where(OrderItem.id == uuid.UUID(items[1]["id"])))).scalar_one()
-        assert spice.availability == "buy_elsewhere"
+        assert spice.availability == "dropped"
+        assert spice.confirmed_price is None
+    notes = (await client.get("/notifications", headers=admin_h)).json()
+    assert any("left out 'rare spice'" in n["message"] for n in notes)
 
 
 # ---------- packing photos ----------

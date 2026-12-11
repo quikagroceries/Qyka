@@ -15,6 +15,8 @@ mobile .../RiderRegistration.tsx, and STALL_ANGLES with
 mobile/qyka_shopkeeper .../HubRegistration.tsx.
 """
 
+import hashlib
+import json
 import re
 import uuid
 from datetime import date
@@ -127,6 +129,12 @@ _EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 _NIN = re.compile(r"^\d{11}$")
 _ACCOUNT = re.compile(r"^\d{10}$")
 _PLATE = re.compile(r"^[A-Za-z0-9\- ]{5,12}$")
+# A Nigerian (FRSC) driver's licence number: 12 letters and digits, like ABC12345DE67 (spaces/dashes ignored).
+_LICENCE = re.compile(r"^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{12}$")
+
+
+def licence_ok(value: str | None) -> bool:
+    return bool(value) and bool(_LICENCE.match(re.sub(r"[\s\-]", "", value).upper()))
 _DATE = re.compile(r"^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})$")
 
 VEHICLES = {"bicycle": False, "motorbike": True, "keke": True, "car": True}   # type -> motorised
@@ -344,6 +352,8 @@ def _validate_rider_extras(e: dict, form: FormIn, uploads: dict, owner: uuid.UUI
                 e["plate"] = "Enter the plate number as it appears on the vehicle"
             if not v.licence_number:
                 e["licence_number"] = req
+            elif not licence_ok(v.licence_number):
+                e["licence_number"] = "A driver's licence number is 12 letters and numbers, like ABC12345DE67"
             _upload(e, "licence_photo", v.licence_photo, KycPurpose.DRIVERS_LICENCE, uploads, owner,
                     "Add a photo of your driver's licence")
             _upload(e, "papers_photo", v.papers_photo, KycPurpose.VEHICLE_PAPERS, uploads, owner,
@@ -383,3 +393,66 @@ def summary_fields(kind: ApplicationKind, form: FormIn) -> dict:
         "area": (form.areas or None) if kind is ApplicationKind.RIDER else (form.stall.name or None) if kind is ApplicationKind.SHOPKEEPER else None,
         "vehicle": form.vehicle.type if kind is ApplicationKind.RIDER else None,
     }
+
+
+# --- what an admin can send back ----------------------------------------------------------
+# The parts of a registration an admin can mark "fix this", in the order they appear in the app.
+# The keys are the same ones validate_for_submit reports, so the app already knows which step
+# and which field each one is. (Terms and the signature are left out: they're agreed, not checked.)
+
+_COMMON_DETAILS = [
+    ("full_name", "Full name"), ("email", "Email"), ("address", "Home address"),
+    ("address_proof", "Proof of address photo"), ("nin", "NIN"), ("id_document", "ID photo"), ("selfie", "Selfie"),
+]
+_GUARANTORS = [
+    (f"g{i}_{part}", f"Guarantor {i}: {label}")
+    for i in (1, 2)
+    for part, label in (("name", "name"), ("phone", "phone"), ("relationship", "relationship"),
+                        ("address", "address"), ("address_proof", "proof of address photo"))
+]
+
+FLAGGABLE: dict[ApplicationKind, list[tuple[str, str]]] = {
+    ApplicationKind.AGENT: _COMMON_DETAILS + [("market_id", "Market")] + _GUARANTORS,
+    ApplicationKind.RIDER: _COMMON_DETAILS + [
+        ("emergency_name", "Emergency contact: name"), ("emergency_phone", "Emergency contact: phone"),
+        ("vehicle", "Vehicle type"), ("plate", "Plate number"), ("licence_number", "Licence number"),
+        ("licence_photo", "Driver's licence photo"), ("papers_photo", "Vehicle papers photo"),
+        ("vehicle_photos", "Vehicle photos"), ("market_id", "Hub"), ("areas", "Delivery areas"),
+        ("bank", "Bank"), ("account_number", "Account number"), ("account_name", "Account name"),
+    ] + _GUARANTORS,
+    ApplicationKind.SHOPKEEPER: _COMMON_DETAILS + [
+        ("market_id", "Market"), ("stall_name", "Stall name"), ("stall_goods", "What you sell"),
+        ("stall_location", "Stall location"), ("stall_storage", "Storage"), ("stall_photos", "Stall photos"),
+    ] + _GUARANTORS,
+}
+
+
+def field_value(form: FormIn, key: str):
+    """The current answer behind one flaggable key (any JSON-able value)."""
+    if key.startswith(("g1_", "g2_")):
+        g = form.guarantors[int(key[1]) - 1]
+        return getattr(g, key[3:], None)
+    if key.startswith("emergency_"):
+        return getattr(form.emergency_contact, key[len("emergency_"):], None)
+    if key == "vehicle":
+        return form.vehicle.type
+    if key in ("plate", "licence_number", "licence_photo", "papers_photo"):
+        return getattr(form.vehicle, key)
+    if key == "vehicle_photos":
+        return form.vehicle.photos
+    if key == "bank":
+        return [form.bank.bank_code, form.bank.bank_name]
+    if key in ("account_number", "account_name"):
+        return getattr(form.bank, key)
+    if key == "stall_photos":
+        return form.stall.photos
+    if key.startswith("stall_"):
+        return getattr(form.stall, key[len("stall_"):], None)
+    return getattr(form, key, None)
+
+
+def fingerprint(form: FormIn, key: str) -> str:
+    """A one-way stamp of an answer, so we can tell later whether it changed without
+    keeping a second copy of private details outside the encrypted form."""
+    raw = json.dumps(field_value(form, key), sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()

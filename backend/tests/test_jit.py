@@ -388,3 +388,52 @@ async def test_only_assigned_agent_can_attach_photo(client, db_session_factory, 
         json={"photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/late.jpg"},
     )
     assert r.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_agent_sees_the_account_name_before_paying(client, db_session_factory, monkeypatch):
+    """The stall owner's name is looked up before any money moves: shown to the
+    agent first, checked again when paying, and kept on the payment."""
+    import httpx
+    from app.jit.models import VendorAccount
+
+    admin_h, agent_h, market_id, _, _ = await _setup(client, db_session_factory, monkeypatch)
+
+    async def fake_resolve(*, account_number, bank_code):
+        if account_number == "0000000000":
+            raise httpx.HTTPStatusError("not found", request=httpx.Request("GET", "x"), response=httpx.Response(422))
+        return {"account_name": "MAMA NKECHI STORES"}
+    monkeypatch.setattr("app.payments.transfers.resolve_account", fake_resolve)
+
+    r = await client.get("/jit/vendor-accounts/resolve", headers=agent_h, params={"account_number": "9012345678", "bank_code": "999992"})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"account_name": "MAMA NKECHI STORES"}
+
+    # Wrong length, or a number the bank doesn't know: a clear 400, nothing else.
+    r = await client.get("/jit/vendor-accounts/resolve", headers=agent_h, params={"account_number": "12", "bank_code": "999992"})
+    assert r.status_code == 400
+    r = await client.get("/jit/vendor-accounts/resolve", headers=agent_h, params={"account_number": "0000000000", "bank_code": "999992"})
+    assert r.status_code == 400 and "couldn't find" in r.json()["detail"]
+    # Customers can't use it to look people up.
+    r = await client.get("/jit/vendor-accounts/resolve", headers={"Authorization": f"Bearer {await _login(client, '+2348099990001')}"}, params={"account_number": "9012345678", "bank_code": "999992"})
+    assert r.status_code == 403
+
+    oid, items = await _order_shopping(client, admin_h, agent_h, market_id)
+    receipt = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg"
+
+    # Paying an account the bank can't name is refused before any money moves.
+    r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
+        "account_number": "0000000000", "bank_code": "999992", "photo_ref": receipt,
+        "items": [{"item_id": items[0]["id"], "price": "1000.00"}],
+    })
+    assert r.status_code == 400
+
+    r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
+        "account_number": "9012345678", "bank_code": "999992", "photo_ref": receipt,
+        "items": [{"item_id": items[0]["id"], "price": "1000.00"}],
+    })
+    assert r.status_code == 200, r.text
+    assert r.json()["account_name"] == "MAMA NKECHI STORES"
+    async with db_session_factory() as s:
+        acct = (await s.execute(select(VendorAccount).where(VendorAccount.account_number == "9012345678"))).scalar_one()
+        assert acct.account_name == "MAMA NKECHI STORES"

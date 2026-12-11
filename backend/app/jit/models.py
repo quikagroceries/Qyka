@@ -105,6 +105,9 @@ class VendorTransfer(Base):
     seller_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     account_number: Mapped[str] = mapped_column(String(20))
     bank_code: Mapped[str] = mapped_column(String(10))
+    # The name the bank gave for this account when it was paid (see
+    # jit.service.lookup_account_name) - who actually received the money.
+    account_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     fee: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))
     emtl: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0.00"))

@@ -14,12 +14,13 @@ import StepDots from '@/components/StepDots';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import { mapServerErrors, type ErrorTable } from '@/components/agent/serverErrors';
+import { FixList, useSentBack } from '@/components/agent/SentBack';
 import { ApiError, type ServerForm } from '@/lib/api';
 import { useMarkets } from '@/lib/catalog';
 import { useSession } from '@/lib/session';
 import type { User } from '@/lib/types';
 import { useApplicationDraft } from '@/lib/useApplicationDraft';
-import { isAccountNumber, isEmail, isNgMobile, isNin, isPlate, today } from '@/lib/validate';
+import { isAccountNumber, isEmail, isLicenceNo, isNgMobile, isNin, isPlate, today } from '@/lib/validate';
 
 const STEPS = ['Your details', 'Vehicle', 'Area & pay', 'Guarantors', 'Terms', 'Sign'];
 
@@ -145,6 +146,7 @@ function validate(step: number, f: Form): Errors {
       if (!f.plate.trim()) e.plate = REQUIRED;
       else if (!isPlate(f.plate)) e.plate = 'Enter the plate number as it appears on the vehicle';
       if (!f.licenceNo.trim()) e.licenceNo = REQUIRED;
+      else if (!isLicenceNo(f.licenceNo)) e.licenceNo = "12 letters and numbers, like ABC12345DE67";
       if (!f.licencePhoto) e.licencePhoto = 'Add a photo of your driver’s licence';
       if (!f.papersPhoto) e.papersPhoto = 'Add a photo of the vehicle papers';
     }
@@ -263,10 +265,13 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
   const { user } = useSession();
   const { markets } = useMarkets();
   const scroller = useRef<ScrollViewInstance>(null);
-  const [step, setStep] = useState(0);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
   const [f, setF] = useState<Form>(() => fromServer(initial, user));
+  // What it was when opened: a part our team sent back counts as fixed once it differs from this.
+  const [start] = useState<Form>(() => fromServer(initial, user));
+  const sentBack = useSentBack('rider', ERROR_TABLE, start, f);
+  const [step, setStep] = useState(sentBack.firstStep);
   const [submitting, setSubmitting] = useState(false);
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState('');
@@ -290,7 +295,7 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
     setF((cur) => ({ ...cur, [k]: { ...cur[k], ...patch } }));
   };
 
-  const errors = { ...(tried ? validate(step, f) : {}), ...serverErrors };
+  const errors = { ...(tried ? validate(step, f) : {}), ...sentBack.errors, ...serverErrors };
   const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
   const next = async () => {
@@ -369,6 +374,8 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
         </Animated.View>
 
         <SaveStatus state={draft.saveState} />
+
+        <FixList items={sentBack.items} note={sentBack.note} onGo={(i) => { setTried(false); setStep(i); toTop(); }} />
 
         {submitError ? (
           <View className="rounded-2xl bg-red-50 px-4 py-3">
@@ -459,8 +466,8 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
                 <FormField label="Plate number" error={errors.plate}>
                   <Field value={f.plate} onChangeText={(t) => set('plate', t.toUpperCase())} placeholder="e.g. ABC 123 DE" autoCapitalize="characters" autoCorrect={false} maxLength={12} />
                 </FormField>
-                <FormField label="Driver's licence number" error={errors.licenceNo}>
-                  <Field value={f.licenceNo} onChangeText={(t) => set('licenceNo', t.toUpperCase())} placeholder="Licence number" autoCapitalize="characters" autoCorrect={false} />
+                <FormField label="Driver's licence number" hint="12 letters and numbers, as printed on your licence" error={errors.licenceNo}>
+                  <Field value={f.licenceNo} onChangeText={(t) => set('licenceNo', t.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 16))} placeholder="ABC12345DE67" autoCapitalize="characters" autoCorrect={false} />
                 </FormField>
                 <UploadField label="Driver's licence" hint="A clear photo of the front of your licence." purpose="drivers_licence" value={f.licencePhoto} onChange={(u) => set('licencePhoto', u)} error={errors.licencePhoto} />
                 <UploadField label="Vehicle papers" hint="The registration papers for this vehicle." purpose="vehicle_papers" value={f.papersPhoto} onChange={(u) => set('papersPhoto', u)} error={errors.papersPhoto} />

@@ -30,13 +30,8 @@ export function AuthProvider({ children }: any) {
     setToken(null);
     setUser(null);
     setLoading(false);
-    // Stay on guest-capable surfaces; otherwise bounce to login
-    if (pathname === "/shop" || pathname === "/") {
-      return;
-    }
-    if (pathname !== "/login") {
-      router.replace("/login");
-    }
+    // Signing out of /welcome goes home; anywhere else on the marketing site stays put.
+    if (pathname === "/welcome") router.replace("/");
   }, [pathname, router]);
 
   // Load the saved session once, on first render in the browser.
@@ -101,7 +96,7 @@ export function AuthProvider({ children }: any) {
       const result = await api.setAgentDuty(nextMode === "agent");
       setOnDuty(result.on_duty);
       localStorage.setItem(DUTY_KEY, String(result.on_duty));
-      router.replace(result.on_duty ? "/agent" : "/shop");
+      router.replace("/welcome");
     } catch (e) {
       setDutyError("Could not switch: " + e.message);
     } finally {
@@ -125,16 +120,14 @@ export function AuthProvider({ children }: any) {
       }
     : null;
 
+  // The website only creates accounts; using Qyka happens in the app. Signed in
+  // with details still to fill in -> /setup, otherwise the "get the app" page.
   const homePath = useMemo(() => {
-    if (!user) return "/shop";
+    if (!user) return "/login";
     const r = (user.role || "").toUpperCase();
     if ((r === "CUSTOMER" || r === "AGENT") && !user.full_name) return "/setup";
-    if (r === "SHOPKEEPER") return "/shopkeeper";
-    if (r === "RIDER") return "/rider";
-    if (r === "AGENT" && effectiveOnDuty) return "/agent";
-    if (r === "CUSTOMER" || r === "AGENT") return "/shop";
-    return "/shop";
-  }, [user, effectiveOnDuty]);
+    return "/welcome";
+  }, [user]);
 
   const value = {
     token,

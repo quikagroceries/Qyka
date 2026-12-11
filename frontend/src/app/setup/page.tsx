@@ -7,7 +7,7 @@ import ProfileSetup from "@/screens/auth/ProfileSetup";
 import { useAuth } from "@/components/auth/AuthProvider";
 
 export default function SetupPage() {
-  const { user, setUser, onDuty } = useAuth();
+  const { user, setUser } = useAuth();
   const router = useRouter();
 
   return (
@@ -17,11 +17,7 @@ export default function SetupPage() {
           user={user}
           onDone={(u) => {
             setUser(u);
-            const role = (u.role || "").toUpperCase();
-            if (role === "SHOPKEEPER") router.replace("/shopkeeper");
-            else if (role === "RIDER") router.replace("/rider");
-            else if (role === "AGENT") router.replace(onDuty ? "/agent" : "/shop");
-            else router.replace("/shop");
+            router.replace("/welcome");
           }}
         />
       </AuthShell>

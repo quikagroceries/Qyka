@@ -85,15 +85,26 @@ async def test_see_another_excludes_previously_rejected_agents(client, db_sessio
     seen.add(third_proposed)
     assert seen == {str(a_id), str(b_id), str(c_id)}, "all three agents should have been cycled through"
 
-    # Reject #3 -> nobody left at all.
+    # Reject #3 -> nobody new, but all three are still free: pick from them.
     r = await client.post(f"/orders/{oid}/see-another-agent", headers=cust_h)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["outcome"] == "none"
-    assert body["order"]["proposed_agent_id"] is None
-    assert body["order"]["status"] == "draft"
+    assert body["outcome"] == "choose"
+    assert body["order"]["status"] == "proposed"
 
-    print("See-another correctly excludes every previously-rejected agent, then reports none left.")
+    r = await client.get(f"/orders/{oid}/agent-choices", headers=cust_h)
+    assert r.status_code == 200, r.text
+    choices = r.json()
+    assert {c["id"] for c in choices} == seen
+    assert all("phone" not in c for c in choices)
+
+    # Pick the first one seen: accepted in one step.
+    r = await client.post(f"/orders/{oid}/choose-agent", headers=cust_h, json={"agent_id": first_proposed})
+    assert r.status_code == 200, r.text
+    assert r.json()["agent_id"] == first_proposed
+    assert r.json()["status"] == "agent_assigned"
+
+    print("See-another never repeats an agent, then lets the customer pick from those still free.")
 
 
 @pytest.mark.asyncio
@@ -249,7 +260,9 @@ async def test_proposed_agent_display_info(client, db_session_factory):
     body = r.json()
     assert body["id"] == str(agent_id)
     assert body["full_name"] == "Chidi Okafor"
-    assert body["phone"] == "+2348060000050"
+    assert "phone" not in body, "an agent's number must not show before they're accepted"
+    assert body["rating"] is None and body["rating_count"] == 0
+    assert body["orders_completed"] == 0 and body["reviews"] == []
 
     # Once accepted, there's no more pending proposal to show.
     await client.post(f"/orders/{oid}/accept-agent", headers=cust_h)

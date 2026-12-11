@@ -204,7 +204,21 @@ export const toUser = (u: ServerUser): User => ({
 export type Pricing = { service_fee_percent: string; delivery_fee: string; deposit_percent: string; add_item_fee: string };
 export type ServerMarket = Market & { is_active: boolean; status: string };
 /** The proposed agent includes a phone number; the assigned agent (after accepting) does not. */
-export type ProposedAgent = { id: string; full_name: string | null; phone?: string; avatar_url?: string | null };
+/** What a customer sees about an agent, before and after choosing them. Real figures; never a phone number. */
+export type AgentProfile = {
+  id: string;
+  full_name: string | null;
+  avatar_url?: string | null;
+  verified?: boolean;
+  rating?: number | null;
+  rating_count?: number;
+  orders_completed?: number;
+  agent_since?: string | null;
+  reviews?: { stars: number; comment: string | null; created_at: string }[];
+};
+export type ProposedAgent = AgentProfile;
+/** proposed: a new agent. only_option: the one free agent stays. choose: pick from agentChoices. none: nobody free. */
+export type SeeAnotherResult = { outcome: 'proposed' | 'only_option' | 'choose' | 'none'; order: AgentOrder };
 
 /** What the customer sends to place an order. Money is sent as strings, as the server expects. */
 export type NewOrderBody = {
@@ -412,7 +426,10 @@ export const api = {
   getProposedAgent: (id: string) => request<ProposedAgent>(`/orders/${id}/proposed-agent`),
   getOrderAgent: (id: string) => request<ProposedAgent>(`/orders/${id}/agent`),
   acceptAgent: (id: string) => request<AgentOrder>(`/orders/${id}/accept-agent`, { method: 'POST' }),
-  seeAnotherAgent: (id: string) => request<unknown>(`/orders/${id}/see-another-agent`, { method: 'POST' }),
+  seeAnotherAgent: (id: string) => request<SeeAnotherResult>(`/orders/${id}/see-another-agent`, { method: 'POST' }),
+  agentChoices: (id: string) => request<AgentProfile[]>(`/orders/${id}/agent-choices`),
+  chooseAgent: (id: string, agentId: string) => request<AgentOrder>(`/orders/${id}/choose-agent`, { method: 'POST', body: { agent_id: agentId } }),
+  waitForAgent: (id: string) => request<AgentOrder>(`/orders/${id}/wait-for-agent`, { method: 'POST' }),
   decideItem: (id: string, itemId: string, decision: 'buy_elsewhere' | 'dropped') => request<unknown>(`/orders/${id}/items/${itemId}/decide`, { method: 'POST', body: { decision } }),
   decideOverage: (id: string, itemId: string, decision: 'approved' | 'declined') => request<unknown>(`/orders/${id}/items/${itemId}/overage-decide`, { method: 'POST', body: { decision } }),
   confirmDelivery: (id: string) => request<unknown>(`/delivery/orders/${id}/confirm-delivery`, { method: 'POST' }),
@@ -435,9 +452,15 @@ export const api = {
   startShopping: (id: string) => request<AgentOrder>(`/orders/${id}/start-shopping`, { method: 'POST' }),
   releaseOrder: (id: string) => request<unknown>(`/orders/${id}/release`, { method: 'POST' }),
   finishShopping: (id: string) => request<AgentOrder>(`/orders/${id}/finish-shopping`, { method: 'POST' }),
-  flagUnavailable: (id: string, itemId: string) => request<unknown>(`/orders/${id}/items/${itemId}/unavailable`, { method: 'POST' }),
+  flagUnavailable: (id: string, itemId: string, note?: string) =>
+    request<unknown>(`/orders/${id}/items/${itemId}/unavailable`, { method: 'POST', body: note ? { note } : {} }),
+  /** Takes back a "not here" before the customer has answered. */
+  itemFound: (id: string, itemId: string) => request<unknown>(`/orders/${id}/items/${itemId}/found`, { method: 'POST' }),
   requestOverage: (id: string, itemId: string, price: number) => request<unknown>(`/orders/${id}/items/${itemId}/request-overage`, { method: 'POST', body: { price: price.toFixed(2) } }),
   // Pays a stall from the company's float. The amount is the sum of the item prices, and the server enforces the customer's cap.
+  /** The name the bank has for a stall owner's account, to check before paying. Nothing is saved. */
+  resolveVendorAccount: (accountNumber: string, bankCode: string) =>
+    request<{ account_name: string }>(`/jit/vendor-accounts/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`),
   payVendor: (id: string, body: { account_number: string; bank_code: string; items: { item_id: string; price: string }[]; seller_id?: string; photo_ref?: string }) =>
     request<unknown>(`/jit/orders/${id}/pay-vendor`, { method: 'POST', body }),
   getVendors: (marketId: string) => request<Vendor[]>(`/markets/${marketId}/vendors`),

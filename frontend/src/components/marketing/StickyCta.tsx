@@ -10,8 +10,8 @@ interface StickyCtaProps {
 }
 
 export function StickyCta({ 
-  label = "Start your list — free, no sign-up", 
-  href = "/shop",
+  label = "Get the app",
+  href = "/#get-app",
   heroId = "hero",
   footerId = "final-cta"
 }: StickyCtaProps) {

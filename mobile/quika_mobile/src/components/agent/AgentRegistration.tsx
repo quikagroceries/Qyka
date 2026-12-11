@@ -13,6 +13,7 @@ import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
 import DraftGate, { type ApplicationDraft } from '@/components/agent/DraftGate';
 import { mapServerErrors, type ErrorTable } from '@/components/agent/serverErrors';
+import { FixList, useSentBack } from '@/components/agent/SentBack';
 import { ApiError, type ServerForm } from '@/lib/api';
 import { useMarkets } from '@/lib/catalog';
 import { useSession } from '@/lib/session';
@@ -136,10 +137,13 @@ function AgentForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
   const { user } = useSession();
   const { markets } = useMarkets();
   const scroller = useRef<ScrollViewInstance>(null);
-  const [step, setStep] = useState(0);
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState(false);
   const [f, setF] = useState<Form>(() => fromServer(initial, user));
+  // What it was when opened: a part our team sent back counts as fixed once it differs from this.
+  const [start] = useState<Form>(() => fromServer(initial, user));
+  const sentBack = useSentBack('agent', ERROR_TABLE, start, f);
+  const [step, setStep] = useState(sentBack.firstStep);
   const [submitting, setSubmitting] = useState(false);
   const [serverErrors, setServerErrors] = useState<Errors>({});
   const [submitError, setSubmitError] = useState('');
@@ -164,7 +168,7 @@ function AgentForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
   };
 
   // Errors only show once someone has tried to continue, then update live as they fix things.
-  const errors = { ...(tried ? validate(step, f) : {}), ...serverErrors };
+  const errors = { ...(tried ? validate(step, f) : {}), ...sentBack.errors, ...serverErrors };
   const toTop = () => scroller.current?.scrollTo({ y: 0, animated: true });
 
   const next = async () => {
@@ -234,6 +238,8 @@ function AgentForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
         </Animated.View>
 
         <SaveStatus state={draft.saveState} />
+
+        <FixList items={sentBack.items} note={sentBack.note} onGo={(i) => { setTried(false); setStep(i); toTop(); }} />
 
         {submitError ? (
           <View className="rounded-2xl bg-red-50 px-4 py-3">

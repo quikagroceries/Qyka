@@ -12,7 +12,7 @@ from app.core.security import get_current_user, require_role
 from app.jit import service
 from app.jit.models import SpendingAuthorization
 from app.jit.schemas import (
-    AttachPhotoIn, AuthorizationOut, PayVendorIn, RaiseCapIn, VendorTransferOut,
+    AccountNameOut, AttachPhotoIn, AuthorizationOut, PayVendorIn, RaiseCapIn, VendorTransferOut,
 )
 from app.orders.service import _load, load_order_for_participant, load_order_for_viewer
 
@@ -32,6 +32,17 @@ async def list_purchases(
     await load_order_for_participant(db, order_id, user.id)
     purchases = await service.list_purchases(db, order_id=order_id)
     return json_with_etag(request, [VendorTransferOut.model_validate(p) for p in purchases])
+
+
+@router.get("/vendor-accounts/resolve", response_model=AccountNameOut)
+async def resolve_vendor_account(
+    account_number: str,
+    bank_code: str,
+    _: User = Depends(require_role(UserRole.AGENT)),
+) -> AccountNameOut:
+    """The name on a stall owner's account, so the agent can check it's the
+    right person before paying. Looks only; nothing is saved or sent."""
+    return AccountNameOut(account_name=await service.lookup_account_name(account_number.strip(), bank_code.strip()))
 
 
 @router.post("/orders/{order_id}/pay-vendor", response_model=VendorTransferOut)

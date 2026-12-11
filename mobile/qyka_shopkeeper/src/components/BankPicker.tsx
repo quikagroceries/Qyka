@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
 import { Text } from '@/components/Text';
@@ -42,7 +42,7 @@ export default function BankPicker({ value, onChange, placeholder = 'Choose the 
         <Text className="text-muted">▾</Text>
       </Pressable>
       <Modal visible={open} transparent animationType="none" onRequestClose={() => setOpen(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} onLayout={onLayout} className="flex-1">
+        <KeyboardAvoidingView behavior="padding" onLayout={onLayout} className="flex-1">
           <Animated.View entering={FadeIn.duration(180)} className="flex-1 justify-end bg-black/40">
             <Pressable className="flex-1" onPress={() => setOpen(false)} accessibilityLabel="Close" />
             <Animated.View entering={SlideInDown.duration(280)} style={{ paddingBottom: bottomPad }} className="gap-3 rounded-t-[32px] bg-canvas px-5 pt-3">

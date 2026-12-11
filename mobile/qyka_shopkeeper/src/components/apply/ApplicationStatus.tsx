@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { fixLabel } from '@/components/apply/SentBack';
 import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { Image } from '@/components/Image';
@@ -11,6 +12,7 @@ import { Text } from '@/components/Text';
 import { Button, Float, SafeAreaView } from '@/components/ui';
 import { api } from '@/lib/api';
 import { hubApplication } from '@/lib/home';
+import type { ApplicationSummary } from '@/lib/types';
 import { useSession } from '@/lib/session';
 
 const STALL = require('../../../assets/illustrations/market-stall-produce.webp');
@@ -23,6 +25,36 @@ const CALL_LABEL: Record<Call['status'], string> = { to_call: 'Not called yet', 
  * filled in, sent back with a note, with our team, or turned down). Once approved, the app moves on to the hub setup
  * by itself (the session refreshes whenever the app comes back to the front, or on pull-to-refresh here).
  */
+/** The parts our team sent back to fix, as [field key, reason] pairs. */
+function fixesOf(app: ApplicationSummary | null): [string, string][] {
+  return app?.status === 'changes_requested' && app.flags ? Object.entries(app.flags) : [];
+}
+
+/** Each part our team sent back, with their reason. Tapping one opens the registration right on it. */
+function FixesCard({ fixes }: { fixes: [string, string][] }) {
+  const router = useRouter();
+  return (
+    <Animated.View entering={FadeInDown.delay(90).duration(400)} className="gap-2 rounded-3xl border-2 border-brand-orange/60 bg-surface p-4">
+      <Text className="text-xs font-bold uppercase tracking-wide text-faint">To fix</Text>
+      {fixes.map(([key, why]) => (
+        <Pressable
+          key={key}
+          onPress={() => router.push({ pathname: '/apply', params: { fix: key } })}
+          accessibilityRole="button"
+          accessibilityLabel={`Fix ${fixLabel(key)}: ${why}`}
+          className="flex-row items-center gap-3 rounded-2xl bg-sunken px-3 py-2.5 active:opacity-70"
+        >
+          <View className="flex-1">
+            <Text className="text-sm font-bold text-ink">{fixLabel(key)}</Text>
+            <Text className="text-sm text-muted">{why}</Text>
+          </View>
+          <Text className="text-sm font-bold text-brand-orange-dark">Fix ›</Text>
+        </Pressable>
+      ))}
+    </Animated.View>
+  );
+}
+
 export default function ApplicationStatus() {
   const router = useRouter();
   const { user, refreshUser, signOut } = useSession();
@@ -31,6 +63,7 @@ export default function ApplicationStatus() {
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const app = hubApplication(user);
   const first = user?.full_name?.trim().split(/\s+/)[0];
+  const fixes = fixesOf(app);
 
   // While it's with our team, show how the guarantor calls are going.
   const appId = app?.status === 'pending' ? app.id : null;
@@ -64,8 +97,10 @@ export default function ApplicationStatus() {
       break;
     case 'changes_requested':
       title = 'A few changes needed';
-      body = 'Our team looked at your registration and needs something fixed before they can approve it.';
-      action = { label: 'Fix and send again', onPress: open };
+      body = fixes.length
+        ? `Our team looked at your registration and needs ${fixes.length === 1 ? 'one thing' : `${fixes.length} things`} fixed before they can approve it. Tap one to go straight to it.`
+        : 'Our team looked at your registration and needs something fixed before they can approve it.';
+      action = { label: 'Fix and send again', onPress: () => (fixes.length ? router.push({ pathname: '/apply', params: { fix: fixes[0][0] } }) : open()) };
       break;
     case 'pending':
       title = 'Your registration is with our team';
@@ -106,6 +141,8 @@ export default function ApplicationStatus() {
           <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-ink">{title}</Text>
           <Text className="text-base leading-6 text-muted">{body}</Text>
         </Animated.View>
+
+        {fixes.length ? <FixesCard fixes={fixes} /> : null}
 
         {app?.review_note && (app.status === 'changes_requested' || app.status === 'rejected') ? (
           <Animated.View entering={FadeInDown.delay(100).duration(400)} className="gap-1 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5">

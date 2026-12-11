@@ -1,5 +1,4 @@
 import MarketingPage from "@/screens/marketing/MarketingPage";
-import AuthRedirect from "@/components/marketing/AuthRedirect";
 
 export const metadata = {
   title: "Qyka Groceries — Your personal shopper at the market",
@@ -14,10 +13,5 @@ export const metadata = {
 };
 
 export default function HomePage() {
-  return (
-    <>
-      <AuthRedirect />
-      <MarketingPage />
-    </>
-  );
+  return <MarketingPage />;
 }

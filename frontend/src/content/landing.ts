@@ -26,7 +26,7 @@ export const LANDING = {
     activeVariant: "A" as "A" | "B" | "C",
     eyebrow: "agents shopping right now", // prepended with live count or "●"
     eyebrowFallback: "Real people, real markets",
-    primaryCta: { label: "Start your list", href: "/shop" },
+    primaryCta: { label: "Get the app", href: "/#get-app" },
     secondaryCta: { label: "See how it works", href: "#how-it-works" },
     trustLine: [
       "No sign-up to start",
@@ -75,7 +75,7 @@ export const LANDING = {
         fragment: "receipt-delivery",
       },
     ],
-    cta: { label: "Start step 1 now", href: "/shop" },
+    cta: { label: "Get the app", href: "/#get-app" },
   },
 
   valuePillars: {
@@ -290,7 +290,7 @@ export const LANDING = {
     eyebrow: "Ready?",
     title: "Your market list, handled.",
     body: "Start a list, pick a market, and let a real person do the rest.",
-    primaryCta: { label: "Start your list", href: "/shop" },
+    primaryCta: { label: "Get the app", href: "/#get-app" },
     reassurance: [
       "No sign-up required",
       "Pay for what's bought",
@@ -311,7 +311,7 @@ export const LANDING = {
       product: {
         title: "Product",
         links: [
-          { label: "Shop", href: "/shop" },
+          { label: "Get the app", href: "/#get-app" },
           { label: "How it works", href: "/#how-it-works" },
           { label: "Markets", href: "/markets" },
           { label: "Pricing", href: "/#pricing" },

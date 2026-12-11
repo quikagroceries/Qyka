@@ -33,7 +33,9 @@ const Icon = ({ paths, color, size = 22, width = 2 }: { paths: string[]; color: 
 /** When a photo was taken and whether its place was recorded: shown under every photo. */
 function photoStamp(m: { photo_taken_at?: string | null; photo_latitude?: number | null }): string {
   const time = clockTime(m.photo_taken_at ?? '');
-  return m.photo_latitude != null ? `📍 ${time} · Location recorded` : `${time} · Location unavailable`;
+  // Only the time is shown; the location is kept for our own review. Development builds show it, to check it's captured.
+  if (!__DEV__) return time;
+  return m.photo_latitude != null ? `${time} · Location recorded (dev)` : `${time} · Location unavailable (dev)`;
 }
 
 const QUICK_REPLIES = ['Hello', 'On it', 'Almost done', 'Thank you'];
@@ -67,8 +69,8 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
     };
   }, [orderId, who]);
   const other = hasProfile ? (agentInfo ? { id: agentInfo.id, full_name: agentInfo.full_name, avatar_url: agentInfo.avatar_url ?? null } : null) : (conversation?.other ?? null);
-  // The server doesn't share the agent's number with the customer, so calls go through the app (a number appears only if the server sends one).
-  const agent = agentInfo ? { id: agentInfo.id, full_name: agentInfo.full_name, avatar_url: agentInfo.avatar_url ?? null, phone: agentInfo.phone } : null;
+  // The server doesn't share the agent's number with the customer, so calls go through the app.
+  const agent = agentInfo ? { ...agentInfo, avatar_url: agentInfo.avatar_url ?? null } : null;
 
   useEffect(() => {
     scroller.current?.scrollToEnd({ animated: true });

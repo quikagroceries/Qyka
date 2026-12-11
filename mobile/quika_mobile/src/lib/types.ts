@@ -11,6 +11,8 @@ export type ApplicationSummary = {
   status: ApplicationStatus;
   /** What an admin asked for (changes requested) or why not (rejected). */
   review_note: string | null;
+  /** The exact parts our team sent back to fix, by the server's field key, with the reason for each. */
+  flags?: Record<string, string> | null;
   submitted_at: string | null;
   reviewed_at: string | null;
 };
@@ -95,6 +97,10 @@ export type OrderItem = {
   quantity: number | null;
   preferred_stall_id: string | null;
   availability: string;
+  /** Why the agent said "not here" ("Sold out"...), while it's waiting on the customer. */
+  unavailable_note?: string | null;
+  /** When an unanswered "not here" is left out automatically. */
+  answer_by?: string | null;
   confirmed_price: string | null;
   vendor_transfer_id: string | null;
   overage_requested_price: string | null;
@@ -135,6 +141,8 @@ export type AgentOrder = {
   /** When the balance has to be paid by, or the order is cancelled and the deposit is lost. */
   payment_window_expires_at?: string | null;
   proposed_agent_id?: string | null;
+  /** Set while the customer is waiting to be told an agent is free. */
+  agent_wait_since?: string | null;
 };
 
 export type Person = { id: string; full_name: string | null; avatar_url: string | null; phone?: string };
@@ -172,7 +180,7 @@ export type NewOrderBody = {
 };
 export type Vendor = { id: string; name: string };
 export type Hub = { id: string; name: string };
-export type Purchase = { id: string; amount: string; account_number: string; photo_ref: string | null };
+export type Purchase = { id: string; amount: string; account_number: string; account_name?: string | null; photo_ref: string | null };
 
 export type Message = {
   id: string;

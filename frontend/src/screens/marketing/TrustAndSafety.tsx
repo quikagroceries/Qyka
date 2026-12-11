@@ -103,10 +103,10 @@ export default function TrustAndSafety() {
             <Stagger className="mt-8 flex flex-wrap gap-3" stagger={0.1} delay={0.28} immediate>
               <StaggerItem y={14} scale={0.96}>
                 <Link
-                  href="/shop"
+                  href="/#get-app"
                   className="inline-flex min-h-[48px] items-center rounded-full bg-brand-orange px-6 text-sm font-bold text-[#1A1A1A] transition hover:bg-brand-orange-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
                 >
-                  Open Qyka
+                  Get the app
                 </Link>
               </StaggerItem>
               <StaggerItem y={14} scale={0.96}>
@@ -285,10 +285,10 @@ export default function TrustAndSafety() {
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                href="/shop"
+                href="/#get-app"
                 className="inline-flex min-h-[48px] items-center rounded-full bg-white px-6 text-sm font-bold text-brand-orange transition hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
               >
-                Open Qyka
+                Get the app
               </Link>
               <a
                 href={mailto("Trust & Safety")}
@@ -309,7 +309,7 @@ export default function TrustAndSafety() {
 
       <MarketingFooter />
       <HelpWidget />
-      <StickyCta label="Open Qyka" href="/shop" />
+      <StickyCta label="Open Qyka" href="/#get-app" />
     </div>
   );
 }

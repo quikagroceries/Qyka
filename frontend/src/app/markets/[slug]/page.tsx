@@ -151,8 +151,8 @@ export default async function MarketPage({ params }: PageProps) {
                 </p>
 
                 {isOrderable(market) ? (
-                  <MarketingLinkButton href={`/shop?market=${market.slug}`} className="max-w-sm w-full">
-                    Shop this market now
+                  <MarketingLinkButton href="/#get-app" className="max-w-sm w-full">
+                    Get the app to shop here
                   </MarketingLinkButton>
                 ) : (
                   <NotifyMarketForm marketLabel={`${market.name} (${market.city})`} />

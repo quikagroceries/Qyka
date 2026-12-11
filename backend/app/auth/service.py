@@ -328,6 +328,7 @@ async def user_out(db: AsyncSession, user: User):
     role they hold and where any applications stand. Built here (not by
     reading the ORM row) because roles and applications live in other tables."""
     from app.agent_applications.models import AgentApplication
+    from app.agent_applications import service as application_service
     from app.auth.schemas import ApplicationSummary, RoleOut, UserOut
     from app.core.enums import GrantStatus, OPEN_APPLICATION_STATUSES
 
@@ -353,7 +354,7 @@ async def user_out(db: AsyncSession, user: User):
     out.has_customer_side = any(g.role is UserRole.CUSTOMER and g.status is GrantStatus.ACTIVE for g in grants)
     out.applications = [
         ApplicationSummary(
-            id=a.id, kind=a.kind, status=a.status, review_note=a.review_note,
+            id=a.id, kind=a.kind, status=a.status, review_note=a.review_note, flags=application_service.flags_left(a),
             submitted_at=a.submitted_at, reviewed_at=a.reviewed_at,
         )
         for a in shown

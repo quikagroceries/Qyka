@@ -25,21 +25,25 @@ async def test_agent_hears_about_a_new_order(client, db_session_factory):
 
 
 @pytest.mark.asyncio
-async def test_chat_messages_notify_the_other_side_once_per_burst(client, db_session_factory):
+async def test_every_chat_message_notifies_the_other_side(client, db_session_factory):
     order_id, cust_h, agent_h = await _setup_order(client, db_session_factory)
 
     for text in ("Hi, is the market busy?", "Also, ripe plantain please"):
         r = await client.post(f"/orders/{order_id}/messages", headers=cust_h, json={"text": text})
         assert r.status_code == 201, r.text
     agent_chat = [n for n in await _kinds(client, agent_h) if n["kind"] == "customer_message"]
-    assert len(agent_chat) == 1                       # a burst pings once
-    assert agent_chat[0]["message"].endswith("Hi, is the market busy?")
-    assert agent_chat[0]["order_id"] == order_id
+    assert len(agent_chat) == 2                       # every message, even in a quick burst
+    assert {n["message"].split(": ", 1)[1] for n in agent_chat} == {"Hi, is the market busy?", "Also, ripe plantain please"}
+    assert all(n["order_id"] == order_id for n in agent_chat)
 
+    # The agent replies with text, then a photo straight after: each gets its own ping.
+    r = await client.post(f"/orders/{order_id}/messages", headers=agent_h, json={"text": "On it"})
+    assert r.status_code == 201, r.text
     r = await client.post(f"/orders/{order_id}/messages", headers=agent_h, json={"image_url": OURS, "photo_taken_at": "2026-11-28T10:00:00Z"})
     assert r.status_code == 201, r.text
-    cust_chat = [n for n in await _kinds(client, cust_h) if n["kind"] == "agent_message"]
-    assert len(cust_chat) == 1 and cust_chat[0]["message"].endswith("sent a photo.")
+    cust_chat = [n["message"] for n in await _kinds(client, cust_h) if n["kind"] == "agent_message"]
+    assert len(cust_chat) == 2
+    assert any(m.endswith("On it") for m in cust_chat) and any(m.endswith("sent a photo.") for m in cust_chat)
     # The sender is never notified of their own message.
     assert not [n for n in await _kinds(client, cust_h) if n["kind"] == "customer_message"]
 

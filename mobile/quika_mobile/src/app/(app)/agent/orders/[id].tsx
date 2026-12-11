@@ -13,7 +13,8 @@ import { look } from '@/components/customer/orderLook';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import OrderIdChip from '@/components/OrderIdChip';
 import { Button, Card, Field, Float, ItemArt, SafeAreaView, StatusBadge } from '@/components/ui';
-import { naira } from '@/lib/format';
+import { errMsg, naira } from '@/lib/format';
+import { NOT_HERE_REASONS, timeLeft, useNow } from '@/lib/notHere';
 import { api, type Hub, type Vendor } from '@/lib/api';
 import { useMarkets } from '@/lib/catalog';
 import { agentOrderStore, useAgentOrder, useAgentOrderState, useAgentOrderSync } from '@/lib/orderStore';
@@ -147,6 +148,9 @@ function ItemRow({
   receiptUri,
   onPreview,
   onUnavailable,
+  onFound,
+  busy,
+  now,
 }: {
   item: OrderItem;
   actionable: boolean;
@@ -156,17 +160,37 @@ function ItemRow({
   /** The photo the agent attached when paying for this item. */
   receiptUri?: string | null;
   onPreview: (uri: string) => void;
-  onUnavailable: () => void;
+  /** Tells the customer it isn't here, with an optional reason. */
+  onUnavailable: (note?: string) => Promise<boolean>;
+  /** Takes back a "not here" the customer hasn't answered yet. */
+  onFound: () => void;
+  busy: boolean;
+  now: number;
 }) {
   const bought = item.confirmed_price != null;
   const dropped = !bought && item.availability === 'dropped';
   const waiting = !bought && item.availability === 'unavailable';
+  const elsewhere = !bought && item.availability === 'buy_elsewhere';
   const overagePending = !bought && item.availability === 'overage_pending';
   const quiet = bought || dropped;
+  // "Not here" opens a short question in the row itself: why (one tap), then tell the customer.
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const closeAsk = () => {
+    setAsking(false);
+    setReason('');
+    setNote('');
+  };
+  const send = async () => {
+    if (await onUnavailable(note.trim() || reason || undefined)) closeAsk();
+  };
+  const left = timeLeft(item.answer_by, now);
+
   return (
-    <Card className={quiet ? 'bg-sunken-2 py-3' : 'py-3'}>
+    <Card className={quiet ? 'bg-sunken-2 py-3' : waiting ? 'border-amber-300 py-3' : 'py-3'}>
       <View className="flex-row items-center gap-3">
-        {actionable ? (
+        {actionable && !asking ? (
           <Pressable
             onPress={onToggle}
             hitSlop={8}
@@ -190,10 +214,10 @@ function ItemRow({
           </Text>
           {item.requested_note && actionable ? <Text className="text-sm text-muted">{item.requested_note}</Text> : null}
           {item.listed_price != null && actionable ? <Text className="text-sm text-muted">Customer expected: {naira(item.listed_price)}</Text> : null}
-          {item.preferred_stall_id && actionable ? <Text className="text-sm font-semibold text-brand-orange-dark">Preferred stall: {stallName || '…'}</Text> : null}
+          {item.preferred_stall_id && actionable && !elsewhere ? <Text className="text-sm font-semibold text-brand-orange-dark">Preferred stall: {stallName || '…'}</Text> : null}
+          {elsewhere ? <Text className="text-sm font-semibold text-brand-army">Customer said: try another stall</Text> : null}
           {bought ? <Text className="font-semibold text-brand-army">Bought: {naira(item.confirmed_price!)}</Text> : null}
-          {dropped ? <Text className="text-sm font-semibold text-faint">Dropped by customer</Text> : null}
-          {waiting ? <Text className="text-sm font-semibold text-amber-700">Waiting for customer&apos;s decision</Text> : null}
+          {dropped ? <Text className="text-sm font-semibold text-faint">Left out. Don&apos;t buy it.</Text> : null}
           {overagePending ? <Text className="text-sm font-semibold text-amber-700">Waiting for customer to approve {naira(item.overage_requested_price ?? 0)}</Text> : null}
         </View>
         {bought && receiptUri ? (
@@ -201,12 +225,65 @@ function ItemRow({
             <Image source={{ uri: receiptUri }} className="h-12 w-12 rounded-xl bg-sunken" />
           </Pressable>
         ) : null}
-        {actionable ? (
-          <Pressable onPress={onUnavailable} className="rounded-2xl bg-sunken px-3 py-2 active:bg-line-strong">
-            <Text className="text-xs font-semibold text-red-600">{item.preferred_stall_id ? `Not at ${stallName || 'this stall'}` : 'Not here'}</Text>
+        {actionable && !asking && !selected ? (
+          <Pressable
+            onPress={() => setAsking(true)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.description} is not here`}
+            className="rounded-full border border-line-strong bg-surface px-3 py-2 active:bg-sunken">
+            <Text className="text-xs font-bold text-ink">Not here</Text>
           </Pressable>
         ) : null}
       </View>
+
+      {asking ? (
+        <View className="mt-3 gap-3 border-t border-line pt-3">
+          <Text className="text-sm font-semibold text-ink">
+            {elsewhere ? 'Not at the other stall either?' : item.preferred_stall_id ? `Not at ${stallName || 'the preferred stall'}?` : 'Why isn’t it here?'} Pick one, and we’ll ask the customer.
+          </Text>
+          <View className="flex-row flex-wrap gap-2">
+            {NOT_HERE_REASONS.map((r) => (
+              <Pressable
+                key={r}
+                onPress={() => {
+                  setReason(reason === r ? '' : r);
+                  setNote('');
+                }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: reason === r }}
+                className={'rounded-full border px-3.5 py-2 ' + (reason === r ? 'border-brand-orange bg-brand-orange' : 'border-line-strong bg-surface')}>
+                <Text className={'text-sm font-bold ' + (reason === r ? 'text-ink' : 'text-muted')}>{r}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Field
+            placeholder="Or say what you found (optional)"
+            value={note}
+            onChangeText={(t) => {
+              setNote(t.slice(0, 140));
+              if (t) setReason('');
+            }}
+            className="py-3"
+          />
+          <View className="flex-row gap-2">
+            <Button label="Cancel" variant="neutral" className="flex-1" onPress={closeAsk} />
+            <Button label="Ask customer" className="flex-1" busy={busy} onPress={() => void send()} />
+          </View>
+        </View>
+      ) : null}
+
+      {waiting ? (
+        <View className="mt-3 gap-2 rounded-2xl bg-amber-50 p-3">
+          <Text className="text-sm font-semibold text-amber-800">
+            Waiting for the customer{left ? ` · ${left}` : ''}
+          </Text>
+          <Text className="text-xs text-amber-900/80">
+            {item.unavailable_note ? `You said: ${item.unavailable_note}. ` : ''}Carry on with the rest. If they don&apos;t answer, it&apos;s left out.
+          </Text>
+          <Button label="Found it after all" variant="outline" disabled={busy} onPress={onFound} />
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -226,6 +303,27 @@ export default function AgentOrderScreen() {
   const [selected, setSelected] = useState<string[]>([]);
   const [account, setAccount] = useState('');
   const [bankCode, setBankCode] = useState('');
+  // Ticks so a waiting item's "8 min left" stays current.
+  const now = useNow();
+  // The stall owner's name from their bank, looked up once the number and bank are both in. Pay waits for it.
+  const lookupKey = account.length === 10 && bankCode ? `${account}|${bankCode}` : '';
+  const [lookup, setLookup] = useState<{ key: string; name?: string; error?: string }>({ key: '' });
+  useEffect(() => {
+    if (!lookupKey) return;
+    let alive = true;
+    const t = setTimeout(() => {
+      api
+        .resolveVendorAccount(account, bankCode)
+        .then((r) => alive && setLookup({ key: lookupKey, name: r.account_name }))
+        .catch((e) => alive && setLookup({ key: lookupKey, error: errMsg(e) }));
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [lookupKey, account, bankCode]);
+  const owner = lookupKey && lookup.key === lookupKey ? lookup : null;
+  const checkingName = !!lookupKey && !owner;
   const [prices, setPrices] = useState<Record<string, string>>({});
   // The photo of the goods is required to pay a stall; the server keeps it with the payment as the receipt.
   const [photos, setPhotos] = useState<ProofPhoto[]>([]);
@@ -271,7 +369,8 @@ export default function AgentOrderScreen() {
   }, [id, status, boughtCount]);
 
   // Runs something on the server, then reloads the order. Any failure is shown near the top of the page.
-  const act = async (fn: () => Promise<unknown>, after?: () => void) => {
+  // Runs something on the server, then reloads the order. True if it worked; a failure is shown at the top.
+  const act = async (fn: () => Promise<unknown>, after?: () => void): Promise<boolean> => {
     setBusy(true);
     setProblem('');
     setNotice('');
@@ -279,8 +378,10 @@ export default function AgentOrderScreen() {
       await fn();
       await agentOrderStore.load(id);
       after?.();
+      return true;
     } catch (e) {
       setProblem((e as Error).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -325,6 +426,7 @@ export default function AgentOrderScreen() {
     const acct = account.replace(/\D/g, '');
     if (acct.length !== 10) return setProblem("Enter the stall owner's 10-digit account number.");
     if (!bankCode.trim()) return setProblem('Choose the stall owner’s bank.');
+    if (!owner?.name) return setProblem(owner?.error ?? "Wait for the account name to show, and check it's the stall owner.");
     if (selectedItems.some((it) => !(Number(prices[it.id]) > 0))) return setProblem('Enter the price you paid for each item.');
     if (photos.length === 0) return setTriedPay(true);
     setBusy(true);
@@ -533,7 +635,13 @@ export default function AgentOrderScreen() {
                 stallName={stallLabel(item.preferred_stall_id)}
                 receiptUri={receiptFor(item)}
                 onPreview={setViewingUri}
-                onUnavailable={() => act(() => api.flagUnavailable(order.id, item.id))}
+                onUnavailable={async (note) => {
+                  setSelected((cur) => cur.filter((x) => x !== item.id));
+                  return act(() => api.flagUnavailable(order.id, item.id, note));
+                }}
+                onFound={() => void act(() => api.itemFound(order.id, item.id))}
+                busy={busy}
+                now={now}
               />
             );
           })}
@@ -563,6 +671,17 @@ export default function AgentOrderScreen() {
             ) : null}
             <Field placeholder="Vendor account number" value={account} onChangeText={(t) => setAccount(t.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad" maxLength={10} />
             <BankPicker value={bankCode} onChange={(b) => setBankCode(b.code)} placeholder="Stall owner's bank" />
+            {checkingName ? <Text className="text-sm text-muted">Checking the account name…</Text> : null}
+            {owner?.name ? (
+              <View className="flex-row items-center gap-2 rounded-2xl bg-brand-green/20 px-3 py-2.5">
+                <Text className="text-base font-extrabold text-brand-army">✓</Text>
+                <View className="flex-1">
+                  <Text className="text-sm font-extrabold text-brand-army">{owner.name}</Text>
+                  <Text className="text-xs text-muted">Make sure this is the stall owner before you pay.</Text>
+                </View>
+              </View>
+            ) : null}
+            {owner?.error ? <Text className="text-sm font-semibold text-red-700">{owner.error}</Text> : null}
 
             <View className="gap-2 border-t border-line pt-3">
               {selectedItems.map((it) => (
@@ -575,7 +694,7 @@ export default function AgentOrderScreen() {
                     value={prices[it.id] || ''}
                     onChangeText={(t) => setPrices((cur) => ({ ...cur, [it.id]: t }))}
                     keyboardType="decimal-pad"
-                    className="w-28 py-2.5"
+                    className="w-40 py-3 text-base font-semibold"
                   />
                 </View>
               ))}
@@ -600,7 +719,7 @@ export default function AgentOrderScreen() {
               />
             </View>
 
-            <Button label="Pay vendor" busy={busy} onPress={payVendor} />
+            <Button label={owner?.name ? `Pay ${owner.name.split(' ')[0]}` : 'Pay vendor'} busy={busy} disabled={!owner?.name} onPress={payVendor} />
           </View>
         ) : null}
 

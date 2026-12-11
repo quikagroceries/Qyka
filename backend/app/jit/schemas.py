@@ -37,6 +37,7 @@ class VendorTransferOut(BaseModel):
     id: uuid.UUID
     order_id: uuid.UUID
     account_number: str
+    account_name: str | None = None
     amount: Decimal
     fee: Decimal
     emtl: Decimal
@@ -64,3 +65,7 @@ class AuthorizationOut(BaseModel):
     order_id: uuid.UUID
     cap: Decimal
     spent: Decimal
+
+
+class AccountNameOut(BaseModel):
+    account_name: str

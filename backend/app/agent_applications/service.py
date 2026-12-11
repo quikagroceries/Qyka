@@ -168,6 +168,17 @@ async def save_form(
     return app
 
 
+def flags_left(app: AgentApplication) -> dict[str, str] | None:
+    """The parts our team sent back that the applicant hasn't changed yet, with
+    the reason for each (what the app still has to point them at)."""
+    if not app.review_flags or app.status is not ApplicationStatus.CHANGES_REQUESTED:
+        return None
+    form = read_form(app)
+    return {
+        k: f.get("reason", "") for k, f in app.review_flags.items() if forms.fingerprint(form, k) == f.get("was")
+    }
+
+
 async def submit(db: AsyncSession, *, user: User, application_id: uuid.UUID) -> AgentApplication:
     app = await get_owned(db, user=user, application_id=application_id)
     if app.status not in _EDITABLE:
@@ -177,6 +188,10 @@ async def submit(db: AsyncSession, *, user: User, application_id: uuid.UUID) -> 
     errors = forms.validate_for_submit(
         app.kind, form, uploads=uploads, owner=user.id, own_phone=user.phone
     )
+    # Whatever our team sent back has to actually be different now.
+    for key, flag in (app.review_flags or {}).items():
+        if key not in errors and forms.fingerprint(form, key) == flag.get("was"):
+            errors[key] = f"Please change this: {flag.get('reason') or 'our team asked you to fix it'}"
     if errors:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -187,6 +202,7 @@ async def submit(db: AsyncSession, *, user: User, application_id: uuid.UUID) -> 
     app.status = ApplicationStatus.PENDING
     app.submitted_at = datetime.now(timezone.utc)
     app.review_note = None
+    app.review_flags = None
     await db.flush()
     return app
 
@@ -204,9 +220,10 @@ async def admin_detail(db: AsyncSession, *, application_id: uuid.UUID) -> dict:
     """Everything an admin needs to review one application: the summary, the
     decrypted form, and a ten-minute viewing link for each private photo."""
     app = await _get_application(db, application_id)
-    out: dict = {"application": app, "form": None, "documents": [], "guarantor_checks": None}
+    out: dict = {"application": app, "form": None, "documents": [], "guarantor_checks": None, "flaggable": []}
     if not app.form_encrypted:
         return out  # submitted before full forms existed: summary only
+    out["flaggable"] = [{"key": k, "label": label} for k, label in forms.FLAGGABLE[app.kind]]
     form = read_form(app)
     out["form"] = form.model_dump(mode="json")
     out["guarantor_checks"] = await guarantors.checks(db, app.id, form)
@@ -490,22 +507,56 @@ def _need_reason(note: str | None, what: str) -> str:
 
 
 async def request_changes(
-    db: AsyncSession, *, application_id: uuid.UUID, admin: User, note: str | None
+    db: AsyncSession,
+    *,
+    application_id: uuid.UUID,
+    admin: User,
+    note: str | None,
+    fields: dict[str, str] | None = None,
 ) -> AgentApplication:
-    """Send an application back: the applicant sees the note, edits, and sends it in again."""
+    """Send an application back: the applicant sees what to fix (the exact parts,
+    each with a reason, and/or a note), edits, and sends it in again."""
     application = await _get_application(db, application_id)
     if application.status is not ApplicationStatus.PENDING:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only an application waiting for review can be sent back")
     if application.user_id is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This applicant has no account to edit from - reject it or approve it")
+
+    flags: dict[str, dict] = {}
+    if fields:
+        if not application.form_encrypted:
+            raise HTTPException(status.HTTP_409_CONFLICT, "This application has no form to point at - write a note instead")
+        allowed = dict(forms.FLAGGABLE[application.kind])
+        unknown = [k for k in fields if k not in allowed]
+        if unknown:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Not a part of this form: {', '.join(unknown)}")
+        form = read_form(application)
+        for key, reason in fields.items():
+            reason = (reason or "").strip()
+            if len(reason) < 3:
+                raise HTTPException(
+                    status.HTTP_422_UNPROCESSABLE_ENTITY, f"Say what's wrong with \"{allowed[key]}\""
+                )
+            flags[key] = {"reason": reason[:300], "was": forms.fingerprint(form, key)}
+
+    note = (note or "").strip() or None
+    if not flags:
+        note = _need_reason(note, "what needs fixing")
     application.status = ApplicationStatus.CHANGES_REQUESTED
-    application.review_note = _need_reason(note, "what needs fixing")
+    application.review_note = note
+    application.review_flags = flags or None
     application.reviewed_by = admin.id
     application.reviewed_at = datetime.now(timezone.utc)
     await db.flush()
+    count = len(flags)
+    what = f"{count} thing{'s' if count != 1 else ''}" if count else "a couple of things"
     await notif_service.send(
         db, user_id=application.user_id, kind="application_changes_requested",
-        message=f"We need a couple of changes to your registration. Open {_app_name(application)} to see what to fix.",
+        message=(
+            f"We need you to fix {what} on your registration. Open Qyka Hub and we'll take you straight there."
+            if application.kind is ApplicationKind.SHOPKEEPER
+            else f"We need you to fix {what} on your registration. Open Qyka, go to Edit profile, and we'll take you straight there."
+        ),
     )
     return application
 

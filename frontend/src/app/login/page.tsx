@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Login from "@/screens/auth/Login";
 import AuthShell from "@/components/auth/AuthShell";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { loadGuestDraft } from "@/lib/guestDraft";
 
 function safeNext(raw: string | null) {
   if (!raw) return null;
@@ -17,7 +16,7 @@ function LoginPageInner() {
   const { token, user, loading, handleLoggedIn, homePath } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeNext(searchParams.get("next")) || (loadGuestDraft() ? "/shop" : null);
+  const next = safeNext(searchParams.get("next"));
 
   useEffect(() => {
     if (!loading && token && user) {

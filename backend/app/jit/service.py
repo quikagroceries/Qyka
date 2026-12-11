@@ -19,6 +19,7 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
 
+import httpx
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -141,8 +142,30 @@ async def raise_authorization(
     return auth
 
 
+async def lookup_account_name(account_number: str, bank_code: str) -> str:
+    """Whose account this is, from the bank (Paystack), so the agent can see
+    the name before any money moves. 400 with a plain message when the number
+    is malformed or the bank can't find it. Outside production the rail hands
+    back a placeholder ("TEST ACCOUNT 1234")."""
+    if not (account_number.isdigit() and len(account_number) == 10):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "An account number has 10 digits")
+    if not bank_code.strip():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose the stall owner's bank")
+    try:
+        found = await transfers.resolve_account(account_number=account_number, bank_code=bank_code)
+    except httpx.HTTPError:
+        found = {}
+    name = (found.get("account_name") or "").strip()
+    if not name:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "We couldn't find that account. Check the number and the bank.",
+        )
+    return name
+
+
 async def _register_account_use(
-    db: AsyncSession, account_number: str, bank_code: str
+    db: AsyncSession, account_number: str, bank_code: str, account_name: str | None = None
 ) -> VendorAccount:
     result = await db.execute(
         select(VendorAccount).where(VendorAccount.account_number == account_number)
@@ -150,11 +173,14 @@ async def _register_account_use(
     acct = result.scalar_one_or_none()
     if acct is None:
         acct = VendorAccount(
-            account_number=account_number, bank_code=bank_code, times_used=1
+            account_number=account_number, bank_code=bank_code,
+            account_name=account_name, times_used=1,
         )
         db.add(acct)
     else:
         acct.times_used += 1
+        if account_name:
+            acct.account_name = account_name
     await db.flush()
     return acct
 
@@ -209,9 +235,24 @@ async def pay_vendor(
                 status.HTTP_400_BAD_REQUEST,
                 f"Item {entry['item_id']} is not on this order",
             )
+        it = item_by_id[entry["item_id"]]
+        if it.availability == "dropped":
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"'{it.description}' was left out - don't buy it",
+            )
+        if it.availability == "unavailable":
+            # Paying means it was found after all: it's no longer waiting on the customer.
+            it.availability = "pending"
+            it.unavailable_at = None
+            it.unavailable_note = None
     amount = sum((entry["price"] for entry in items), start=Decimal("0.00"))
     if amount <= 0:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Amount must be positive")
+
+    # --- Whose account is this? Checked again here (the app shows it first),
+    # so money never goes to a number the bank can't put a name to. ---
+    account_name = await lookup_account_name(account_number, bank_code)
 
     # --- Safety cap: no single transfer above the ceiling ---
     max_transfer = await platform.get(db, "max_transfer_naira")
@@ -261,7 +302,7 @@ async def pay_vendor(
             status.HTTP_402_PAYMENT_REQUIRED, "Float pool has insufficient funds"
         )
 
-    await _register_account_use(db, account_number, bank_code)
+    await _register_account_use(db, account_number, bank_code, account_name)
 
     reference = f"vt_{order.id.hex[:8]}_{uuid.uuid4().hex[:10]}"
     transfer = VendorTransfer(
@@ -269,6 +310,7 @@ async def pay_vendor(
         seller_id=seller_id,
         account_number=account_number,
         bank_code=bank_code,
+        account_name=account_name,
         amount=amount,
         emtl=emtl,
         reference=reference,
