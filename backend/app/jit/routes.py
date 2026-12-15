@@ -52,13 +52,13 @@ async def pay_vendor(
     db: AsyncSession = Depends(get_db),
     agent: User = Depends(require_role(UserRole.AGENT)),
 ) -> VendorTransferOut:
-    """Agent pays a vendor. The transfer IS the price — no free-typed amounts."""
+    """Agent pays a confirmed stall, to the account kept on it. The transfer IS the price — no free-typed
+    amounts, and no free-typed accounts."""
     order = await _load(db, order_id)
     transfer = await service.pay_vendor(
-        db, order=order, agent_id=agent.id,
-        account_number=body.account_number, bank_code=body.bank_code,
-        items=[i.model_dump() for i in body.items],
-        seller_id=body.seller_id, photo_ref=body.photo_ref,
+        db, order=order, agent_id=agent.id, seller_id=body.seller_id,
+        items=[i.model_dump() for i in body.items], photo_ref=body.photo_ref,
+        photo_location=body.photo_location.model_dump() if body.photo_location else None,
     )
     return transfer
 
@@ -77,6 +77,7 @@ async def attach_photo(
     return await service.attach_photo(
         db, order=order, agent_id=agent.id,
         transfer_id=transfer_id, photo_ref=body.photo_ref,
+        photo_location=body.photo_location.model_dump() if body.photo_location else None,
     )
 
 

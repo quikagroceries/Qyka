@@ -456,6 +456,22 @@ async def set_rider_status(db: AsyncSession, *, rider_id: uuid.UUID, status_: Ri
     return _rider_out(rider)
 
 
+async def set_rider_market(db: AsyncSession, *, rider_id: uuid.UUID, market_id: uuid.UUID | None) -> dict:
+    """Which market a rider covers. A rider only hears about, and can only claim, ready orders in their market
+    (riders.service.list_pool, hubs.service._notify_riders); None means every market. Jobs they already hold
+    are not touched."""
+    rider = (await db.execute(select(Rider).where(Rider.id == rider_id))).scalar_one_or_none()
+    if rider is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Rider not found")
+    if market_id is not None:
+        exists = (await db.execute(select(Market.id).where(Market.id == market_id))).scalar_one_or_none()
+        if exists is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Market not found")
+    rider.market_id = market_id
+    await db.flush()
+    return _rider_out(rider)
+
+
 async def clear_user_flag(db: AsyncSession, *, user_id: uuid.UUID) -> User:
     """Admin pardon: resets must_prepay, the non-payment count, and any
     FLAGGED/LOCKED status back to normal in one action.

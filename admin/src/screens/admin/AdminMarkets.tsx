@@ -3,6 +3,7 @@
 import StatTile from "@/components/ui/StatTile";
 import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -348,6 +349,17 @@ function AdminMarkets() {
                       {m.is_active ? "Deactivate" : "Activate"}
                     </Button>
                   </div>
+
+                  {/* Its edges, walked on site in pieces: new stalls are only accepted from inside them. */}
+                  <Link
+                    href={`/admin/markets/${m.id}/measure`}
+                    className="mt-2 flex min-h-[40px] items-center justify-between rounded-xl border border-line px-3 text-sm hover:bg-surface-2"
+                  >
+                    <span className="text-muted">Edges</span>
+                    <span className={"font-semibold " + (m.outline_count ? "text-ink" : "text-brand-orange-dark")}>
+                      {m.outline_count ? `${m.outline_count} piece${m.outline_count === 1 ? "" : "s"} walked · Walk more` : "Not walked · Walk the edges"}
+                    </span>
+                  </Link>
                 </div>
               </div>
             )

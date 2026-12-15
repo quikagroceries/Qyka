@@ -1,9 +1,9 @@
 """Can we deliver there, and what does it cost?
 
-Distance is measured in a straight line from the market to the delivery pin
-(roads are longer, so the per-km rate is set with that in mind). An address
-with no pin, or a market with no coordinates, gets the plain flat delivery
-fee: we only charge for distance we can actually measure.
+Distance is measured along the roads from the market to the delivery pin (Google's Routes API, see roads.py). If
+Google can't be reached, or no key is set (dev and tests), the straight-line distance is used instead. An address
+with no pin, or a market with no coordinates, gets the plain flat delivery fee: we only charge for distance we can
+actually measure.
 """
 
 import math
@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.locations import roads
 from app.markets.models import Market
 from app.platform_settings import service as platform
 
@@ -28,11 +29,21 @@ async def quote(db: AsyncSession, market: Market | None, lat: float | None, lng:
     if market is None or lat is None or lng is None or market.latitude is None or market.longitude is None:
         return {"deliverable": True, "distance_km": None, "delivery_fee": base, "reason": None}
 
-    km = haversine_km(market.latitude, market.longitude, lat, lng)
     radius = int(await platform.get(db, "delivery_radius_km"))
-    if radius and km > radius:
+    straight = haversine_km(market.latitude, market.longitude, lat, lng)
+
+    def too_far(km: float) -> dict:
         return {"deliverable": False, "distance_km": round(km, 1), "delivery_fee": base,
-                "reason": f"That address is about {km:.0f} km from {market.name}. We deliver up to {radius} km."}
+                "reason": f"That address is about {km:.0f} km from {market.name} by road. We deliver up to {radius} km."}
+
+    # Roads are never shorter than the straight line: an address already too far doesn't need Google (or its fee).
+    if radius and straight > radius:
+        return too_far(straight)
+
+    road = await roads.road_km((market.latitude, market.longitude), (lat, lng))
+    km = road if road is not None else straight
+    if radius and km > radius:
+        return too_far(km)
 
     included = int(await platform.get(db, "delivery_included_km"))
     per_km = Decimal(await platform.get(db, "delivery_per_km"))

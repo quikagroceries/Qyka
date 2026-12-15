@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +20,8 @@ class RiderJobOut(BaseModel):
     item_count: int
     ready_at: datetime | None
     claimed_at: datetime | None
+    rider_fee: Decimal | None = None        # the rider's pay for this delivery, shown before claiming
+    distance_km: float | None = None        # market to the customer's pin, by road
     # Claimed jobs only:
     pickup_code: str | None = None          # shown to the shopkeeper at the hub
     customer_name: str | None = None

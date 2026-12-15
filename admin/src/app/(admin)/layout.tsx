@@ -17,6 +17,7 @@ function activeKeyFromPath(pathname) {
   if (pathname.startsWith("/admin/market-changes")) return "market-changes";
   if (pathname.startsWith("/admin/orders")) return "orders";
   if (pathname.startsWith("/admin/markets")) return "markets";
+  if (pathname.startsWith("/admin/stalls")) return "stalls";
   if (pathname.startsWith("/admin/agents")) return "agents";
   if (pathname.startsWith("/admin/riders")) return "riders";
   if (pathname.startsWith("/admin/users")) return "users";

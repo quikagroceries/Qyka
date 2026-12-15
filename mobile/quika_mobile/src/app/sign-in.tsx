@@ -68,12 +68,12 @@ export default function SignIn() {
     }
   };
 
-  const verify = async () => {
-    if (code.length < 6) return setError('Enter the 6-digit code.');
+  const verify = async (entered = code) => {
+    if (entered.length < 6) return setError('Enter the 6-digit code.');
     setBusy(true);
     setError('');
     try {
-      const tokens = await api.verifyOtp(target, code, { device_label: deviceLabel() });
+      const tokens = await api.verifyOtp(target, entered, { device_label: deviceLabel() });
       // What they picked on Welcome ("I shop the market") opens that application, so they land on its dashboard.
       await acceptTokens(tokens, picked === 'agent' || picked === 'rider' ? { apply: picked } : undefined);
     } catch (e) {
@@ -141,10 +141,10 @@ export default function SignIn() {
               </>
             ) : (
               <>
-                <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} />
+                <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} onComplete={verify} />
                 {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
                 {DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
-                <Button label="Verify" busy={busy} onPress={verify} />
+                <Button label="Verify" busy={busy} onPress={() => verify()} />
                 <ResendCode
                   onResend={async () => {
                     const sent = await api.requestOtp(target);

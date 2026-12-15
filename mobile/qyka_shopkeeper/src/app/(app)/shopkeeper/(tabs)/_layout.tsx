@@ -7,6 +7,8 @@ export default function ShopkeeperTabs() {
   return (
     <Tabs screenOptions={tabScreenOptions} tabBar={renderTabBar}>
       <Tabs.Screen name="index" options={{ title: 'Hub', tabBarIcon: tabIcon(ICONS.hub) }} />
+      <Tabs.Screen name="stalls" options={{ title: 'Stalls', tabBarIcon: tabIcon(ICONS.stalls) }} />
+      <Tabs.Screen name="history" options={{ title: 'History', tabBarIcon: tabIcon(ICONS.history) }} />
       <Tabs.Screen name="earnings" options={{ title: 'Earnings', tabBarIcon: tabIcon(ICONS.earnings) }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: tabIcon(ICONS.account) }} />
     </Tabs>

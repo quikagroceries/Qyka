@@ -192,3 +192,45 @@ async def test_google_search_is_biased_to_the_market_and_reverse_uses_geocoding(
     assert "locationBias" not in _json.loads(seen[1].content)         # no market: all of Nigeria, no Lagos pull
     rev = await client.get("/locations/reverse", params={"lat": 9.06, "lng": 7.48}, headers=h)
     assert rev.json()["address"] == "Wuse Zone 5, Abuja" and "geocode" in str(seen[2].url)
+
+
+@pytest.mark.asyncio
+async def test_delivery_quote_uses_road_distance_from_google(client, db_session_factory, monkeypatch):
+    """With a key, the fee is for the distance along the roads (Google Routes), asked once per pin; if Google fails,
+    the straight line is used instead of refusing the order."""
+    import json
+    from decimal import Decimal
+
+    from app.locations import roads
+
+    mid = await _market(db_session_factory)
+    monkeypatch.setattr(settings, "google_maps_api_key", "test-key")
+    monkeypatch.setattr(roads, "_cache", {})
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        assert request.headers["X-Goog-FieldMask"] == "routes.distanceMeters"
+        to = json.loads(request.content)["destination"]["location"]["latLng"]
+        at_market = abs(to["latitude"] - 6.5994) < 1e-6
+        return httpx.Response(200, json={"routes": [{"distanceMeters": 0 if at_market else 12_400}]})
+
+    monkeypatch.setattr(roads, "_transport", httpx.MockTransport(handler))
+    q = lambda: client.get("/locations/delivery-quote", params={"market_id": mid, "lat": 6.6018, "lng": 3.3515})  # noqa: E731
+    road = (await q()).json()                       # Allen Avenue: ~4 km straight, 12.4 km by road
+    assert road["deliverable"] and road["distance_km"] == 12.4
+    # 5 km covered, then ₦100 for each started km: 8 extra km.
+    base = Decimal((await client.get("/locations/delivery-quote", params={"market_id": mid, "lat": 6.5994, "lng": 3.3921})).json()["delivery_fee"])
+    assert Decimal(road["delivery_fee"]) == base + Decimal("800")
+    await q()
+    assert len(calls) == 2                          # the repeat pin came from memory; the market's own pin was one call
+
+    # Too far in a straight line already: refused without asking Google.
+    far = (await client.get("/locations/delivery-quote", params={"market_id": mid, "lat": 7.38, "lng": 3.9})).json()
+    assert not far["deliverable"] and len(calls) == 2
+
+    # Google down: the straight line is used.
+    monkeypatch.setattr(roads, "_cache", {})
+    monkeypatch.setattr(roads, "_transport", httpx.MockTransport(lambda r: httpx.Response(500)))
+    fallback = (await q()).json()
+    assert fallback["deliverable"] and fallback["distance_km"] < 5

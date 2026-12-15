@@ -50,6 +50,7 @@ export const ADMIN_NAV = [
   { key: "activity", label: "Activity", icon: "clock", href: "/admin/activity", group: "Operations" },
   { key: "orders", label: "Orders", icon: "basket", href: "/admin/orders", group: "Operations" },
   { key: "markets", label: "Markets", icon: "store", href: "/admin/markets", group: "Operations" },
+  { key: "stalls", label: "New stalls", icon: "check", href: "/admin/stalls", group: "Operations" },
   { key: "hubs", label: "Hubs", icon: "pin", href: "/admin/hubs", group: "Operations" },
   { key: "agents", label: "Agents", icon: "user", href: "/admin/agents", group: "People" },
   { key: "riders", label: "Riders", icon: "bike", href: "/admin/riders", group: "People" },

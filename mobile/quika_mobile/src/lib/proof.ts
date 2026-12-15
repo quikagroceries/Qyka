@@ -3,14 +3,9 @@ import * as Location from 'expo-location';
 import { clockTime } from '@/lib/format';
 import { pickPhoto } from '@/lib/pickPhoto';
 
-/** A place a photo should be taken at. Coordinates are approximate sample data for the demo. */
+/** A place a photo should be taken at (the market's or the drop-off's point on the map). */
 export type Place = { name: string; latitude: number; longitude: number };
 
-export const PLACES: Record<string, Place> = {
-  'm-1': { name: 'Mile 12 Hub', latitude: 6.6076, longitude: 3.3993 },
-  'm-2': { name: 'Oyingbo Hub', latitude: 6.4797, longitude: 3.3867 },
-  'm-3': { name: 'Ketu Hub', latitude: 6.5919, longitude: 3.3893 },
-};
 
 /** Within this distance of the place counts as "there" (markets are big and GPS drifts indoors). */
 const RADIUS_M = 300;
@@ -23,13 +18,14 @@ export type ProofCheck =
 
 /**
  * A photo of the goods, kept with when and where it was taken. It can only come from the camera, so an old
- * photo or a screenshot can't stand in. UI only: the time here is the phone's, and nothing is uploaded or
- * verified by a server yet. The backend should stamp its own time on arrival and re-check the location.
+ * photo or a screenshot can't stand in. The check here is only a hint for development builds: the server is the
+ * judge (backend jit/photos.py: when it was uploaded, whether it's been used before, and where it was taken).
  */
 export type ProofPhoto = {
   uri: string;
   takenAt: string;
-  location: { latitude: number; longitude: number; accuracy: number | null } | null;
+  /** `mocked`: Android says a location-changing app supplied it (the server flags those). */
+  location: { latitude: number; longitude: number; accuracy: number | null; mocked?: boolean } | null;
   check: ProofCheck;
 };
 
@@ -56,7 +52,9 @@ async function startPosition(): Promise<Promise<ProofPhoto['location']>> {
     const perm = await Location.requestForegroundPermissionsAsync();
     if (!perm.granted) return Promise.resolve(null);
     const fix = Promise.race([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), new Promise<null>((r) => setTimeout(() => r(null), 8000))]);
-    return fix.then((p) => (p ? { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy } : null)).catch(() => null);
+    return fix
+      .then((p) => (p ? { latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy, mocked: p.mocked === true } : null))
+      .catch(() => null);
   } catch {
     return Promise.resolve(null);
   }
@@ -91,4 +89,10 @@ export function stamp(p: ProofPhoto): { text: string; ok: boolean } {
     default:
       return { text: `${time} · Location recorded`, ok: true };
   }
+}
+
+/** Where a photo was taken, as the server wants it with a receipt (jit/photos.py); null when the phone had no location. */
+export function photoLocation(p: ProofPhoto): { latitude: number; longitude: number; accuracy_m: number; mocked: boolean } | null {
+  if (!p.location) return null;
+  return { latitude: p.location.latitude, longitude: p.location.longitude, accuracy_m: Math.round(p.location.accuracy ?? 100), mocked: p.location.mocked === true };
 }

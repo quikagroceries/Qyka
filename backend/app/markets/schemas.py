@@ -1,5 +1,6 @@
+import re
 import uuid
-from datetime import time
+from datetime import datetime, time
 
 from typing import Literal
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.enums import MarketStatus, VenueType
 from app.core.media import require_our_image_url
+from app.core.phone import normalize_phone
 
 FoodCategory = Literal["produce", "provisions", "protein", "spices", "fish", "grains", "household"]
 
@@ -60,6 +62,8 @@ class UpdateMarketIn(BaseModel):
     opening_time: time | None = None
     closing_time: time | None = None
     timezone: str | None = None
+    # Slack at the market's edge for checks, in metres (markets/perimeter.py): more for one that spills onto the road.
+    edge_margin_m: int | None = Field(default=None, ge=0, le=200)
 
     _image = field_validator("image_url")(classmethod(lambda cls, v: _check_image_url(v)))
 
@@ -84,20 +88,88 @@ class MarketOut(BaseModel):
     opening_time: time
     closing_time: time
     timezone: str
+    # How many walked pieces make up its edges (markets/perimeter.py), and when they last changed. 0: not walked.
+    outline_count: int = 0
+    edges_updated_at: datetime | None = None
+    edge_margin_m: int = 15
+
+
+class GpsPointIn(BaseModel):
+    """Where a phone is, and how sure it is (metres, as the phone reports it)."""
+
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    accuracy_m: float = Field(..., ge=0)
+
+
+class WalkPointIn(GpsPointIn):
+    # When the phone took it (milliseconds since 1970), so impossible jumps can be spotted. Optional.
+    at: int | None = None
+
+
+class WalkIn(BaseModel):
+    """One loop walked around (part of) the market's edge, as the phone recorded it, in walking order
+    (markets/perimeter.clean_walk tidies it before it's kept)."""
+
+    points: list[WalkPointIn] = Field(..., min_length=3, max_length=5000)
+
+
+class OutlineOut(BaseModel):
+    """One walked piece of a market's edges."""
+
+    id: uuid.UUID
+    points: list[dict]
+    area_m2: float
+    created_at: datetime | None
+    created_by: str | None
+    # The stall it was added around, when it came from the suggestions rather than a walk.
+    from_stall: str | None = None
+
+
+class EdgeSuggestionOut(BaseModel):
+    """A confirmed stall registered outside the market's walked edges: maybe the market reaches further."""
+
+    id: uuid.UUID
+    name: str
+    latitude: float
+    longitude: float
+    accuracy_m: float | None
+    outside_by_m: int
 
 
 class CreateVendorIn(BaseModel):
-    """A stall registered by an agent on the fly while shopping — no photo,
-    no hours, no approval gate. Live the moment it's created."""
+    """A stall registered by an agent on the fly while shopping — no hours,
+    no approval gate. Live the moment it's created."""
 
     name: str = Field(..., examples=["Mama Chidinma's stall"])
     # Rough location/category, free text — e.g. "Produce, near the east gate".
     stall_description: str | None = Field(default=None, examples=["Fresh produce, row 3"])
-    phone: str | None = None
-    # A single point captured from the agent's device at save time - optional,
-    # never required. See Seller.latitude/longitude.
-    latitude: float | None = None
-    longitude: float | None = None
+    # The owner's phone number: required, because it's how the vendor signs in to keep their prices (/vendor).
+    phone: str = Field(..., examples=["08031234567"])
+    # Where the agent's phone is as they save it: required, and checked against the market's
+    # measured edges (markets/perimeter.py), so there's evidence the stall is really in the market.
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    accuracy_m: float = Field(..., ge=0)
+    # Where the stall's money goes: the only account it can ever be paid to. The bank's name for it is
+    # checked before the stall is saved (jit.service.lookup_account_name).
+    account_number: str = Field(..., examples=["9012345678"])
+    bank_code: str = Field(..., examples=["999992"])
+    # A live photo of the stall, just taken (the app only allows the camera) and uploaded to our storage.
+    # The server checks it was uploaded in the last few minutes and isn't another stall's photo.
+    photo_ref: str
+    # The phone says its location is faked (Android: a "mock location" app is on). Refused, and admins alerted.
+    location_mocked: bool = False
+
+    _photo = field_validator("photo_ref")(classmethod(lambda cls, v: require_our_image_url(v, "Take the stall's photo in the Qyka app")))
+
+    @field_validator("phone")
+    @classmethod
+    def _nigerian_mobile(cls, v: str) -> str:
+        phone = normalize_phone(v)
+        if not re.fullmatch(r"\+234[789][01]\d{8}", phone):
+            raise ValueError("Enter the owner's mobile number, like 0803 123 4567")
+        return phone
 
 
 class VendorOut(BaseModel):
@@ -112,6 +184,22 @@ class VendorOut(BaseModel):
     phone: str | None
     latitude: float | None
     longitude: float | None
+    # "inside" the walked market; "unchecked" (not walked yet); "outside" or "vague": an admin reviews it.
+    location_check: str | None = None
+
+
+class AgentStallOut(VendorOut):
+    """A stall as an agent sees it: whether it can be paid yet, and whose account it pays (the bank's name and
+    the last 4 digits only). Never in the public list: VendorOut has no payout details."""
+
+    status: str
+    photo_ref: str | None = None
+    # True when the market's Hub pinned it standing at the stall (latitude/longitude are then the pin).
+    pinned: bool = False
+    account_name: str | None = None
+    account_last4: str | None = None
+    decision_note: str | None = None
+    created_at: datetime | None = None
 
 
 class ShopActivityOut(BaseModel):

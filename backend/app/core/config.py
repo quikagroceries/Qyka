@@ -140,6 +140,9 @@ class Settings(BaseSettings):
     email_api_key: str = ""
     email_from: str = "Qyka <onboarding@resend.dev>"
     email_base_url: str = "https://api.resend.com"
+    # The logo is built into every email (base64); this hosted copy is the backup
+    # for mail apps that drop built-in images (Gmail, for one).
+    email_logo_url: str = "https://qykagroceries.com/logo.png"
 
     # Google Sign-In — the OAuth Client ID from Google Cloud Console
     # (Credentials → OAuth client ID → Web application). Verifies ID tokens

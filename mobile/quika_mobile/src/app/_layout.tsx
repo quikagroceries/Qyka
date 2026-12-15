@@ -16,6 +16,8 @@ import { SplashProvider, useSplash } from '@/lib/splash';
 import { SessionProvider, useSession } from '@/lib/session';
 import { SignInPromptProvider } from '@/lib/signInPrompt';
 import { ThemeProvider, useColors, useTheme } from '@/lib/theme';
+// Registers the background delivery-location task: it has to exist from the moment the app starts.
+import '@/lib/jobLocation';
 
 // Signed-out people start on the intro slides, whatever order the screens are declared in.
 export const unstable_settings = { anchor: 'intro' };

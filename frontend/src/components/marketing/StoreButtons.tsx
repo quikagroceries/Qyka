@@ -30,7 +30,7 @@ const STORES: { platform: Platform; store: string; glyph: () => React.ReactEleme
 
 /**
  * The two store buttons for one app. A published app links to its listing; one still on its way says "Coming soon"
- * and hands the click to `onComingSoon`, which takes the person to the launch-list slip with their phone picked.
+ * and hands the click to `onComingSoon`, which takes the person to the waitlist with their phone picked.
  */
 export default function StoreButtons({
   app,
@@ -80,9 +80,3 @@ export default function StoreButtons({
   );
 }
 
-/** Store buttons outside the Get the app section send people there (with their phone picked) via this event. */
-export const GET_APP_EVENT = "qyka:get-app";
-export function announceGetApp(platform: Platform) {
-  window.dispatchEvent(new CustomEvent(GET_APP_EVENT, { detail: { platform } }));
-  document.getElementById("get-app")?.scrollIntoView({ behavior: "smooth", block: "start" });
-}

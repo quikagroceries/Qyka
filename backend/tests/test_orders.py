@@ -12,6 +12,8 @@ PHONE_CUST_B = "+2348010000009"
 
 
 from tests.conftest import set_role
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 
 async def _login(client, phone, role=None):
@@ -119,7 +121,7 @@ async def test_full_order_lifecycle(client, db_session_factory, seed_float, monk
         f"/jit/orders/{order_id}/pay-vendor",
         headers=agent_headers,
         json={
-            "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+            "seller_id": await stall_for(order_id, "9012345678"), "photo_ref": receipt_photo(),
             "items": [{"item_id": items[0]["id"], "price": "500.00"}],
         },
     )
@@ -128,7 +130,7 @@ async def test_full_order_lifecycle(client, db_session_factory, seed_float, monk
         f"/jit/orders/{order_id}/pay-vendor",
         headers=agent_headers,
         json={
-            "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+            "seller_id": await stall_for(order_id, "9012345678"), "photo_ref": receipt_photo(),
             "items": [{"item_id": items[1]["id"], "price": "1000.00"}],
         },
     )

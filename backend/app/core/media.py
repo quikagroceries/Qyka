@@ -10,6 +10,8 @@ tricks, and the first path segment must be our cloud name (so an image on
 someone else's Cloudinary account fails too).
 """
 
+import re
+from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from app.core.config import settings
@@ -36,3 +38,13 @@ def require_our_image_url(url: str, message: str = "Image must be uploaded throu
     if not is_our_cloudinary_url(url):
         raise ValueError(message)
     return url
+
+
+_VERSION = re.compile(r"/v(\d{9,11})/")
+
+
+def uploaded_at(url: str) -> datetime | None:
+    """When one of our Cloudinary images was uploaded: the "/v1712345678/" part of its link is the upload time,
+    set by Cloudinary itself (not by the phone). None when the link has none."""
+    m = _VERSION.search(urlsplit(url).path)
+    return datetime.fromtimestamp(int(m.group(1)), tz=timezone.utc) if m else None

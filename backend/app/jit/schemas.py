@@ -13,17 +13,28 @@ class ItemPriceIn(BaseModel):
     price: Decimal = Field(..., gt=0, examples=["1500.00"])
 
 
+class PhotoLocationIn(BaseModel):
+    """Where the phone was when the photo was taken. `mocked`: the phone says a location-changing app is on."""
+
+    latitude: float = Field(..., ge=-90, le=90)
+    longitude: float = Field(..., ge=-180, le=180)
+    accuracy_m: float = Field(..., ge=0)
+    mocked: bool = False
+
+
 class PayVendorIn(BaseModel):
-    account_number: str = Field(..., examples=["9012345678"])
-    bank_code: str = Field(..., examples=["999992"])  # OPay code, illustrative
+    # The stall being paid. The money goes to the account kept on the stall, never to a number typed here:
+    # only a registered stall the Hub shopkeeper has confirmed can be paid (jit.service.pay_vendor).
+    seller_id: uuid.UUID
     # One transfer can still cover several items bought from the same
     # stall - but each carries its own agent-typed price. The transfer
     # amount is ALWAYS the sum of these, never a separate free-typed figure,
     # so there's no way for the recorded prices to disagree with the money
     # that actually moved.
     items: list[ItemPriceIn] = Field(..., min_length=1)
-    seller_id: uuid.UUID | None = None
     photo_ref: str | None = None
+    # Where the receipt photo was taken (empty: the phone had no location). Checked, never blocking: jit/photos.py.
+    photo_location: PhotoLocationIn | None = None
 
     @field_validator("photo_ref")
     @classmethod
@@ -48,6 +59,7 @@ class VendorTransferOut(BaseModel):
 
 class AttachPhotoIn(BaseModel):
     photo_ref: str = Field(..., min_length=1)
+    photo_location: PhotoLocationIn | None = None
 
     @field_validator("photo_ref")
     @classmethod

@@ -46,6 +46,7 @@ from app.admin.schemas import (
     UserEditIn,
     SettingValueIn,
     RaiseCapIn,
+    RiderMarketIn,
     RiderStatusIn,
     VendorTransferAckIn,
     WalletAdjustIn,
@@ -675,6 +676,36 @@ async def acknowledge_vendor_transfer(
     return {"id": str(transfer.id), "status": transfer.status.value}
 
 
+@router.get("/orders/{order_id}/purchases")
+async def admin_order_purchases(
+    order_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin()),
+) -> list[dict]:
+    """Every payment to a stall on this order, oldest first, with its receipt photo and the server's check of where
+    that photo was taken (jit/photos.py): "inside", "outside", "faked", "no_location" or "vague". Flagged ones
+    (outside, faked, no location) were also sent to admins as they happened; none of them held up the payment."""
+    from app.jit.models import Seller, VendorTransfer
+    from app.jit.photos import FLAGGED
+
+    rows = (await db.execute(
+        select(VendorTransfer, Seller.name)
+        .outerjoin(Seller, Seller.id == VendorTransfer.seller_id)
+        .where(VendorTransfer.order_id == order_id)
+        .order_by(VendorTransfer.created_at.asc())
+    )).all()
+    return [
+        {
+            "id": str(t.id), "stall": stall, "amount": str(t.amount), "status": t.status.value,
+            "account_name": t.account_name, "account_last4": t.account_number[-4:] if t.account_number else None,
+            "photo_ref": t.photo_ref, "photo_check": t.photo_check, "flagged": t.photo_check in FLAGGED,
+            "photo_latitude": t.photo_latitude, "photo_longitude": t.photo_longitude,
+            "photo_accuracy_m": t.photo_accuracy_m, "created_at": t.created_at,
+        }
+        for t, stall in rows
+    ]
+
+
 @router.post("/orders/{order_id}/authorization/raise")
 async def admin_raise_cap(
     order_id: uuid.UUID,
@@ -734,6 +765,17 @@ async def set_rider_status(
 ) -> dict:
     """Suspend or reactivate a rider."""
     return await admin_service.set_rider_status(db, rider_id=rider_id, status_=body.status)
+
+
+@router.put("/riders/{rider_id}/market")
+async def set_rider_market(
+    rider_id: uuid.UUID,
+    body: RiderMarketIn,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("rider.set_market")),
+) -> dict:
+    """Move a rider to another market, or (market_id null) let them cover every market."""
+    return await admin_service.set_rider_market(db, rider_id=rider_id, market_id=body.market_id)
 
 
 @router.get("/analytics")

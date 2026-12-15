@@ -161,8 +161,6 @@ export const api = {
   getAgentSummary: () => request("/agent/summary"),
   setAgentAvailability: (isAvailable) =>
     request("/agent/availability", { method: "PATCH", body: { is_available: isAvailable } }),
-  payVendor: (id, body) =>
-    request(`/jit/orders/${id}/pay-vendor`, { method: "POST", body }),
   flagUnavailable: (id, itemId) =>
     request(`/orders/${id}/items/${itemId}/unavailable`, { method: "POST" }),
   requestItemOverage: (id, itemId, price) =>
@@ -184,11 +182,6 @@ export const api = {
     return request(`/markets${q}`);
   },
   getShopActivity: () => request("/markets/activity"),
-  getMarketVendors: (marketId: string) => request(`/markets/${marketId}/vendors`),
-  createVendor: (
-    marketId: string,
-    body: { name: string; stall_description?: string; phone?: string; latitude?: number; longitude?: number }
-  ) => request(`/markets/${marketId}/vendors`, { method: "POST", body }),
   payBalance: (id) =>
     request(`/payments/orders/${id}/pay-from-wallet`, { method: "POST" }),
   payDeposit: (id) =>
@@ -223,12 +216,8 @@ export const api = {
   addOrderItem: (id, body) =>
     request(`/orders/${id}/items`, { method: "POST", body }),
   getAuthorization: (id) => request(`/jit/orders/${id}/authorization`),
-  getPurchases: (id) => request(`/jit/orders/${id}/purchases`),
-  attachPurchasePhoto: (id, transferId, photoRef) =>
-    request(`/jit/orders/${id}/purchases/${transferId}/photo`, {
-      method: "POST", body: { photo_ref: photoRef },
-    }),
-
+  // Admins: every payment on an order with its receipt photo and where it was taken (flagged ones marked).
+  getAdminPurchases: (id: string) => request(`/admin/orders/${id}/purchases`),
   // Agent: drop a paid order's goods at a hub in its market. `hubId` is only
   // needed when the market has more than one.
   // Live fee rules (set by an owner) and whether new orders are open.
@@ -424,6 +413,9 @@ export const api = {
     request(`/admin/fees/markets/${marketId}`, { method: "DELETE" }),
   setRiderStatus: (riderId, status: "active" | "suspended") =>
     request(`/admin/riders/${riderId}`, { method: "PATCH", body: { status } }),
+  /** The market a rider covers; null = every market. Riders only see and hear about ready orders in their market. */
+  setRiderMarket: (riderId, marketId: string | null) =>
+    request(`/admin/riders/${riderId}/market`, { method: "PUT", body: { market_id: marketId } }),
   // A full registration needs both guarantors confirmed by phone; `overrideReason` goes ahead without (and is recorded).
   approveAgentApplication: (id, overrideReason?: string) =>
     request(`/agent-applications/${id}/approve`, { method: "POST", body: overrideReason ? { override_reason: overrideReason } : undefined }),
@@ -453,6 +445,19 @@ export const api = {
   updateMarket: (id, body) =>
     request(`/markets/${id}`, { method: "PATCH", body }),
   getAllMarkets: () => request("/markets?active_only=false"),
+  // New stalls agents registered: waiting ones first. The hub normally confirms; admins step in when it can't.
+  getAdminStalls: (marketId?: string) => request(`/admin/stalls${marketId ? `?market_id=${marketId}` : ""}`),
+  confirmStall: (id: string) => request(`/admin/stalls/${id}/confirm`, { method: "POST" }),
+  rejectStall: (id: string, note: string) => request(`/admin/stalls/${id}/reject`, { method: "POST", body: { note } }),
+  // A market's edges, walked on site in pieces (the Walk page): list, add one walk, delete a piece.
+  getMarketOutlines: (id: string) => request(`/markets/${id}/outlines`),
+  addMarketOutline: (id: string, body: { points: { latitude: number; longitude: number; accuracy_m: number; at?: number }[] }) =>
+    request(`/markets/${id}/outlines`, { method: "POST", body }),
+  removeMarketOutline: (id: string, outlineId: string) => request(`/markets/${id}/outlines/${outlineId}`, { method: "DELETE" }),
+  // Confirmed stalls outside the walked edges: include one (grows the market round it) or ignore it.
+  getEdgeSuggestions: (id: string) => request(`/markets/${id}/edge-suggestions`),
+  reviewEdgeSuggestion: (id: string, stallId: string, include: boolean) =>
+    request(`/markets/${id}/edge-suggestions/${stallId}/${include ? "include" : "ignore"}`, { method: "POST" }),
   floatTransfer: (body) => request("/float/transfer", { method: "POST", body }),
   floatTopUp: (marketId, amount, note) =>
     request(`/float/top-up${marketId ? `?market_id=${marketId}` : ""}`, {

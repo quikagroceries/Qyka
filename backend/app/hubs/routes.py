@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,6 +69,17 @@ async def hub_orders(
     """Orders currently at this hub: dropped (to check in), received, or
     ready for a rider. Items only - never prices or the customer's address."""
     return await service.list_orders(db, user=user)
+
+
+# Declared before /orders/{order_id}, so "history" is never read as an order id.
+@router.get("/orders/history", response_model=list[HubOrderOut])
+async def hub_order_history(
+    limit: int = Query(100, ge=1, le=200),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_role(UserRole.SHOPKEEPER)),
+) -> list[dict]:
+    """Orders that have left this hub, most recent first - the Hub app's History tab."""
+    return await service.history(db, user=user, limit=limit)
 
 
 @router.get("/orders/{order_id}", response_model=HubOrderOut)

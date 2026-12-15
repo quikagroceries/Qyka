@@ -227,6 +227,18 @@ class Order(Base):
         DateTime(timezone=True), nullable=True
     )
 
+    # Live tracking while out for delivery (tracking/service.py). The rider's latest position, sent every few
+    # seconds, and the last road route from there to the customer's door from Google (with live traffic): the
+    # encoded polyline, and when Google expects the rider to arrive. Cleared once the order is delivered.
+    rider_latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rider_longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rider_heading: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rider_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    route_polyline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    route_eta_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    route_distance_m: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    route_computed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { accessExpiresInMs, clearTokens, fireUnauthorized, getRefreshToken, getToken, setTokens, type Tokens } from '@/lib/token';
-import type { AgentOrder, ApplicationSummary, Conversation, Earnings, Grant, HubOrder, Market, Message, Purchase, Role, RiderJob, User } from '@/lib/types';
+import type { AgentOrder, ApplicationSummary, Conversation, Earnings, Grant, HubOrder, Market, Message, Purchase, Role, RiderJob, Tracking, User } from '@/lib/types';
 
 // Where the backend is. Set EXPO_PUBLIC_API_URL in .env.local (see there for local vs hosted).
 export const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
@@ -319,6 +319,27 @@ export type AgentSummary = {
   completed_orders: { id: string; agent_share: string; delivered_at: string | null; status: string }[];
 };
 export type Vendor = { id: string; market_id: string; name: string; stall_description: string | null };
+/** A stall as an agent sees it: whether it can be paid yet, and whose account it pays. Only a confirmed stall can be paid. */
+/** A stall that sells what an agent searched for: its matching prices, and what agents paid there lately. */
+export type StallMatch = {
+  stall_id: string;
+  name: string;
+  stall_description: string | null;
+  matches: { id: string; item: string; unit: string | null; price: string; source: string; updated_at: string | null }[];
+  last_paid: { description: string; price: string; paid_at: string | null }[];
+};
+export type AgentStall = Vendor & {
+  status: 'pending' | 'confirmed' | 'rejected';
+  /** Where it was registered (from the agent's phone), for the market map. */
+  latitude: number | null;
+  longitude: number | null;
+  /** Where it was registered from: "outside" the market's edges or "vague" GPS go to an admin instead of the hub. */
+  location_check: 'inside' | 'unchecked' | 'outside' | 'vague' | null;
+  account_name: string | null;
+  account_last4: string | null;
+  /** Why the hub turned it down, when it did. */
+  decision_note: string | null;
+};
 /** One line of the wallet's history. */
 export type WalletEntry = { id: string; order_id: string | null; direction: 'credit' | 'debit' | string; amount: string; balance_after: string; note: string | null; created_at: string };
 export type DeliveryQuote = { deliverable: boolean; distance_km: number | null; delivery_fee: string; reason: string | null };
@@ -407,7 +428,7 @@ export const api = {
   updateProfile: (body: { avatar_url?: string | null; full_name?: string; default_delivery_address?: string | null; default_delivery_landmark?: string | null; default_delivery_latitude?: number | null; default_delivery_longitude?: number | null }) => request<ServerUser>('/auth/me', { method: 'PATCH', body }),
   health: () => request<{ status: string }>('/health'),
   /** Where an agent or rider is now. The server keeps it only while they have a job in progress (see lib/jobLocation.ts). */
-  reportLocation: (body: { latitude: number; longitude: number; accuracy?: number | null }) =>
+  reportLocation: (body: { latitude: number; longitude: number; accuracy?: number | null; heading?: number | null }) =>
     request<null>('/activity/location', { method: 'POST', body }),
   /** This phone's Expo push token, for the signed-in person (see lib/push.ts). */
   registerPushToken: (body: { token: string; app: 'qyka' | 'hub'; platform: 'android' | 'ios' }) =>
@@ -461,10 +482,40 @@ export const api = {
   /** The name the bank has for a stall owner's account, to check before paying. Nothing is saved. */
   resolveVendorAccount: (accountNumber: string, bankCode: string) =>
     request<{ account_name: string }>(`/jit/vendor-accounts/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`),
-  payVendor: (id: string, body: { account_number: string; bank_code: string; items: { item_id: string; price: string }[]; seller_id?: string; photo_ref?: string }) =>
+  // Pays a confirmed stall, to the account kept on it (never a typed-in one).
+  payVendor: (
+    id: string,
+    body: {
+      seller_id: string;
+      items: { item_id: string; price: string }[];
+      photo_ref?: string;
+      photo_location?: { latitude: number; longitude: number; accuracy_m: number; mocked: boolean } | null;
+    },
+  ) =>
     request<unknown>(`/jit/orders/${id}/pay-vendor`, { method: 'POST', body }),
-  getVendors: (marketId: string) => request<Vendor[]>(`/markets/${marketId}/vendors`),
-  createVendor: (marketId: string, body: { name: string; stall_description?: string }) => request<Vendor>(`/markets/${marketId}/vendors`, { method: 'POST', body }),
+  // The market's walked edges, for the agent's map (each piece a list of points). Empty until it's been walked.
+  getMarketEdges: (marketId: string) => request<{ latitude: number; longitude: number }[][]>(`/markets/${marketId}/edges`),
+  // Which confirmed stalls in the market sell something: by their price lists and what agents bought there lately.
+  searchStalls: (marketId: string, q: string) => request<StallMatch[]>(`/markets/${marketId}/search?q=${encodeURIComponent(q)}`),
+  // The market's stalls for an agent, with whether each can be paid yet (the hub confirms new ones).
+  getAgentStalls: (marketId: string) => request<AgentStall[]>(`/markets/${marketId}/stalls`),
+  // Registers a stall at the stall, with the owner's payout account. It waits for the hub to confirm it.
+  createVendor: (
+    marketId: string,
+    body: {
+      name: string;
+      stall_description?: string;
+      latitude: number;
+      longitude: number;
+      accuracy_m: number;
+      location_mocked: boolean;
+      account_number: string;
+      bank_code: string;
+      photo_ref: string;
+      /** The owner's mobile number: how they sign in to keep their prices. */
+      phone: string;
+    },
+  ) => request<AgentStall>(`/markets/${marketId}/vendors`, { method: 'POST', body }),
   getHubs: (marketId: string) => request<Hub[]>(`/hubs?market_id=${marketId}`),
   dropAtHub: (id: string, hubId?: string) => request<unknown>(`/delivery/orders/${id}/drop-at-hub`, { method: 'POST', body: hubId ? { hub_id: hubId } : {} }),
   addPackingPhotos: (id: string, refs: string[]) => request<unknown>(`/delivery/orders/${id}/packing-photos`, { method: 'POST', body: { refs } }),
@@ -476,6 +527,8 @@ export const api = {
   receiveHubOrder: (id: string, body: { received_item_ids: string[]; note?: string; photos?: string[] }) => request<HubOrder>(`/hubs/orders/${id}/receive`, { method: 'POST', body }),
   markHubOrderReady: (id: string) => request<HubOrder>(`/hubs/orders/${id}/ready`, { method: 'POST' }),
   handoverHubOrder: (id: string, code: string) => request<HubOrder>(`/hubs/orders/${id}/handover`, { method: 'POST', body: { code } }),
+  /** Where the rider is and Google's live route and arrival time, while the order is out for delivery. */
+  getTracking: (orderId: string) => request<Tracking>(`/orders/${orderId}/tracking`),
   deliveryQuote: (marketId: string, lat: number, lng: number) => request<DeliveryQuote>(`/locations/delivery-quote?market_id=${marketId}&lat=${lat}&lng=${lng}`),
   /** `near` (the market being ordered from) makes suggestions around it come first. */
   searchPlaces: (q: string, session: string, near?: { latitude: number; longitude: number } | null) =>

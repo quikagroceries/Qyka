@@ -1,6 +1,6 @@
 import { File } from 'expo-file-system';
 import { accessExpiresInMs, clearTokens, fireUnauthorized, getRefreshToken, getToken, setTokens, type Tokens } from '@/lib/token';
-import type { AgentOrder, ApplicationSummary, Conversation, Earnings, Grant, HubOrder, Market, Message, Purchase, Role, RiderJob, User } from '@/lib/types';
+import type { AgentOrder, ApplicationSummary, Conversation, Earnings, Grant, HubOrder, Market, Message, Role, RiderJob, User } from '@/lib/types';
 
 // Where the backend is. Set EXPO_PUBLIC_API_URL in .env.local (see there for local vs hosted).
 export const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
@@ -304,6 +304,35 @@ export type AgentSummary = {
   on_duty: boolean;
   completed_orders: { id: string; agent_share: string; delivered_at: string | null; status: string }[];
 };
+/** A stall an agent registered in the hub's market, as the shopkeeper confirming it sees it. */
+export type ReviewStall = {
+  id: string;
+  name: string;
+  stall_description: string | null;
+  photo_ref: string | null;
+  account_name: string | null;
+  account_last4: string | null;
+  location_check: string | null;
+  status: 'pending' | 'confirmed' | 'rejected';
+  created_at: string | null;
+  registered_by: string | null;
+  decision_note: string | null;
+  decided_at: string | null;
+  decided_by: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  /** Where this hub pinned it, standing at the stall (more accurate than the agent's reading). */
+  pinned_latitude: number | null;
+  pinned_longitude: number | null;
+  pinned_accuracy_m: number | null;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  /** In the list of every stall in the market: how many prices it has. */
+  price_count?: number | null;
+};
+
+/** One line of a stall's price list (free text: what, per what, how much), and who last set it. */
+export type StallPrice = { id: string; item: string; unit: string | null; price: string; source: 'vendor' | 'agent' | 'hub'; updated_at: string | null };
 export type Vendor = { id: string; market_id: string; name: string; stall_description: string | null };
 /** One line of the wallet's history. */
 export type WalletEntry = { id: string; order_id: string | null; direction: 'credit' | 'debit' | string; amount: string; balance_after: string; note: string | null; created_at: string };
@@ -423,9 +452,6 @@ export const api = {
   // The spending cap the customer has approved, and what has been spent against it.
   getAuthorization: (id: string) => request<{ cap: string; spent: string }>(`/jit/orders/${id}/authorization`),
   raiseCap: (id: string, extra: number) => request<{ cap: string; spent: string }>(`/jit/orders/${id}/authorization/raise`, { method: 'POST', body: { extra: String(extra) } }),
-  // Each stall payment, with the photo the agent took.
-  getPurchases: (id: string) => request<(Purchase & { status: string })[]>(`/jit/orders/${id}/purchases`),
-
   // --- The agent's work ---
   myAgentOrders: () => request<AgentOrder[]>('/orders/mine'),
   agentSummary: () => request<AgentSummary>('/agent/summary'),
@@ -439,11 +465,6 @@ export const api = {
   finishShopping: (id: string) => request<AgentOrder>(`/orders/${id}/finish-shopping`, { method: 'POST' }),
   flagUnavailable: (id: string, itemId: string) => request<unknown>(`/orders/${id}/items/${itemId}/unavailable`, { method: 'POST' }),
   requestOverage: (id: string, itemId: string, price: number) => request<unknown>(`/orders/${id}/items/${itemId}/request-overage`, { method: 'POST', body: { price: price.toFixed(2) } }),
-  // Pays a stall from the company's float. The amount is the sum of the item prices, and the server enforces the customer's cap.
-  payVendor: (id: string, body: { account_number: string; bank_code: string; items: { item_id: string; price: string }[]; seller_id?: string; photo_ref?: string }) =>
-    request<unknown>(`/jit/orders/${id}/pay-vendor`, { method: 'POST', body }),
-  getVendors: (marketId: string) => request<Vendor[]>(`/markets/${marketId}/vendors`),
-  createVendor: (marketId: string, body: { name: string; stall_description?: string }) => request<Vendor>(`/markets/${marketId}/vendors`, { method: 'POST', body }),
   getHubs: (marketId: string) => request<Hub[]>(`/hubs?market_id=${marketId}`),
   dropAtHub: (id: string, hubId?: string) => request<unknown>(`/delivery/orders/${id}/drop-at-hub`, { method: 'POST', body: hubId ? { hub_id: hubId } : {} }),
   addPackingPhotos: (id: string, refs: string[]) => request<unknown>(`/delivery/orders/${id}/packing-photos`, { method: 'POST', body: { refs } }),
@@ -454,6 +475,27 @@ export const api = {
   /** Finishes the checklist and the hub goes live. Refused (with `fields` naming what's left) until the photo and bank are in. */
   completeHubSetup: () => request<HubSetup>('/hubs/me/setup', { method: 'POST', body: { understood: true } }),
   getHubOrders: () => request<HubOrder[]>('/hubs/orders'),
+  /** Orders that have left the hub, most recent first (the History tab). */
+  getHubHistory: () => request<HubOrder[]>('/hubs/orders/history'),
+  // New stalls agents registered in this hub's market: confirm the real ones so agents can pay them.
+  getHubStalls: () => request<ReviewStall[]>('/hubs/me/stalls'),
+  confirmStall: (id: string) => request<ReviewStall>(`/hubs/me/stalls/${id}/confirm`, { method: 'POST' }),
+  // Every stall in the hub's market (confirmed first), one stall, and pinning where it really is (standing at it).
+  getMarketStalls: () => request<ReviewStall[]>('/hubs/me/market-stalls'),
+  getHubStall: (id: string) => request<ReviewStall>(`/hubs/me/stalls/${id}`),
+  pinStall: (id: string, body: { latitude: number; longitude: number; accuracy_m: number; mocked: boolean }) =>
+    request<ReviewStall>(`/hubs/me/stalls/${id}/pin`, { method: 'POST', body }),
+  // A stall's price list, kept by the hub for a vendor who doesn't keep it themselves.
+  getStallPrices: (id: string) => request<StallPrice[]>(`/stall-prices/${id}`),
+  addStallPrice: (id: string, body: { item: string; unit: string | null; price: string }) =>
+    request<StallPrice>(`/stall-prices/${id}`, { method: 'POST', body }),
+  updateStallPrice: (id: string, priceId: string, body: { item?: string; unit?: string | null; price?: string }) =>
+    request<StallPrice>(`/stall-prices/${id}/${priceId}`, { method: 'PATCH', body }),
+  removeStallPrice: (id: string, priceId: string) => request<unknown>(`/stall-prices/${id}/${priceId}`, { method: 'DELETE' }),
+  // Turning one down needs a reason: the agent who registered it sees it.
+  rejectStall: (id: string, note: string) => request<ReviewStall>(`/hubs/me/stalls/${id}/reject`, { method: 'POST', body: { note } }),
+  /** One order at this hub, whatever its status (a past one opened from History). */
+  getHubOrder: (id: string) => request<HubOrder>(`/hubs/orders/${id}`),
   // `received_item_ids` are the items seen in the bag; anything bought but not listed is recorded as missing and needs a note.
   receiveHubOrder: (id: string, body: { received_item_ids: string[]; note?: string; photos?: string[] }) => request<HubOrder>(`/hubs/orders/${id}/receive`, { method: 'POST', body }),
   markHubOrderReady: (id: string) => request<HubOrder>(`/hubs/orders/${id}/ready`, { method: 'POST' }),

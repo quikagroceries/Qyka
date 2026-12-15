@@ -27,7 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.enums import LedgerDirection, OrderStatus, TransactionStatus
 from app.float import service as float_service
-from app.jit.models import SpendingAuthorization, VendorAccount, VendorTransfer
+from app.jit import photos
+from app.jit.models import Seller, SpendingAuthorization, StallStatus, VendorAccount, VendorTransfer
 from app.notifications import service as notif_service
 from app.orders import fees
 from app.platform_settings import service as platform
@@ -76,6 +77,7 @@ async def attach_photo(
     agent_id: uuid.UUID,
     transfer_id: uuid.UUID,
     photo_ref: str,
+    photo_location: dict | None = None,
 ) -> VendorTransfer:
     """Agent attaches (or replaces) a purchase photo on an already-completed
     transfer - the deferred half of the "required" photo policy. Never
@@ -93,8 +95,10 @@ async def attach_photo(
     transfer = result.scalar_one_or_none()
     if transfer is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Purchase not found on this order")
+    await photos.check_receipt(db, order=order, photo_ref=photo_ref, transfer_id=transfer.id)
     transfer.photo_ref = photo_ref
     await db.flush()
+    await photos.record(db, transfer=transfer, order=order, agent_id=agent_id, loc=photo_location)
     return transfer
 
 
@@ -185,6 +189,31 @@ async def _register_account_use(
     return acct
 
 
+async def payable_stall(db: AsyncSession, *, seller_id: uuid.UUID, market_id: uuid.UUID) -> Seller:
+    """The stall, if it can be paid now: in this order's market, confirmed by the Hub shopkeeper (or an
+    admin), and with a payout account kept on it. Otherwise a 409 that tells the agent what to do."""
+    stall = (await db.execute(select(Seller).where(Seller.id == seller_id))).scalar_one_or_none()
+    if stall is None or stall.market_id != market_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That stall isn't registered in this order's market")
+    if stall.status == StallStatus.PENDING:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{stall.name} is waiting for the hub to confirm it. You can pay it once it's confirmed.",
+        )
+    if stall.status == StallStatus.REJECTED:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{stall.name} was turned down" + (f": {stall.decision_note}" if stall.decision_note else "")
+            + ". It can't be paid.",
+        )
+    if not (stall.account_number and stall.bank_code):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{stall.name} has no payout account on record. Register the stall again with the owner's account.",
+        )
+    return stall
+
+
 async def _daily_outbound(db: AsyncSession) -> Decimal:
     """Sum of successful vendor transfers today, for the daily cap check."""
     start = datetime.now(timezone.utc).replace(
@@ -206,13 +235,16 @@ async def pay_vendor(
     *,
     order: Order,
     agent_id: uuid.UUID,
-    account_number: str,
-    bank_code: str,
+    seller_id: uuid.UUID,
     items: list[dict],
-    seller_id: uuid.UUID | None = None,
     photo_ref: str | None = None,
+    photo_location: dict | None = None,
 ) -> VendorTransfer:
     """The core JIT operation: authorize, transfer, record, debit the pool.
+
+    The money goes to the account kept on the stall (`seller_id`), never to one typed in for this payment,
+    and only once the market's Hub shopkeeper has confirmed the stall: that is what stops an agent paying a
+    friend. See payable_stall.
 
     `items` is `[{"item_id": ..., "price": ...}, ...]` - the order items this
     one transfer covers (a stall purchase can cover several) together with
@@ -228,6 +260,11 @@ async def pay_vendor(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Can only pay vendors while shopping"
         )
+    stall = await payable_stall(db, seller_id=seller_id, market_id=order.market_id)
+    if photo_ref:
+        # Before any money moves: a refused photo means nothing was paid.
+        await photos.check_receipt(db, order=order, photo_ref=photo_ref)
+    account_number, bank_code = stall.account_number, stall.bank_code
     item_by_id = {it.id: it for it in order.items}
     for entry in items:
         if entry["item_id"] not in item_by_id:
@@ -250,8 +287,8 @@ async def pay_vendor(
     if amount <= 0:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Amount must be positive")
 
-    # --- Whose account is this? Checked again here (the app shows it first),
-    # so money never goes to a number the bank can't put a name to. ---
+    # --- Whose account is this? Checked again here (it was checked when the stall
+    # was registered), so money never goes to a number the bank can't put a name to. ---
     account_name = await lookup_account_name(account_number, bank_code)
 
     # --- Safety cap: no single transfer above the ceiling ---
@@ -374,4 +411,7 @@ async def pay_vendor(
     order.emtl_total = order.emtl_total + emtl
     order.transfer_fees_total = order.transfer_fees_total + transfer.fee
     await db.flush()
+    if photo_ref:
+        # Where the photo was taken: recorded and flagged to admins if need be, never undoing the payment.
+        await photos.record(db, transfer=transfer, order=order, agent_id=agent_id, loc=photo_location)
     return transfer

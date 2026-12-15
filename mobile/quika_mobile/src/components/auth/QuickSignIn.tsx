@@ -53,12 +53,12 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
     }
   };
 
-  const verify = async () => {
-    if (code.length < 6) return setError('Enter the 6-digit code.');
+  const verify = async (entered = code) => {
+    if (entered.length < 6) return setError('Enter the 6-digit code.');
     setBusy(true);
     setError('');
     try {
-      const who = await acceptTokens(await api.verifyOtp(target, code, { device_label: deviceLabel() }));
+      const who = await acceptTokens(await api.verifyOtp(target, entered, { device_label: deviceLabel() }));
       if (who.role !== 'customer') return onClose(); // an agent or rider account: the app opens their own home
       if (!who.full_name) {
         setStep('name');
@@ -124,13 +124,13 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
                 </Pressable>
               </View>
             ) : null}
-            {step === 'code' ? <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} /> : null}
+            {step === 'code' ? <CodeBoxes value={code} onChange={(c) => { setCode(c); setError(''); }} onComplete={verify} /> : null}
             {step === 'name' ? <Field value={name} onChangeText={(t) => { setName(t); setError(''); }} placeholder="Your name" autoCapitalize="words" textContentType="name" /> : null}
 
             {error ? <Text className="text-center text-sm font-semibold text-red-700">{error}</Text> : null}
             {step === 'code' && DEV_TOOLS && devCode ? <Text className="text-center text-xs text-faint">Dev: the code is {devCode}</Text> : null}
 
-            <Button label={step === 'phone' ? 'Send me a code' : step === 'code' ? 'Verify and continue' : 'Continue'} busy={busy} onPress={step === 'phone' ? sendCode : step === 'code' ? verify : saveName} />
+            <Button label={step === 'phone' ? 'Send me a code' : step === 'code' ? 'Verify and continue' : 'Continue'} busy={busy} onPress={step === 'phone' ? sendCode : step === 'code' ? () => verify() : saveName} />
             {step === 'code' ? (
               <>
                 <ResendCode

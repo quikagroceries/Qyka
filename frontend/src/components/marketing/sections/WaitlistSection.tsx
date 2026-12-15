@@ -19,6 +19,16 @@ export const WAITLIST_ID = "waitlist";
 /** The form card itself: on phones it sits below the explanation, so buttons jump straight here. */
 export const WAITLIST_FORM_ID = "waitlist-form";
 
+/** Every "Join the waitlist" button on the site lands here: the form scrolls into view with the cursor in the first
+ *  box, and when the button was a "coming soon" store button, that phone is already picked. */
+export const WAITLIST_EVENT = "qyka:waitlist";
+export function goToWaitlist(platform?: Platform) {
+  window.dispatchEvent(new CustomEvent(WAITLIST_EVENT, { detail: { platform } }));
+  document.getElementById(WAITLIST_FORM_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // After the smooth scroll has started, so focusing doesn't jump the page.
+  window.setTimeout(() => document.getElementById("wl-name")?.focus({ preventScroll: true }), 600);
+}
+
 /** Below this many sign-ups the public counter stays hidden: "4 people are waiting" works against us. */
 export const SHOW_COUNT_FROM = 50;
 
@@ -31,11 +41,8 @@ const DRAFT_KEY = "qyka_waitlist_draft";
 // Who already joined from this device, so coming back shows their confirmation, not an empty form.
 const JOINED_KEY = "qyka_waitlist_joined";
 
-const NEXT_HREF: Record<Role, string> = {
-  customer: "/login",
-  agent: "/#get-app",
-  rider: "/#get-app",
-};
+// After joining, everyone is shown what the app will do for them: Qyka is used in the app, not on the website.
+const NEXT_HREF = "/#get-app";
 
 // Small printed labels above each handwritten line (one 36px row of the slip each).
 const labelClass = "block text-[0.8rem] font-semibold leading-[36px] text-muted";
@@ -174,6 +181,16 @@ export default function WaitlistSection() {
     const role = asked === "agent" || asked === "rider" ? (asked as Role) : null;
     setDraft({ ...EMPTY, platform: guess ?? "", ...(saved || {}), ...(role ? { role } : {}) });
     setJoined(readJson(JOINED_KEY));
+  }, []);
+
+  // A store button elsewhere on the page said which phone they have.
+  useEffect(() => {
+    const onGo = (e: Event) => {
+      const p = (e as CustomEvent<{ platform?: Platform }>).detail?.platform;
+      if (p) setDraft((d) => { const next = { ...d, platform: p }; writeJson(DRAFT_KEY, next); return next; });
+    };
+    window.addEventListener(WAITLIST_EVENT, onGo);
+    return () => window.removeEventListener(WAITLIST_EVENT, onGo);
   }, []);
 
   const typedSomething = !!(draft.name || draft.contact || draft.city || draft.role);
@@ -331,7 +348,7 @@ export default function WaitlistSection() {
                   <div className="mt-6 rounded-2xl bg-canvas p-4">
                     <p className="text-sm text-ink">{w.next[joined.role].body}</p>
                     <Link
-                      href={NEXT_HREF[joined.role]}
+                      href={NEXT_HREF}
                       className="mt-3 inline-flex min-h-[48px] items-center rounded-full bg-brand-orange px-6 font-display font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.98]"
                     >
                       {w.next[joined.role].cta} →

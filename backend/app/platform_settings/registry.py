@@ -79,7 +79,7 @@ SPECS: list[Spec] = [
          "int", 1, 1, 10, "jobs"),
 
     # --- Delivery area (immediately; a placed order keeps the fee it was quoted) ---
-    Spec("delivery_radius_km", "Delivery area", "Furthest we deliver", "Orders to an address further than this from the market are refused. 0 means no limit. Measured in a straight line.",
+    Spec("delivery_radius_km", "Delivery area", "Furthest we deliver", "Orders to an address further than this from the market are refused. 0 means no limit. Measured along the roads (Google), or in a straight line if Google can't be reached.",
          "int", 30, 0, 500, "km"),
     Spec("delivery_included_km", "Delivery area", "Distance covered by the delivery fee", "Addresses within this distance of the market pay just the delivery fee.",
          "int", 5, 0, 100, "km"),

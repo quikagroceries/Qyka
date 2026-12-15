@@ -38,6 +38,9 @@ from app.payments.routes import router as payments_router
 from app.kyc.routes import router as kyc_router
 from app.ratings.routes import router as ratings_router
 from app.riders.routes import router as riders_router
+from app.tracking.routes import router as tracking_router
+from app.stalls.routes import admin_router as stalls_admin_router, hub_router as stalls_hub_router
+from app.stalls.price_routes import staff_router as stall_prices_router, vendor_router
 from app.wallet.routes import router as wallet_router
 
 
@@ -202,6 +205,11 @@ app.include_router(hubs_router, prefix="/hubs", tags=["hubs"])
 app.include_router(content_router, prefix="/content", tags=["content"])
 app.include_router(investors_router, prefix="/investors", tags=["investors"])
 app.include_router(riders_router, prefix="/riders", tags=["riders"])
+app.include_router(tracking_router, prefix="/orders", tags=["tracking"])
+app.include_router(stalls_hub_router, prefix="/hubs", tags=["stalls"])
+app.include_router(stalls_admin_router, prefix="/admin/stalls", tags=["admin"])
+app.include_router(vendor_router, prefix="/vendor", tags=["vendors"])
+app.include_router(stall_prices_router, prefix="/stall-prices", tags=["vendors"])
 app.include_router(calls_router, prefix="/calls", tags=["calls"])
 app.include_router(payouts_router, prefix="/payouts", tags=["payouts"])
 app.include_router(payouts_admin_router, prefix="/admin/payouts", tags=["admin"])

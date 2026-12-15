@@ -77,8 +77,35 @@ function AdminRiders() {
     }
   }
 
+  async function changeMarket(rider, marketId: string) {
+    setError(""); setBusyId(rider.id);
+    try {
+      await api.setRiderMarket(rider.id, marketId || null);
+      await refresh();
+    } catch (e) {
+      setError("Could not change this rider's market: " + e.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const marketName = (id) => (id ? markets.find((m) => m.id === id)?.name : null);
-  const coverage = (r) => [r.area, marketName(r.market_id)].filter(Boolean).join(" · ") || "—";
+  // A rider is only told about, and can only claim, ready orders in this market. "Every market" = no limit.
+  const coverage = (r) => (
+    <div className="flex flex-col gap-1">
+      <select
+        value={r.market_id || ""}
+        onChange={(e) => changeMarket(r, e.target.value)}
+        disabled={busyId === r.id}
+        aria-label={`Market ${r.full_name} covers`}
+        className="min-h-[40px] w-full max-w-[220px] rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink disabled:opacity-60"
+      >
+        <option value="">Every market</option>
+        {markets.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+      </select>
+      {r.area ? <span className="text-xs text-faint">{r.area}</span> : null}
+    </div>
+  );
   const visible = (riders || []).filter((r) =>
     !search || [r.full_name, r.phone, r.area, r.vehicle, marketName(r.market_id)].some((v) => String(v || "").toLowerCase().includes(search))
   );

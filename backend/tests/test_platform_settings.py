@@ -14,6 +14,8 @@ from tests.conftest import make_rider, through_hub
 from tests.test_admin import _login_admin
 from tests.test_admin_audit import _entries, _support
 from tests.test_hub_custody import _paid_order
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 
 async def _owner(client, db_session_factory, email="settings-owner@qyka.com"):
@@ -161,8 +163,8 @@ async def test_vendor_transfer_ceiling_follows_the_setting(client, db_session_fa
     oid, _, agent_h, h, item_ids = await _paid_order(client, db_session_factory, monkeypatch, stop_after_start=True)
     await _set(client, h, "max_transfer_naira", "1000")
     r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992",
-        "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/r.jpg",
+        "seller_id": await stall_for(oid, "9012345678"),
+        "photo_ref": receipt_photo("r"),
         "items": [{"item_id": item_ids[0], "price": "1500.00"}]})
     assert r.status_code == 400 and "1000" in r.text
 

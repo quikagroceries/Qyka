@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -58,6 +59,12 @@ class HubOrderOut(BaseModel):
     hub_received_at: datetime | None
     hub_missing_item_ids: list[uuid.UUID]
     hub_receipt_note: str | None
+    # For the hub's history: when it left with the rider, when the customer confirmed it, and the hub's fee.
+    # `fee_earned` turns true once the customer confirms (the same rule as the Earnings tab).
+    dispatched_at: datetime | None = None
+    delivered_at: datetime | None = None
+    hub_fee: Decimal | None = None
+    fee_earned: bool = False
 
 
 class HandoverIn(BaseModel):

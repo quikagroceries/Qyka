@@ -6,10 +6,9 @@ import type { HubOrder } from '@/lib/types';
 // The hub's orders, from the server: goods agents have dropped, checked in, and waiting for riders. The hub list and each order's page
 // read this one store. There is no push yet, so a screen using it asks again every few seconds.
 
-export type Handover = { id: string; rider: string; at: string };
-type State = { orders: HubOrder[]; handed: Handover[]; hubName: string | null; loaded: boolean; error: string };
+type State = { orders: HubOrder[]; hubName: string | null; loaded: boolean; error: string };
 
-let state: State = { orders: [], handed: [], hubName: null, loaded: false, error: '' };
+let state: State = { orders: [], hubName: null, loaded: false, error: '' };
 const listeners = new Set<() => void>();
 const set = (next: Partial<State>) => {
   state = { ...state, ...next };
@@ -47,14 +46,12 @@ export const hub = {
   },
   /** Hand the bag to the rider, but only if the code they show matches the one the server gave them. Throws the server's message if not. */
   async handOver(id: string, code: string) {
-    const before = state.orders.find((o) => o.id === id);
-    await api.handoverHubOrder(id, code);
-    set({ handed: [{ id, rider: before?.rider_name ?? 'The rider', at: new Date().toISOString() }, ...state.handed] });
+    await api.handoverHubOrder(id, code); // it then shows in History (from the server)
     await hub.refresh();
   },
   /** A different person is signing in, or this one signed out. */
   reset() {
-    set({ orders: [], handed: [], hubName: null, loaded: false, error: '' });
+    set({ orders: [], hubName: null, loaded: false, error: '' });
   },
 };
 

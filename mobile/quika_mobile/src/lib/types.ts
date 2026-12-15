@@ -47,6 +47,9 @@ export type RiderJob = {
   item_count: number;
   ready_at: string | null;
   claimed_at: string | null;
+  // Shown before claiming: the rider's pay for this delivery, and the trip by road (market to the customer's pin).
+  rider_fee?: string | null;
+  distance_km?: number | null;
   // Only filled in for the rider who has claimed the job:
   pickup_code: string | null;
   customer_name: string | null;
@@ -212,4 +215,19 @@ export type Application = {
   market_id: string | null;
   created_at: string;
   note: string | null;
+};
+
+/** The customer's live map of an order out for delivery (GET /orders/{id}/tracking). `live` is false otherwise. */
+export type Tracking = {
+  order_id: string;
+  status: string;
+  live: boolean;
+  refresh_in_s: number;
+  rider_name?: string | null;
+  rider_phone?: string | null;
+  rider?: { latitude: number; longitude: number; heading: number | null; seen_at: string | null; stale: boolean } | null;
+  door?: { latitude: number; longitude: number } | null;
+  market?: { name: string; latitude: number; longitude: number } | null;
+  // From Google with live traffic: the encoded road line from the rider to the door, and when they should arrive.
+  route?: { polyline: string; distance_m: number | null; eta_at: string | null; computed_at: string | null } | null;
 };

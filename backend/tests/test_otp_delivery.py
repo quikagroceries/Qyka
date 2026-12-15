@@ -140,7 +140,10 @@ async def test_email_code_is_sent_through_resend(client, email_provider):
     code = r.json()["dev_otp"]
     assert code in body["subject"] and code in body["text"] and code in body["html"]
     assert "expires in 10 minutes" in body["text"] and "10 minutes" in body["html"]
-    assert "<img" not in body["html"]  # nothing remote to be blocked by a mail client
+    # The logo is built in (base64), so it shows even when remote images are blocked; the hosted copy is only a backup.
+    assert '<img src="data:image/png;base64,' in body["html"]
+    assert body["html"].count("<img") == 1
+    assert f"url('{settings.email_logo_url}')" in body["html"]
 
 
 @pytest.mark.asyncio

@@ -3,14 +3,9 @@ import * as Location from 'expo-location';
 import { clockTime } from '@/lib/format';
 import { pickPhoto } from '@/lib/pickPhoto';
 
-/** A place a photo should be taken at. Coordinates are approximate sample data for the demo. */
+/** A place a photo should be taken at (the market's or the drop-off's point on the map). */
 export type Place = { name: string; latitude: number; longitude: number };
 
-export const PLACES: Record<string, Place> = {
-  'm-1': { name: 'Mile 12 Hub', latitude: 6.6076, longitude: 3.3993 },
-  'm-2': { name: 'Oyingbo Hub', latitude: 6.4797, longitude: 3.3867 },
-  'm-3': { name: 'Ketu Hub', latitude: 6.5919, longitude: 3.3893 },
-};
 
 /** Within this distance of the place counts as "there" (markets are big and GPS drifts indoors). */
 const RADIUS_M = 300;

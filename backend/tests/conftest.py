@@ -100,6 +100,15 @@ def set_clock_utc(monkeypatch, hour: int, minute: int = 0):
 ON_POSTGRES = bool(os.environ.get("TEST_DATABASE_URL"))
 
 
+@pytest.fixture(autouse=True)
+def _no_real_google_key(monkeypatch):
+    """Tests use the built-in stand-in for Google (places, roads), never the real service, even when the
+    developer's .env has a real key. A test of the real path sets one itself."""
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "google_maps_api_key", "")
+
+
 @pytest_asyncio.fixture
 async def _engine():
     """SQLite in memory by default (fast). Set TEST_DATABASE_URL to a throwaway
@@ -127,7 +136,39 @@ async def _engine():
 @pytest_asyncio.fixture
 async def db_session_factory(_engine):
     """Exposes a session factory so tests can seed/inspect the DB directly."""
-    return async_sessionmaker(_engine, expire_on_commit=False)
+    factory = async_sessionmaker(_engine, expire_on_commit=False)
+    # Kept on the app for stall_for: pytest loads this file under a different module name from the one
+    # tests import it by, so a global here wouldn't be the same one they see.
+    app.state.test_sessions = factory
+    app.state.test_receipts = {}  # receipt_photo's named photos, fresh for each test
+    return factory
+
+
+async def stall_for(order_id, account_number="9012345678", bank_code="999992") -> str:
+    """A confirmed stall in the order's market that pays `account_number`, for tests whose subject is paying
+    vendors, not registering stalls (agents can only pay a confirmed stall: jit.service.pay_vendor). The same
+    account in the same market gives the same stall."""
+    import uuid as _uuid
+
+    from sqlalchemy import select
+
+    from app.jit.models import Seller, StallStatus
+    from app.orders.models import Order
+
+    async with app.state.test_sessions() as s:
+        market_id = (await s.execute(select(Order.market_id).where(Order.id == _uuid.UUID(str(order_id))))).scalar_one()
+        stall = (await s.execute(select(Seller).where(
+            Seller.market_id == market_id, Seller.account_number == account_number,
+        ))).scalars().first()
+        if stall is None:
+            stall = Seller(
+                market_id=market_id, name=f"Stall {account_number[-4:]}", account_number=account_number,
+                bank_code=bank_code, account_name=f"TEST ACCOUNT {account_number[-4:]}",
+                status=StallStatus.CONFIRMED,
+            )
+            s.add(stall)
+            await s.commit()
+        return str(stall.id)
 
 
 @pytest_asyncio.fixture
@@ -259,3 +300,30 @@ async def deliver_order(db_session_factory, order_id):
         o.status = OrderStatus.CLOSED
         o.delivered_at = datetime.now(timezone.utc)
         await s.commit()
+
+
+def stall_photo(age_s: int = 0) -> str:
+    """A stall photo link as Cloudinary gives it, uploaded `age_s` seconds ago (the "/v<time>/" part), with its
+    own name, so each new stall in a test has a fresh, unused photo (markets.service._check_stall_photo)."""
+    import time
+    import uuid as _uuid
+
+    from app.core.config import settings
+
+    return (f"https://res.cloudinary.com/{settings.cloudinary_cloud_name}/image/upload/"
+            f"v{int(time.time()) - age_s}/stalls/{_uuid.uuid4().hex}.jpg")
+
+
+def receipt_photo(name: str | None = None) -> str:
+    """A purchase photo link as Cloudinary gives it, uploaded just now (jit/photos.py refuses one from before the
+    order, or one already used as another payment's receipt). Each call is a new photo; ask by `name` to get the
+    same link again within a test (to compare it later)."""
+    import uuid as _uuid
+
+    cache = app.state.test_receipts
+    if name is None or name not in cache:
+        url = stall_photo().replace("/stalls/", "/receipts/")
+        if name is None:
+            return url
+        cache[name] = url
+    return cache[name]

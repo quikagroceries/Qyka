@@ -43,3 +43,16 @@ async def send(
         await delivery.send_off_app(user, kind, message)
 
     return note
+
+
+async def notify_admins(db: AsyncSession, *, kind: str, message: str, order_id: uuid.UUID | None = None) -> int:
+    """The same notification to every active admin (in the app, and pushed to their phone). Returns how many."""
+    from app.auth.models import RoleGrant
+    from app.core.enums import GrantStatus, UserRole
+
+    admin_ids = (await db.execute(
+        select(RoleGrant.user_id).where(RoleGrant.role == UserRole.ADMIN, RoleGrant.status == GrantStatus.ACTIVE)
+    )).scalars().all()
+    for admin_id in set(admin_ids):
+        await send(db, user_id=admin_id, kind=kind, message=message, order_id=order_id)
+    return len(set(admin_ids))

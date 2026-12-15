@@ -40,6 +40,7 @@ async def test_pool_is_per_market_and_hides_customer_details(client, db_session_
 
     [job] = (await client.get("/riders/jobs", headers=here)).json()
     assert job["id"] == oid and job["hub_name"] == "Test Hub" and job["item_count"] == 2
+    assert float(job["rider_fee"]) > 0          # the pay is shown before claiming
     for hidden in ("pickup_code", "customer_name", "customer_phone", "delivery_address"):
         assert job[hidden] is None, hidden
     assert (await client.get("/riders/jobs", headers=elsewhere)).json() == []
@@ -163,3 +164,53 @@ async def test_suspended_or_unlinked_riders_cannot_work(client, db_session_facto
         await s.commit()
     assert (await client.get("/riders/jobs", headers=ghost)).status_code == 403
     assert (await client.get("/riders/jobs", headers=agent_h)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_moves_a_rider_to_the_orders_market(client, db_session_factory, monkeypatch):
+    """A rider in another market can't see a ready order until an admin moves them to its market (or to every market)."""
+    from app.markets.models import Market
+
+    oid, market_id, _, admin_h, _ = await _ready_order(client, db_session_factory, monkeypatch)
+    async with db_session_factory() as s:   # the order's market id is made up in these tests: give it a real row
+        s.add(Market(id=market_id, name="Wuse Market", city="Abuja", state="FCT"))
+        await s.commit()
+    rider_h = await make_rider(client, db_session_factory, uuid.uuid4(), phone="+2348066600009")
+    assert (await client.get("/riders/jobs", headers=rider_h)).json() == []
+
+    roster = (await client.get("/admin/riders", headers=admin_h)).json()
+    rider_id = next(r["id"] for r in roster if r["phone"] == "+2348066600009")
+
+    r = await client.put(f"/admin/riders/{rider_id}/market", json={"market_id": str(market_id)}, headers=admin_h)
+    assert r.status_code == 200, r.text
+    assert r.json()["market_id"] == str(market_id)
+    assert [j["id"] for j in (await client.get("/riders/jobs", headers=rider_h)).json()] == [oid]
+
+    r = await client.put(f"/admin/riders/{rider_id}/market", json={"market_id": None}, headers=admin_h)
+    assert r.status_code == 200 and r.json()["market_id"] is None
+    assert len((await client.get("/riders/jobs", headers=rider_h)).json()) == 1
+
+    bad = await client.put(f"/admin/riders/{rider_id}/market", json={"market_id": str(uuid.uuid4())}, headers=admin_h)
+    assert bad.status_code == 404
+    assert (await client.put(f"/admin/riders/{rider_id}/market", json={"market_id": None}, headers=rider_h)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_handed_over_orders_move_to_the_hubs_history(client, db_session_factory, monkeypatch):
+    """Once handed to a rider an order leaves the hub's live list and shows in its history (with the rider and the
+    fee, not yet earned), which the shopkeeper can still open. History is kept on the server, per hub."""
+    oid, market_id, _, _, hub_h = await _ready_order(client, db_session_factory, monkeypatch)
+    rider = await make_rider(client, db_session_factory, market_id, phone="+2348066600001")
+    assert (await client.get("/hubs/orders/history", headers=hub_h)).json() == []
+
+    code = (await client.post(f"/riders/jobs/{oid}/claim", headers=rider)).json()["pickup_code"]
+    assert (await client.post(f"/hubs/orders/{oid}/handover", headers=hub_h, json={"code": code})).status_code == 200
+
+    assert (await client.get("/hubs/orders", headers=hub_h)).json() == []
+    [row] = (await client.get("/hubs/orders/history", headers=hub_h)).json()
+    assert row["id"] == oid and row["status"] == "out_for_delivery" and "rider_name" in row
+    assert row["dispatched_at"] and row["delivered_at"] is None and row["fee_earned"] is False
+    assert (await client.get(f"/hubs/orders/{oid}", headers=hub_h)).json()["status"] == "out_for_delivery"
+
+    other_hub, _ = await make_hub(client, db_session_factory, uuid.uuid4(), phone="+2348066600077")
+    assert (await client.get("/hubs/orders/history", headers=other_hub)).json() == []

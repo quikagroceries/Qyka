@@ -106,7 +106,11 @@ def test_each_unsafe_setting_stops_production_from_starting(override, complaint)
     assert complaint in str(e.value)
 
 
-def test_a_misconfigured_production_lists_every_problem_at_once():
+def test_a_misconfigured_production_lists_every_problem_at_once(monkeypatch):
+    # Real keys in the developer's .env (which Docker passes in as environment variables) mustn't hide a problem.
+    for name in ("JWT_SECRET", "DATABASE_URL", "ALLOWED_ORIGINS", "DEBUG", "KYC_ENCRYPTION_KEY", "CLOUDINARY_API_KEY",
+                 "CLOUDINARY_API_SECRET", "PAYSTACK_SECRET_KEY", "SMS_API_KEY", "EMAIL_API_KEY", "DOCS_ENABLED"):
+        monkeypatch.delenv(name, raising=False)
     with pytest.raises(RuntimeError) as e:
         Settings(environment="production", _env_file=None)
     text = str(e.value)

@@ -13,6 +13,8 @@ PHONE_AGENT = "+2348020000002"
 
 
 from tests.conftest import set_role
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 
 async def _login(client, phone):
@@ -145,7 +147,7 @@ async def test_customer_notified_when_shopping_done(client, db_session_factory, 
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": items[0]["id"], "price": "500.00"}]})
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
 
@@ -207,7 +209,7 @@ async def test_agent_freed_after_shopping(client, db_session_factory, monkeypatc
     r = await client.get(f"/orders/{oid}", headers=admin_h)
     item_id = r.json()["items"][0]["id"]
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": item_id, "price": "500.00"}]})
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
 

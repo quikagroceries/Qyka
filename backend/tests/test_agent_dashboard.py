@@ -7,6 +7,8 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import select
 from tests.conftest import pay_deposit
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 PHONE_CUST = "+2348050000001"
 PHONE_AGENT = "+2348050000002"
@@ -170,7 +172,7 @@ async def test_agent_earnings_reflect_paid_orders_with_correct_share(client, db_
     r = await client.get(f"/orders/{oid}", headers=agent_h)
     item_id = r.json()["items"][0]["id"]
     r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": item_id, "price": "500.00"}]})
     assert r.status_code == 200, r.text
     r = await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)

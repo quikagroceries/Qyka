@@ -80,6 +80,11 @@ class RiderStatusIn(BaseModel):
     status: RiderStatus
 
 
+class RiderMarketIn(BaseModel):
+    # None = not tied to a market: the rider is told about, and can claim, ready orders in every market.
+    market_id: uuid.UUID | None
+
+
 class WalletAdjustIn(BaseModel):
     direction: str = Field(..., pattern="^(credit|debit)$")
     amount: Decimal = Field(..., gt=0)

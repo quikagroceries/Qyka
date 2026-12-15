@@ -21,6 +21,7 @@ import { coverImageForMarket } from "@/lib/markets";
 import { summarizeOrderStatus } from "@/lib/orderStatus";
 import { usePolling } from "@/lib/usePolling";
 import ActivityTimeline from "@/components/admin/activity/ActivityTimeline";
+import OrderPurchases from "@/components/admin/OrderPurchases";
 import OrderChat from "@/components/admin/activity/OrderChat";
 import RouteTrail from "@/components/admin/activity/RouteTrail";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -318,6 +319,8 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
             agents={agents}
             onDone={() => { refresh(); onAssigned?.(); }}
           />
+
+          <OrderPurchases orderId={orderId} />
 
           <ActivityTimeline orderId={orderId} title="What happened" description="Every step of this order and who took it, newest first." />
           {isOwnerOrAbove(me) && <OrderChat orderId={orderId} />}

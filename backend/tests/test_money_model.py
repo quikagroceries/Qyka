@@ -13,6 +13,8 @@ PHONE_AGENT = "+2348020000002"
 
 
 from tests.conftest import set_role
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 
 async def _login(client, phone):
@@ -196,7 +198,7 @@ async def test_overtime_shopping_raises_fee_and_agent_share(client, db_session_f
         await s.commit()
 
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": item_id, "price": "500.00"}]})
     r = await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
     assert r.status_code == 200, r.text
@@ -404,7 +406,7 @@ async def test_lapsed_balance_payment_forfeits_deposit(client, db_session_factor
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     item_id = r.json()["items"][0]["id"]
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": item_id, "price": "78000.00"}]})
     r = await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
     assert r.status_code == 200, r.text
@@ -467,7 +469,7 @@ async def test_partial_shortfall_credits_wallet(client, db_session_factory, monk
 
     # Only ONE cheap item was actually available
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": items[0]["id"], "price": "2000.00"}]})
     r = await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
     final = r.json()
@@ -504,7 +506,7 @@ async def test_bargained_list_shows_real_prices(client, db_session_factory, monk
 
     # agent bargained pepper down to 450; second item unavailable
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": items[0]["id"], "price": "450.00"}]})
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
 
@@ -549,7 +551,7 @@ async def test_pay_from_wallet(client, db_session_factory, monkeypatch):
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": items[0]["id"], "price": "1500.00"}]})
     r = await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
     grand = Decimal(r.json()["grand_total"])  # 1500 + 112.50 + 1500 = 3112.50
@@ -584,7 +586,7 @@ async def test_wallet_insufficient_balance_rejected(client, db_session_factory, 
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg",
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": items[0]["id"], "price": "1500.00"}]})
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
 

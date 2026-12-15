@@ -8,6 +8,8 @@ import pytest_asyncio
 from app.core.config import settings
 from app.core.media import is_our_cloudinary_url
 from tests.test_jit import _order_shopping, _setup
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 # conftest pins the server's cloud to y0vuqbu5, whatever a developer's .env says.
 OURS = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/r1.jpg"
@@ -41,21 +43,23 @@ async def shopping_order(client, db_session_factory, monkeypatch):
     return admin_h, agent_h, oid, items
 
 
-def _pay(item_id, photo_ref):
-    return {"account_number": "9012345678", "bank_code": "999992", "photo_ref": photo_ref,
+def _pay(item_id, photo_ref, seller_id):
+    return {"seller_id": seller_id, "photo_ref": photo_ref,
             "items": [{"item_id": item_id, "price": "1000.00"}]}
 
 
 @pytest.mark.asyncio
 async def test_purchase_receipt_photos(client, shopping_order):
     admin_h, agent_h, oid, items = shopping_order
+    # A receipt must be a photo taken during this order (jit/photos.py), unlike the other images here.
+    ours = receipt_photo("r1")
     for url in BAD[:4]:
-        r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json=_pay(items[0]["id"], url))
+        r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json=_pay(items[0]["id"], url, await stall_for(oid)))
         assert r.status_code == 422 and "uploaded through Qyka" in r.text, url
 
-    r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json=_pay(items[0]["id"], OURS))
+    r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json=_pay(items[0]["id"], ours, await stall_for(oid)))
     assert r.status_code == 200, r.text
-    assert r.json()["photo_ref"] == OURS
+    assert r.json()["photo_ref"] == ours
     transfer_id = r.json()["id"]
 
     # Attaching / replacing the photo afterwards: same rule.
@@ -63,7 +67,7 @@ async def test_purchase_receipt_photos(client, shopping_order):
         r = await client.post(f"/jit/orders/{oid}/purchases/{transfer_id}/photo", headers=agent_h, json={"photo_ref": url})
         assert r.status_code == 422, url
     r = await client.post(f"/jit/orders/{oid}/purchases/{transfer_id}/photo", headers=agent_h,
-                          json={"photo_ref": OURS.replace("r1", "r2")})
+                          json={"photo_ref": ours.replace("r1", "r2")})
     assert r.status_code == 200, r.text
 
 

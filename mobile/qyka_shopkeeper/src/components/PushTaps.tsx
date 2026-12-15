@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { notificationStore } from '@/lib/notifications';
@@ -31,7 +31,9 @@ export default function PushTaps() {
       const data = content.data ?? {};
       if (typeof data.notification_id === 'string') void notificationStore.markRead(data.notification_id);
       const orderId = typeof data.order_id === 'string' ? data.order_id : null;
-    router.push(orderId ? `/shopkeeper/orders/${orderId}` : '/notifications');
+      // A new stall to confirm opens the Stalls tab, where it's waiting at the top.
+      if (data.kind === 'stall_review') return router.push('/shopkeeper/stalls' as Href); // the (tabs)/stalls tab
+      router.push(orderId ? `/shopkeeper/orders/${orderId}` : '/notifications');
     };
     const last = N.getLastNotificationResponse();
     if (last) open(last);

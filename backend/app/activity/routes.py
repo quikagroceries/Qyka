@@ -20,6 +20,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.activity.models import ActivityEvent, LocationPing
+from app.tracking import service as tracking
 import app.activity.recorder  # noqa: F401  (registers the save hook that writes the log; the API and worker both import this module)
 from app.admin.guards import AuditedRoute, require_admin
 from app.auth.models import User
@@ -45,6 +46,8 @@ class LocationIn(BaseModel):
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
     accuracy: float | None = Field(default=None, ge=0, le=100_000)
+    # Which way they're moving (0-360, north = 0), for the arrow on the customer's map. Optional.
+    heading: float | None = Field(default=None, ge=0, le=360)
 
 
 @router.post("/location", status_code=204)
@@ -60,6 +63,11 @@ async def report_location(
         job = (await db.execute(
             select(Order.id).where(Order.rider_id == user.id, Order.status.in_(_RIDER_LIVE)).limit(1)
         )).scalar_one_or_none()
+        # Out for delivery: every position goes on the order straight away, for the customer's live map
+        # (tracking/service.py). The history below is still kept only about once a minute.
+        if job is not None:
+            await tracking.record_position(db, order_id=job, latitude=body.latitude, longitude=body.longitude,
+                                           heading=body.heading)
     else:
         job = (await db.execute(
             select(Order.id).where(Order.agent_id == user.id, Order.status.in_(_AGENT_LIVE)).order_by(Order.created_at.desc()).limit(1)

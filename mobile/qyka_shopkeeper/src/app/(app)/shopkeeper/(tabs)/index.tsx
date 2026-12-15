@@ -10,7 +10,7 @@ import StatTiles from '@/components/StatTiles';
 import { useTabBarClearance } from '@/components/FloatingTabBar';
 import { Text } from '@/components/Text';
 import { Button, Float, SafeAreaView } from '@/components/ui';
-import { ago, clockTime, shortId } from '@/lib/format';
+import { ago, shortId } from '@/lib/format';
 import { hub, useHub } from '@/lib/hubStore';
 import type { HubOrder } from '@/lib/types';
 
@@ -60,7 +60,7 @@ function OrderCard({ order, lane, index, onOpen }: { order: HubOrder; lane: (typ
 export default function HubHome() {
   const tabClearance = useTabBarClearance();
   const router = useRouter();
-  const { orders, handed, hubName, loaded, error } = useHub();
+  const { orders, hubName, loaded, error } = useHub();
   // Tap a tile to show only that lane (tap it again for all); tap a lane's heading to fold it away.
   const [only, setOnly] = useState<string | null>(null);
   const [folded, setFolded] = useState<string[]>([]);
@@ -175,28 +175,6 @@ export default function HubHome() {
           );
         })}
 
-        {handed.length > 0 && !only ? (
-          <View className="gap-3">
-            <View className="gap-0.5">
-              <Text className="text-lg font-extrabold tracking-tight text-ink">Handed over</Text>
-              <Text className="text-sm text-muted">Out for delivery. Your fee lands once each customer confirms.</Text>
-            </View>
-            <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
-              {handed.map((h, i) => (
-                <View key={h.id} className={'flex-row items-center gap-3 px-4 py-3.5 ' + (i > 0 ? 'border-t border-dashed border-line-strong' : '')}>
-                  <View className="h-10 w-10 items-center justify-center rounded-2xl bg-brand-green/15">
-                    <Text className="text-base font-extrabold text-brand-army">✓</Text>
-                  </View>
-                  <View className="flex-1">
-                    <Text className="text-base font-bold text-ink">#{shortId(h.id)}</Text>
-                    <Text className="text-xs text-muted">To {h.rider}</Text>
-                  </View>
-                  <Text className="text-xs font-semibold text-muted">{clockTime(h.at)}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

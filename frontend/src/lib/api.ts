@@ -93,6 +93,14 @@ async function request(path: string, { method = "GET", body, silent = false }: {
 }
 
 export const api = {
+  // Market vendors: their stalls (by the phone number on the stall) and the prices at each.
+  getMyStalls: () => request("/vendor/stalls"),
+  addStallPrice: (stallId: string, body: { item: string; unit: string | null; price: string }) =>
+    request(`/vendor/stalls/${stallId}/prices`, { method: "POST", body }),
+  updateStallPrice: (stallId: string, priceId: string, body: { item?: string; unit?: string | null; price?: string }) =>
+    request(`/vendor/stalls/${stallId}/prices/${priceId}`, { method: "PATCH", body }),
+  removeStallPrice: (stallId: string, priceId: string) =>
+    request(`/vendor/stalls/${stallId}/prices/${priceId}`, { method: "DELETE" }),
   // `identifier` is a phone number OR an email — the backend tells them apart.
   // `channel` ("sms" | "voice" | "email") only matters for a phone
   // identifier; an email identifier always delivers by email regardless.

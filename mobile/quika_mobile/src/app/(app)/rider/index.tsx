@@ -15,7 +15,7 @@ import type { ProofPhoto } from '@/lib/proof';
 import { rider, useRider } from '@/lib/riderStore';
 import type { RiderJob } from '@/lib/types';
 import { useDaylightWhileMounted } from '@/lib/theme';
-import { useJobLocation } from '@/lib/jobLocation';
+import { useDeliveryLocation, useJobLocation } from '@/lib/jobLocation';
 
 // A rider does one job at a time (the backend enforces it), so this screen is
 // either "the one job you're on" or "the pool you can take from". The job moves
@@ -27,10 +27,13 @@ const routeArt = require('../../../../assets/illustrations/delivery-map-route.we
 const hubArt = require('../../../../assets/illustrations/map-pin-storefront.webp');
 const customerArt = require('../../../../assets/illustrations/person-shopping-list.webp');
 
+// Google Maps' directions link: it opens with the route from where the rider is already planned (one tap to Start).
 const mapsUrl = (j: RiderJob) =>
-  j.dropoff_latitude != null && j.dropoff_longitude != null
-    ? `https://www.google.com/maps/search/?api=1&query=${j.dropoff_latitude},${j.dropoff_longitude}`
-    : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.delivery_address || '')}`;
+  `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${
+    j.dropoff_latitude != null && j.dropoff_longitude != null
+      ? `${j.dropoff_latitude},${j.dropoff_longitude}`
+      : encodeURIComponent(j.delivery_address || '')
+  }`;
 
 const items = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
 
@@ -168,7 +171,22 @@ function PoolCard({ job, index, busy, onClaim }: { job: RiderJob; index: number;
           </Text>
         </View>
       </View>
-      <Button label="Claim this job" busy={busy} onPress={onClaim} />
+      {/* What they'd earn and how far it is, before they commit. */}
+      {job.rider_fee ? (
+        <View className="flex-row items-center justify-between rounded-2xl bg-brand-green/10 px-4 py-3">
+          <View>
+            <Text className="text-xs font-semibold text-muted">You earn</Text>
+            <Text className="text-2xl font-extrabold tracking-tight text-ink">{naira(job.rider_fee)}</Text>
+          </View>
+          {job.distance_km != null ? (
+            <View className="items-end">
+              <Text className="text-xs font-semibold text-muted">Trip</Text>
+              <Text className="text-base font-bold text-ink">about {job.distance_km} km</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      <Button label={job.rider_fee ? `Claim for ${naira(job.rider_fee)}` : 'Claim this job'} busy={busy} onPress={onClaim} />
     </Animated.View>
   );
 }
@@ -191,8 +209,11 @@ export default function Jobs() {
   const jobId = job?.id ?? null;
   // On a live job the rider reads the phone outdoors: adaptive mode keeps the clear daytime look until it's delivered.
   useDaylightWhileMounted(!!job);
-  // And where they are, about once a minute, until it's delivered (never without a job).
-  useJobLocation(!!job);
+  // Where they are: out delivering (not yet handed over), every few seconds and in the background too, for the
+  // customer's live map; before that (claimed, at the hub), about once a minute while the app is open. Never without a job.
+  const onTheRoad = delivering && !handedOver;
+  useJobLocation(!!job && !onTheRoad);
+  useDeliveryLocation(onTheRoad);
   const [photosFor, setPhotosFor] = useState<string | null>(jobId);
   if (photosFor !== jobId) {
     setPhotosFor(jobId);

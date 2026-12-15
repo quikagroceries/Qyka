@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
@@ -9,17 +10,19 @@ import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import GoodsPhotos from '@/components/GoodsPhotos';
+import MarketMap from '@/components/agent/MarketMap';
 import { look } from '@/components/customer/orderLook';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import OrderIdChip from '@/components/OrderIdChip';
 import { Button, Card, Field, Float, ItemArt, SafeAreaView, StatusBadge } from '@/components/ui';
 import { errMsg, naira } from '@/lib/format';
 import { NOT_HERE_REASONS, timeLeft, useNow } from '@/lib/notHere';
-import { api, type Hub, type Vendor } from '@/lib/api';
+import { api, type AgentStall, type Hub, type StallMatch } from '@/lib/api';
 import { useMarkets } from '@/lib/catalog';
 import { agentOrderStore, useAgentOrder, useAgentOrderState, useAgentOrderSync } from '@/lib/orderStore';
-import type { Place, ProofPhoto } from '@/lib/proof';
+import { photoLocation, type Place, type ProofPhoto } from '@/lib/proof';
 import type { AgentOrder, OrderItem, Purchase } from '@/lib/types';
+import { VENDOR_PAGE } from '@/lib/site';
 import { useDaylightWhileMounted } from '@/lib/theme';
 import { useJobLocation } from '@/lib/jobLocation';
 
@@ -288,6 +291,24 @@ function ItemRow({
   );
 }
 
+/** Where the phone is, for registering a stall. A clear error if location is off or unavailable. */
+async function stallLocation(): Promise<{ latitude: number; longitude: number; accuracy_m: number; location_mocked: boolean }> {
+  const perm = await Location.requestForegroundPermissionsAsync();
+  if (!perm.granted) throw new Error('Allow location for Qyka to add a stall. It checks that you are inside the market.');
+  const fix = await Promise.race([
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+    new Promise<null>((r) => setTimeout(() => r(null), 15000)),
+  ]).catch(() => null);
+  if (!fix) throw new Error("Couldn't get your location. Turn on location (GPS), move to a more open spot and try again.");
+  return {
+    latitude: fix.coords.latitude,
+    longitude: fix.coords.longitude,
+    accuracy_m: Math.round(fix.coords.accuracy ?? 100),
+    // Android says when a location-changing app is supplying it; the server refuses those and tells admins.
+    location_mocked: fix.mocked === true,
+  };
+}
+
 export default function AgentOrderScreen() {
   // Shopping in the market, in daylight: adaptive mode keeps the clear daytime look while this order is open.
   useDaylightWhileMounted();
@@ -301,11 +322,12 @@ export default function AgentOrderScreen() {
 
   // Pay-a-stall form
   const [selected, setSelected] = useState<string[]>([]);
+  // Registering a stall: the owner's payout account (the only one the stall can ever be paid to).
   const [account, setAccount] = useState('');
   const [bankCode, setBankCode] = useState('');
   // Ticks so a waiting item's "8 min left" stays current.
   const now = useNow();
-  // The stall owner's name from their bank, looked up once the number and bank are both in. Pay waits for it.
+  // The stall owner's name from their bank, looked up once the number and bank are both in. Saving waits for it.
   const lookupKey = account.length === 10 && bankCode ? `${account}|${bankCode}` : '';
   const [lookup, setLookup] = useState<{ key: string; name?: string; error?: string }>({ key: '' });
   useEffect(() => {
@@ -330,12 +352,25 @@ export default function AgentOrderScreen() {
   const [triedPay, setTriedPay] = useState(false);
   // True when the server refused a price above what the customer approved: the agent can ask them to approve more.
   const [needsApproval, setNeedsApproval] = useState(false);
-  // The stalls in this market, and registering one that isn't listed.
-  const [vendors, setVendors] = useState<Vendor[]>([]);
+  // The stalls in this market (with whether each can be paid yet), and registering one that isn't listed.
+  const [vendors, setVendors] = useState<AgentStall[]>([]);
   const [vendorId, setVendorId] = useState<string | null>(null);
   const [addingStall, setAddingStall] = useState(false);
   const [stallName, setStallName] = useState('');
   const [stallDesc, setStallDesc] = useState('');
+  const [stallPhone, setStallPhone] = useState('');
+  // "Who sells it?": searching the market's stalls by their prices and by what agents bought there.
+  const [query, setQuery] = useState('');
+  const [matches, setMatches] = useState<StallMatch[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  // The shopping list, or the market as a map (swapped in place: see components/agent/MarketMap).
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [edges, setEdges] = useState<{ latitude: number; longitude: number }[][]>([]);
+  const [focusId, setFocusId] = useState<string | null>(null);
+  // A live photo of the stall (camera only), sent to the hub with the registration.
+  const [stallPhotos, setStallPhotos] = useState<ProofPhoto[]>([]);
+  const [triedStall, setTriedStall] = useState(false);
   const [stallNotice, setStallNotice] = useState('');
   const [purchases, setPurchases] = useState<(Purchase & { status: string })[]>([]);
   const [viewingUri, setViewingUri] = useState<string | null>(null);
@@ -347,14 +382,28 @@ export default function AgentOrderScreen() {
   // Where the agent is, about once a minute, from accepting the order until it's dropped at the hub.
   useJobLocation(!!status && ['agent_assigned', 'shopping', 'awaiting_payment', 'paid'].includes(status));
   const marketId = found?.market_id;
+  // The market's shape is only fetched the first time the map is opened (it rarely changes).
+  const wantsMap = view === 'map';
+  useEffect(() => {
+    if (!wantsMap || !marketId || edges.length) return;
+    api.getMarketEdges(marketId).then(setEdges).catch(() => undefined);
+  }, [wantsMap, marketId, edges.length]);
+  // Only a confirmed stall can be paid (to the account kept on it); ones the hub hasn't confirmed yet are shown as waiting.
+  const payable = vendors.filter((v) => v.status === 'confirmed');
+  const waiting = vendors.filter((v) => v.status === 'pending');
+  const payStall = payable.find((v) => v.id === vendorId) ?? null;
   const boughtCount = found ? found.items.filter((it) => it.confirmed_price != null).length : 0;
 
+  // Reloaded every 20 s while shopping, so a stall the hub has just confirmed becomes payable without leaving the screen.
   useEffect(() => {
     if (!marketId || status !== 'shopping') return;
     let alive = true;
-    api.getVendors(marketId).then((v) => alive && setVendors(v)).catch(() => undefined);
+    const load = () => api.getAgentStalls(marketId).then((v) => alive && setVendors(v)).catch(() => undefined);
+    void load();
+    const t = setInterval(load, 20_000);
     return () => {
       alive = false;
+      clearInterval(t);
     };
   }, [marketId, status]);
 
@@ -423,26 +472,21 @@ export default function AgentOrderScreen() {
     setProblem('');
     setNotice('');
     setNeedsApproval(false);
-    const acct = account.replace(/\D/g, '');
-    if (acct.length !== 10) return setProblem("Enter the stall owner's 10-digit account number.");
-    if (!bankCode.trim()) return setProblem('Choose the stall owner’s bank.');
-    if (!owner?.name) return setProblem(owner?.error ?? "Wait for the account name to show, and check it's the stall owner.");
+    if (!payStall) return setProblem('Choose the stall you bought from. Only a stall the hub has confirmed can be paid.');
     if (selectedItems.some((it) => !(Number(prices[it.id]) > 0))) return setProblem('Enter the price you paid for each item.');
     if (photos.length === 0) return setTriedPay(true);
     setBusy(true);
     try {
       const receipt = await api.uploadImage(photos[0].uri);
       await api.payVendor(order.id, {
-        account_number: acct,
-        bank_code: bankCode.trim(),
+        seller_id: payStall.id,
         items: selectedItems.map((it) => ({ item_id: it.id, price: Number(prices[it.id]).toFixed(2) })),
-        ...(vendorId ? { seller_id: vendorId } : {}),
         photo_ref: receipt,
+        // Where the photo was taken: the server checks it against the market and flags it if need be (never blocking).
+        photo_location: photoLocation(photos[0]),
       });
       await agentOrderStore.load(order.id);
       setSelected([]);
-      setAccount('');
-      setBankCode('');
       setPrices({});
       setPhotos([]);
       setTriedPay(false);
@@ -465,17 +509,57 @@ export default function AgentOrderScreen() {
       setNotice('Asked the customer to approve. You can pay once they do.');
     });
 
-  // Registers a stall that isn't listed. It is live straight away, and selected for the next payment.
-  const saveStall = () =>
-    act(async () => {
-      const v = await api.createVendor(order.market_id, { name: stallName.trim(), ...(stallDesc.trim() ? { stall_description: stallDesc.trim() } : {}) });
+  // Registers a stall that isn't listed, with the owner's payout account and where the phone is (the server only
+  // accepts it from inside the market). It goes to the hub to confirm; it can be paid once it's confirmed.
+  const closeStallForm = () => {
+    setAddingStall(false);
+    setStallName('');
+    setStallDesc('');
+    setAccount('');
+    setBankCode('');
+    setStallPhotos([]);
+    setTriedStall(false);
+    setStallPhone('');
+  };
+  const searchFor = async (text: string) => {
+    const q = text.trim();
+    setQuery(q);
+    if (!q) return;
+    setSearching(true);
+    setSearchError('');
+    try {
+      setMatches(await api.searchStalls(order.market_id, q));
+    } catch (e) {
+      setSearchError(errMsg(e));
+      setMatches(null);
+    } finally {
+      setSearching(false);
+    }
+  };
+  const saveStall = () => {
+    if (!owner?.name) return setProblem(owner?.error ?? "Wait for the account name to show, and check it's the stall owner.");
+    if (stallPhotos.length === 0) return setTriedStall(true);
+    return act(async () => {
+      const here = await stallLocation();
+      const photo = await api.uploadImage(stallPhotos[0].uri);
+      const v = await api.createVendor(order.market_id, {
+        name: stallName.trim(),
+        ...(stallDesc.trim() ? { stall_description: stallDesc.trim() } : {}),
+        ...here,
+        account_number: account,
+        bank_code: bankCode.trim(),
+        photo_ref: photo,
+        phone: stallPhone,
+      });
       setVendors((cur) => [...cur, v]);
-      setVendorId(v.id);
-      setStallNotice(`${v.name} added. It's selected for your next payment.`);
-      setAddingStall(false);
-      setStallName('');
-      setStallDesc('');
+      setStallNotice(
+        v.location_check === 'outside' || v.location_check === 'vague'
+          ? `${v.name} was sent to an admin to check, because ${v.location_check === 'outside' ? "your location looked outside the market's edges" : 'your GPS was too rough'}. You can pay it once it's confirmed.`
+          : `${v.name} was sent to the hub to confirm. You can pay it once it's confirmed.`,
+      );
+      closeStallForm();
     });
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
@@ -580,23 +664,124 @@ export default function AgentOrderScreen() {
         ) : null}
 
         {isShopping ? (
+          <View className="flex-row rounded-full bg-surface p-1 ios:shadow-sm" accessibilityRole="tablist">
+            {(['list', 'map'] as const).map((v) => (
+              <Pressable
+                key={v}
+                onPress={() => setView(v)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: view === v }}
+                className={'flex-1 items-center rounded-full py-2 ' + (view === v ? 'bg-brand-orange' : '')}>
+                <Text className={'text-sm font-bold ' + (view === v ? 'text-ink' : 'text-muted')}>{v === 'list' ? 'List' : 'Map'}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {isShopping ? (
+          <Card>
+            <Text className="text-sm font-bold text-ink">Who sells it?</Text>
+            <Text className="text-xs leading-4 text-muted">Search this market&apos;s stalls by their prices and what agents bought there.</Text>
+            <View className="flex-row items-center gap-2">
+              <View className="flex-1">
+                <Field placeholder="e.g. tomatoes" value={query} onChangeText={setQuery} returnKeyType="search" onSubmitEditing={() => void searchFor(query)} />
+              </View>
+              <Button label="Search" variant="outline" busy={searching} disabled={!query.trim()} onPress={() => void searchFor(query)} />
+            </View>
+            <View className="flex-row flex-wrap gap-2">
+              {items
+                .filter((it) => it.confirmed_price == null && it.availability !== 'dropped')
+                .slice(0, 6)
+                .map((it) => (
+                  <Pressable key={it.id} onPress={() => void searchFor(it.description)} className="rounded-full border border-line-strong bg-surface px-3 py-1.5 active:bg-sunken">
+                    <Text className="text-xs font-semibold text-muted" numberOfLines={1}>
+                      {it.description}
+                    </Text>
+                  </Pressable>
+                ))}
+            </View>
+            {searchError ? <Text className="text-sm font-semibold text-red-700">{searchError}</Text> : null}
+            {matches && matches.length === 0 ? (
+              <Text className="text-sm text-muted">No stall has &quot;{query}&quot; yet. If you find one, register it so the next agent can.</Text>
+            ) : null}
+            {(matches ?? []).map((r) => {
+              const picked = vendorId === r.stall_id;
+              const best = r.matches[0];
+              const paid = r.last_paid[0];
+              return (
+                <Pressable
+                  key={r.stall_id}
+                  onPress={() => {
+                    setVendorId(r.stall_id);
+                    setStallNotice(`${r.name} is selected for your next payment.`);
+                  }}
+                  className={'gap-0.5 rounded-2xl border px-3 py-2.5 ' + (picked ? 'border-brand-orange bg-brand-orange/15' : 'border-line bg-surface')}>
+                  <Text className="text-sm font-bold text-ink">
+                    {r.name}
+                    {picked ? ' ✓' : ''}
+                  </Text>
+                  {best ? (
+                    <Text className="text-xs text-ink/80">
+                      {best.item}
+                      {best.unit ? ` (${best.unit})` : ''}: {naira(Number(best.price))}
+                      {r.matches.length > 1 ? ` · +${r.matches.length - 1} more` : ''}
+                    </Text>
+                  ) : null}
+                  {paid ? (
+                    <Text className="text-xs text-muted">
+                      Agents paid {naira(Number(paid.price))} for {paid.description}
+                    </Text>
+                  ) : null}
+                  {vendors.some((v) => v.id === r.stall_id && v.latitude != null) ? (
+                    <Pressable
+                      hitSlop={8}
+                      onPress={() => {
+                        setView('map');
+                        setFocusId(r.stall_id);
+                      }}>
+                      <Text className="mt-0.5 text-xs font-bold text-brand-orange-dark">Show on map ›</Text>
+                    </Pressable>
+                  ) : null}
+                </Pressable>
+              );
+            })}
+          </Card>
+        ) : null}
+
+        {isShopping ? (
           addingStall ? (
             <Card>
               <Text className="text-sm font-bold text-ink">New stall at this market</Text>
+              <Text className="text-xs leading-4 text-muted">{"Do this at the stall: your location is checked to make sure you're inside the market. The hub confirms the stall before it can be paid."}</Text>
               <Field placeholder="Stall name" value={stallName} onChangeText={setStallName} />
               <Field placeholder="Rough location / what they sell (optional)" value={stallDesc} onChangeText={setStallDesc} />
+              <Field placeholder="Owner's phone number" value={stallPhone} onChangeText={setStallPhone} keyboardType="phone-pad" maxLength={16} />
+              <Text className="-mt-1 ml-1 text-xs text-muted">They use it to sign in and keep their prices on {VENDOR_PAGE}.</Text>
+              <Text className="ml-1 mt-1 text-xs font-bold uppercase tracking-wide text-faint">{"Owner's account (the stall is only ever paid here)"}</Text>
+              <Field placeholder="Account number" value={account} onChangeText={(t) => setAccount(t.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad" maxLength={10} />
+              <BankPicker value={bankCode} onChange={(b) => setBankCode(b.code)} placeholder="Stall owner's bank" />
+              {checkingName ? <Text className="text-sm text-muted">Checking the account name…</Text> : null}
+              {owner?.name ? (
+                <View className="flex-row items-center gap-2 rounded-2xl bg-brand-green/20 px-3 py-2.5">
+                  <Text className="text-base font-extrabold text-brand-army">✓</Text>
+                  <View className="flex-1">
+                    <Text className="text-sm font-extrabold text-brand-army">{owner.name}</Text>
+                    <Text className="text-xs text-muted">Make sure this is the stall owner.</Text>
+                  </View>
+                </View>
+              ) : null}
+              {owner?.error ? <Text className="text-sm font-semibold text-red-700">{owner.error}</Text> : null}
+              <Text className="ml-1 mt-1 text-xs font-bold uppercase tracking-wide text-faint">Photo of the stall (required)</Text>
+              <GoodsPhotos
+                photos={stallPhotos}
+                onChange={setStallPhotos}
+                max={1}
+                error={triedStall && stallPhotos.length === 0 ? 'Take a photo of the stall to send it to the hub.' : undefined}
+                hint="Take it now, showing the stall and its goods. The hub uses it to confirm the stall is real."
+              />
               <View className="flex-row gap-2">
-                <Button label="Save stall" className="flex-1" busy={busy} disabled={!stallName.trim()} onPress={saveStall} />
-                <Button
-                  label="Cancel"
-                  variant="neutral"
-                  className="flex-1"
-                  onPress={() => {
-                    setAddingStall(false);
-                    setStallName('');
-                    setStallDesc('');
-                  }}
-                />
+                <Button label="Send to hub" className="flex-1" busy={busy} disabled={!stallName.trim() || !owner?.name || stallPhone.replace(/\D/g, '').length < 10} onPress={saveStall} />
+                <Button label="Cancel" variant="neutral" className="flex-1" onPress={closeStallForm} />
               </View>
             </Card>
           ) : (
@@ -612,7 +797,7 @@ export default function AgentOrderScreen() {
           )
         ) : null}
 
-        {isShopping && selected.length === 0 && items.some((it) => it.confirmed_price == null && !['dropped', 'unavailable', 'overage_pending'].includes(it.availability)) ? (
+        {isShopping && view === 'list' && selected.length === 0 && items.some((it) => it.confirmed_price == null && !['dropped', 'unavailable', 'overage_pending'].includes(it.availability)) ? (
           <View className="flex-row items-start gap-3 rounded-2xl bg-brand-orange/[0.12] px-4 py-3">
             <Text className="text-base font-extrabold text-brand-orange-dark">1</Text>
             <Text className="flex-1 text-sm leading-5 text-ink/80">
@@ -621,6 +806,20 @@ export default function AgentOrderScreen() {
           </View>
         ) : null}
 
+        {isShopping && view === 'map' ? (
+          <MarketMap
+            edges={edges}
+            stalls={vendors}
+            market={place}
+            highlight={(matches ?? []).map((m) => m.stall_id)}
+            selectedId={vendorId}
+            focusId={focusId}
+            onPay={(s) => {
+              setVendorId(s.id);
+              setStallNotice(`${s.name} is selected for your next payment. Switch to List and tick what you bought there.`);
+            }}
+          />
+        ) : (
         <View className="gap-2">
           {items.map((item) => {
             const bought = item.confirmed_price != null;
@@ -646,17 +845,18 @@ export default function AgentOrderScreen() {
             );
           })}
         </View>
+        )}
 
         {isShopping && selected.length > 0 ? (
           <View className="gap-3 rounded-3xl bg-brand-orange/[0.12] p-4">
             <Text className="text-lg font-bold text-ink">
               Pay for {selected.length} item{selected.length === 1 ? '' : 's'} from this stall
             </Text>
-            {vendors.length > 0 ? (
-              <View className="gap-1.5">
-                <Text className="ml-1 text-xs font-bold uppercase tracking-wide text-faint">Which stall?</Text>
+            <View className="gap-1.5">
+              <Text className="ml-1 text-xs font-bold uppercase tracking-wide text-faint">Which stall?</Text>
+              {payable.length > 0 ? (
                 <View className="flex-row flex-wrap gap-2">
-                  {vendors.map((v) => (
+                  {payable.map((v) => (
                     <Pressable
                       key={v.id}
                       onPress={() => setVendorId(vendorId === v.id ? null : v.id)}
@@ -667,21 +867,22 @@ export default function AgentOrderScreen() {
                     </Pressable>
                   ))}
                 </View>
-              </View>
-            ) : null}
-            <Field placeholder="Vendor account number" value={account} onChangeText={(t) => setAccount(t.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad" maxLength={10} />
-            <BankPicker value={bankCode} onChange={(b) => setBankCode(b.code)} placeholder="Stall owner's bank" />
-            {checkingName ? <Text className="text-sm text-muted">Checking the account name…</Text> : null}
-            {owner?.name ? (
+              ) : (
+                <Text className="text-sm text-muted">No stall here can be paid yet. Register the stall you bought from, and pay once the hub confirms it.</Text>
+              )}
+              {waiting.length > 0 ? (
+                <Text className="ml-1 text-xs text-muted">Waiting for the hub: {waiting.map((v) => v.name).join(', ')}</Text>
+              ) : null}
+            </View>
+            {payStall ? (
               <View className="flex-row items-center gap-2 rounded-2xl bg-brand-green/20 px-3 py-2.5">
                 <Text className="text-base font-extrabold text-brand-army">✓</Text>
                 <View className="flex-1">
-                  <Text className="text-sm font-extrabold text-brand-army">{owner.name}</Text>
-                  <Text className="text-xs text-muted">Make sure this is the stall owner before you pay.</Text>
+                  <Text className="text-sm font-extrabold text-brand-army">{payStall.account_name}</Text>
+                  <Text className="text-xs text-muted">Paid to the account ending {payStall.account_last4}, kept with the stall.</Text>
                 </View>
               </View>
             ) : null}
-            {owner?.error ? <Text className="text-sm font-semibold text-red-700">{owner.error}</Text> : null}
 
             <View className="gap-2 border-t border-line pt-3">
               {selectedItems.map((it) => (
@@ -719,7 +920,7 @@ export default function AgentOrderScreen() {
               />
             </View>
 
-            <Button label={owner?.name ? `Pay ${owner.name.split(' ')[0]}` : 'Pay vendor'} busy={busy} disabled={!owner?.name} onPress={payVendor} />
+            <Button label={payStall ? `Pay ${payStall.name}` : 'Pay vendor'} busy={busy} disabled={!payStall} onPress={payVendor} />
           </View>
         ) : null}
 

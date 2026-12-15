@@ -13,6 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.auth.models import User
 from app.core.enums import OrderStatus, RiderStatus
 from app.core.media import is_our_cloudinary_url
+from app.delivery.earnings import PAID_OUT
 from app.hubs.models import Hub
 from app.markets.models import Market
 from app.payouts.models import PayoutAccount
@@ -114,6 +115,10 @@ async def _out(db: AsyncSession, order: Order) -> dict:
         "hub_received_at": order.hub_received_at,
         "hub_missing_item_ids": list(order.hub_missing_item_ids or []),
         "hub_receipt_note": order.hub_receipt_note,
+        "dispatched_at": order.dispatched_at,
+        "delivered_at": order.delivered_at,
+        "hub_fee": order.hub_fee,
+        "fee_earned": order.status in PAID_OUT and order.delivered_at is not None,
     }
 
 
@@ -125,6 +130,20 @@ async def list_orders(db: AsyncSession, *, user: User) -> list[dict]:
         .where(Order.hub_id == hub.id, Order.status.in_(_AT_HUB))
         .options(selectinload(Order.items))
         .order_by(Order.dropped_at_hub_at)
+    )).scalars().all()
+    return [await _out(db, o) for o in orders]
+
+
+async def history(db: AsyncSession, *, user: User, limit: int = 100) -> list[dict]:
+    """Orders that have left this hub (handed to a rider, delivered, cancelled...), most recent first. Kept on
+    the server, so it survives the app closing and works on any phone the shopkeeper signs in on."""
+    hub = await hub_for_shopkeeper(db, user)
+    orders = (await db.execute(
+        select(Order)
+        .where(Order.hub_id == hub.id, Order.status.not_in(_AT_HUB))
+        .options(selectinload(Order.items))
+        .order_by(Order.dispatched_at.desc().nulls_last(), Order.dropped_at_hub_at.desc().nulls_last())
+        .limit(limit)
     )).scalars().all()
     return [await _out(db, o) for o in orders]
 

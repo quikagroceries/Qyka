@@ -23,7 +23,7 @@ from app.core.enums import LedgerDirection, UserRole, UserStatus
 from app.core.phone import normalize_phone
 from app.core.security import create_access_token
 from app.float import service as float_service
-from app.jit.models import Seller
+from app.jit.models import Seller, StallStatus
 from app.markets.directory import DIRECTORY_MARKETS, upsert_directory_markets
 from app.markets.models import Agent, Market
 
@@ -124,9 +124,15 @@ async def _upsert_vendors(db: AsyncSession, market: Market) -> list[dict]:
                 stall_description=spec.get("stall_description"),
             )
             db.add(seller)
-            await db.flush()
         else:
             seller.stall_description = spec.get("stall_description")
+        # Seeded stalls are ready to pay: confirmed, with a test account (outside production the
+        # transfer rail accepts any 10-digit number on the test bank code).
+        seller.status = StallStatus.CONFIRMED
+        seller.account_number = seller.account_number or "9012345678"
+        seller.bank_code = seller.bank_code or "999992"
+        seller.account_name = seller.account_name or seller.name.upper()
+        await db.flush()
         out.append({"id": str(seller.id), "name": seller.name})
     return out
 

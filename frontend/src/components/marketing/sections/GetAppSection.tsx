@@ -1,15 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { useT } from "@/lib/locale";
-import { isLive, type Platform } from "@/lib/appLinks";
 import { Reveal } from "@/components/marketing/motion";
 import { SectionRider, type RiderArt } from "@/components/marketing/SectionRider";
-import LaunchSlip from "@/components/marketing/LaunchSlip";
-import StoreButtons, { GET_APP_EVENT } from "@/components/marketing/StoreButtons";
+import StoreButtons from "@/components/marketing/StoreButtons";
+import { goToWaitlist } from "@/components/marketing/sections/WaitlistSection";
 import { Tilt } from "@/components/marketing/craft";
 
 import chatArt from "@/assets/illustrations/agent-customer-conversation.webp";
@@ -45,30 +43,11 @@ function Pill({ children, className, delay = 0 }: { children: React.ReactNode; c
 }
 
 /**
- * Where the page sends people: the Qyka app. Why it's the better way to use Qyka, the store buttons, the app itself
- * on a tilted phone, and (until the apps are published) a launch list along the bottom. Store buttons elsewhere on the page land here through GET_APP_EVENT.
+ * A look at the Qyka app: what it does for you, the app itself on a tilted phone, and the store buttons. Until the app is
+ * published those say "Coming soon" and take you to the waitlist with your phone picked; there is no second form here.
  */
 export default function GetAppSection({ caption }: { caption: string }) {
   const t = useT();
-  const [platform, setPlatform] = useState<Platform | null>(null);
-  const slipInput = useRef<HTMLInputElement>(null);
-
-  const toSlip = (p: Platform) => {
-    setPlatform(p);
-    slipInput.current?.focus({ preventScroll: true });
-  };
-
-  useEffect(() => {
-    const onAnnounce = (e: Event) => {
-      const p = (e as CustomEvent<{ platform: Platform }>).detail?.platform;
-      if (p) setPlatform(p);
-      // After the smooth scroll has started, so focusing doesn't jump the page.
-      window.setTimeout(() => slipInput.current?.focus({ preventScroll: true }), 450);
-    };
-    window.addEventListener(GET_APP_EVENT, onAnnounce);
-    return () => window.removeEventListener(GET_APP_EVENT, onAnnounce);
-  }, []);
-
   return (
     <section id="get-app" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 pb-44 pt-24 sm:px-6 sm:pb-48 sm:pt-32">
       <SectionRider caption={caption} art={RIDER_ART} />
@@ -102,7 +81,7 @@ export default function GetAppSection({ caption }: { caption: string }) {
               ))}
             </ul>
 
-            <StoreButtons app="qyka" onComingSoon={toSlip} className="mt-9" />
+            <StoreButtons app="qyka" onComingSoon={goToWaitlist} className="mt-9" />
           </Reveal>
 
           {/* The app itself, tilted, standing up out of the top of the box, with what it tells you floating beside it. */}
@@ -125,9 +104,6 @@ export default function GetAppSection({ caption }: { caption: string }) {
           </div>
         </div>
 
-        {isLive("qyka") ? null : (
-          <LaunchSlip ref={slipInput} bar app="qyka" title={t.app.slipTitle} platform={platform} onPlatform={setPlatform} className="relative mt-10" />
-        )}
       </div>
 
     </section>

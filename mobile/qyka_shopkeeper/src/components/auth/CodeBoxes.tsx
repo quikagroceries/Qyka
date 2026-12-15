@@ -3,8 +3,22 @@ import { Pressable, TextInput, View, type TextInputInstance } from 'react-native
 
 import { Text } from '@/components/Text';
 
-/** Six boxes for the one-time code, driven by a single hidden input so paste and autofill work. */
-export default function CodeBoxes({ value, onChange, length = 6 }: { value: string; onChange: (v: string) => void; length?: number }) {
+/**
+ * Six boxes for the one-time code, driven by a single hidden input so paste and autofill work. `onComplete` runs the
+ * moment the last digit goes in (typed, pasted or autofilled), so there's no button to tap; it runs again if they
+ * change a digit after a wrong code.
+ */
+export default function CodeBoxes({
+  value,
+  onChange,
+  onComplete,
+  length = 6,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onComplete?: (code: string) => void;
+  length?: number;
+}) {
   const input = useRef<TextInputInstance>(null);
   const [focused, setFocused] = useState(false);
   return (
@@ -26,7 +40,11 @@ export default function CodeBoxes({ value, onChange, length = 6 }: { value: stri
       <TextInput
         ref={input}
         value={value}
-        onChangeText={(t) => onChange(t.replace(/\D/g, '').slice(0, length))}
+        onChangeText={(t) => {
+          const next = t.replace(/\D/g, '').slice(0, length);
+          onChange(next);
+          if (next.length === length && value.length < length) onComplete?.(next);
+        }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         keyboardType="number-pad"

@@ -8,8 +8,9 @@ from sqlalchemy import select
 
 from tests.conftest import pay_deposit
 from tests.test_nonpayment_and_flows import _setup
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
-RECEIPT = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/receipts/receipt.jpg"
 
 
 async def _shopping(client, db_session_factory, monkeypatch):
@@ -78,7 +79,7 @@ async def test_another_stall_then_still_not_found_asks_again(client, db_session_
     r = await client.post(f"/orders/{oid}/items/{pepper}/unavailable", headers=agent_h)
     assert r.status_code == 409
     r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": RECEIPT,
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": pepper, "price": "500.00"}]})
     assert r.status_code == 409 and "left out" in r.json()["detail"]
 
@@ -122,7 +123,7 @@ async def test_paying_for_a_flagged_item_means_it_was_found(client, db_session_f
     cust_h, agent_h, oid, pepper, _ = await _shopping(client, db_session_factory, monkeypatch)
     await client.post(f"/orders/{oid}/items/{pepper}/unavailable", headers=agent_h)
     r = await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": RECEIPT,
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": pepper, "price": "500.00"}]})
     assert r.status_code == 200, r.text
     it = await _item(client, cust_h, oid, pepper)

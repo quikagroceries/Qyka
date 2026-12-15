@@ -7,6 +7,7 @@ import { Text } from '@/components/Text';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import AgentChoicesSheet from '@/components/customer/AgentChoicesSheet';
+import LiveTracking from '@/components/customer/LiveTracking';
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
 import OrderIdChip from '@/components/OrderIdChip';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
@@ -571,6 +572,8 @@ export default function CustomerOrderScreen() {
                 <View className="flex-row justify-between border-t border-line pt-2"><Text className="font-bold text-ink">{paidOrLater ? 'Total' : 'Amount due'}</Text><Text className="font-bold text-ink">{naira(paidOrLater ? order.grand_total : amountDue)}</Text></View>
               </Card>
             ) : null}
+
+            {order.status === 'out_for_delivery' && !riderSaysDelivered ? <LiveTracking orderId={order.id} /> : null}
 
             {paidOrLater ? (
               <Card>

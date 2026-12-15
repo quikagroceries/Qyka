@@ -87,6 +87,11 @@ export type HubOrder = {
   hub_received_at: string | null;
   hub_missing_item_ids: string[];
   hub_receipt_note: string | null;
+  // For History: when it left with the rider, when the customer confirmed, and the hub fee (earned once confirmed).
+  dispatched_at: string | null;
+  delivered_at: string | null;
+  hub_fee: string | null;
+  fee_earned: boolean;
 };
 
 export type OrderItem = {

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
 import { Image } from '@/components/Image';
 import { Text } from '@/components/Text';
@@ -12,7 +12,8 @@ import GoodsPhotos from '@/components/GoodsPhotos';
 import OrderIdChip from '@/components/OrderIdChip';
 import PageHeader from '@/components/PageHeader';
 import { Button, Card, CodeInput, ItemArt, SafeAreaView, SectionHeader } from '@/components/ui';
-import { ago, shortId, splitAccent } from '@/lib/format';
+import { api } from '@/lib/api';
+import { ago, clockTime, dayLabel, naira, shortId, splitAccent } from '@/lib/format';
 import { boughtItems, hub, useHub, useHubOrder } from '@/lib/hubStore';
 import type { ProofPhoto } from '@/lib/proof';
 import type { HubOrder } from '@/lib/types';
@@ -38,6 +39,13 @@ export default function HubOrderScreen() {
   const [kept, setKept] = useState<HubOrder | undefined>(live);
   if (live && live !== kept) setKept(live);
   const order = live ?? kept;
+  // Opened from History: it's no longer in the hub's live list, so ask the server for it once.
+  const lookedUp = useRef(false);
+  useEffect(() => {
+    if (!loaded || live || kept || lookedUp.current || !id) return;
+    lookedUp.current = true;
+    api.getHubOrder(id).then(setKept, () => undefined);
+  }, [loaded, live, kept, id]);
 
   // Check-in form: the items the shopkeeper switched OFF (not in the bag).
   const [unseen, setUnseen] = useState<Set<string>>(new Set());
@@ -74,7 +82,9 @@ export default function HubOrderScreen() {
       </SafeAreaView>
     );
   }
-  const status = order.status;
+  // Once handed over the order leaves the hub's list, so `order` is the last copy seen (still "ready"): go by the
+  // hand-over that just succeeded, or the page would keep asking for the rider's code.
+  const status = handedTo ? 'out_for_delivery' : order.status;
 
   const items = order.items;
   // Only items that were actually bought should be in the bag; skipped ones aren't expected.
@@ -281,11 +291,48 @@ export default function HubOrderScreen() {
     );
   }
 
-  // ── Gone: handed over (this session, or reopened later) ───────────────
+  // ── Gone: handed over (just now, or opened from History) ──────────────
+  const when = (iso: string | null) => (iso ? `${dayLabel(iso)}, ${clockTime(iso)}` : '—');
+  const delivered = status === 'delivered' || status === 'closed';
+  const cancelled = status === 'cancelled' || status === 'cancelled_unpaid';
   return shell(
-    'Handed over',
+    cancelled ? 'Cancelled' : delivered ? 'Delivered' : 'Handed over',
     handedTo ? `Handed to ${handedTo}` : `#${shortId(order.id)} has left the hub`,
-    "It's out for delivery. Your fee is added to your earnings once the customer confirms they received it.",
-    <Button label="Back to hub" onPress={back} />,
+    cancelled
+      ? 'This order was cancelled.'
+      : delivered
+        ? 'The customer has confirmed they received it.'
+        : "It's out for delivery. Your fee is added to your earnings once the customer confirms they received it.",
+    <>
+      <Card>
+        <SectionHeader title="What happened" />
+        {[
+          ['Dropped off', `${when(order.dropped_at_hub_at)}${order.agent_name ? ` by ${order.agent_name}` : ''}`],
+          ['Checked in', when(order.hub_received_at)],
+          ['Handed over', `${when(order.dispatched_at)}${order.rider_name ? ` to ${order.rider_name}` : ''}`],
+          ['Delivered', when(order.delivered_at)],
+          ...(order.hub_fee && order.dispatched_at ? [['Your fee', `${naira(order.hub_fee)} · ${order.fee_earned ? 'earned' : 'pending'}`]] : []),
+        ].map(([label, value]) => (
+          <View key={label} className="flex-row justify-between gap-3 border-t border-line py-2.5">
+            <Text className="text-sm text-muted">{label}</Text>
+            <Text className="flex-1 text-right text-sm font-semibold text-ink">{value}</Text>
+          </View>
+        ))}
+      </Card>
+      {expected.length > 0 ? (
+        <Card>
+          <SectionHeader title="In the bag" />
+          {expected.map((it) => (
+            <View key={it.id} className="flex-row items-center gap-3 border-t border-line py-3">
+              <ItemArt name={it.description} />
+              <Text className={'flex-1 font-semibold ' + (order.hub_missing_item_ids.includes(it.id) ? 'text-red-600' : 'text-ink')}>{itemLabel(it)}</Text>
+              {order.hub_missing_item_ids.includes(it.id) ? <Text className="text-xs font-bold text-red-600">Missing</Text> : null}
+            </View>
+          ))}
+          {order.hub_receipt_note ? <Text className="mt-2 rounded-2xl bg-sunken p-3 text-sm text-muted">{order.hub_receipt_note}</Text> : null}
+        </Card>
+      ) : null}
+      <Button label="Back" variant="outline" onPress={back} />
+    </>,
   );
 }

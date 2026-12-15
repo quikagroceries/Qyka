@@ -19,7 +19,7 @@
       "predictiveBackGestureEnabled": false,
       "config": {
         "googleMaps": {
-          "apiKey": ""
+          "apiKey": "AIzaSyD2dAAi7eBHJAL137NPJT4e_A55RjWoUIg"
         }
       },
       "package": "com.qyka.app",
@@ -55,7 +55,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Qyka uses your location to find your delivery address, and to prove a photo of the goods was taken at the market or hub."
+          "locationWhenInUsePermission": "Qyka uses your location to find your delivery address, and to prove a photo of the goods was taken at the market or hub.",
+          "locationAlwaysAndWhenInUsePermission": "While you're delivering an order, Qyka shares your location with that customer so they can follow it on a map, even when you're using Google Maps. It stops when you hand the order over.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
         }
       ],
       "expo-secure-store",

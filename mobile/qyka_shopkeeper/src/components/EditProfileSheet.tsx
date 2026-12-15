@@ -116,11 +116,11 @@ function EmailSection() {
     setBusy(false);
   };
 
-  const verify = async () => {
+  const verify = async (entered = code) => {
     setBusy(true);
     setError('');
     try {
-      await api.linkEmail(email, code.trim());
+      await api.linkEmail(email, entered.trim());
       await refreshUser(); // the account now has it: the screen switches to the verified view
     } catch (err) {
       setError((err as Error).message);
@@ -143,8 +143,8 @@ function EmailSection() {
         <>
           <Text className="ml-2 text-sm text-muted">Enter the 6-digit code we sent to {email}.</Text>
           {devCode ? <Text className="ml-2 text-xs font-semibold text-brand-orange-dark">Dev code: {devCode}</Text> : null}
-          <Field value={code} onChangeText={(t) => { setCode(t.replace(/\D/g, '').slice(0, 6)); setError(''); }} placeholder="123456" keyboardType="number-pad" maxLength={6} textContentType="oneTimeCode" />
-          <Button label="Verify email" busy={busy} disabled={code.length !== 6} onPress={verify} />
+          <Field value={code} onChangeText={(t) => { const next = t.replace(/\D/g, '').slice(0, 6); setCode(next); setError(''); if (next.length === 6 && code.length < 6 && !busy) verify(next); }} placeholder="123456" keyboardType="number-pad" maxLength={6} textContentType="oneTimeCode" />
+          <Button label="Verify email" busy={busy} disabled={code.length !== 6} onPress={() => verify()} />
           <Pressable onPress={() => { setStep('enter'); setCode(''); setDevCode(''); setError(''); }} hitSlop={8} className="items-center py-1">
             <Text className="text-sm font-bold text-brand-orange-dark">Use a different email</Text>
           </Pressable>

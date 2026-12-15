@@ -16,6 +16,8 @@ OURS = "https://res.cloudinary.com/y0vuqbu5/image/upload/v1/hub/received.jpg"
 
 
 from tests.conftest import set_role
+from tests.conftest import stall_for
+from tests.conftest import receipt_photo
 
 
 async def _login(client, phone):
@@ -66,7 +68,7 @@ async def _paid_order(client, db_session_factory, monkeypatch, descriptions=("pe
     if stop_after_start:
         return oid, market_id, agent_h, admin_h, item_ids
     await client.post(f"/jit/orders/{oid}/pay-vendor", headers=agent_h, json={
-        "account_number": "9012345678", "bank_code": "999992", "photo_ref": OURS,
+        "seller_id": await stall_for(oid, "9012345678"), "photo_ref": receipt_photo(),
         "items": [{"item_id": i, "price": "500.00"} for i in item_ids]})
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
     await client.post("/wallet/fund", headers=admin_h, json={"amount": "20000.00"})

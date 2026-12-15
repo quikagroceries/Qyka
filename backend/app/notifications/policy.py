@@ -37,6 +37,10 @@ KIND_CATEGORY = {
     "agent_found": ORDER_UPDATES,        # a free agent was found for a waiting order
     "offer": OFFERS,
     "market_change": ORDER_UPDATES,
+    "stall_review": ORDER_UPDATES,       # Hub shopkeeper: a new stall in their market to confirm
+    "stall_decided": ORDER_UPDATES,      # agent: the hub confirmed or turned down a stall they registered
+    "stall_alert": ORDER_UPDATES,        # admins: a new stall, a confirmation, or a faked location
+    "photo_alert": ORDER_UPDATES,        # admins: a receipt photo taken outside the market, faked, or with no location
 }
 
 CRITICAL_KINDS = frozenset({"payment_due", "out_for_delivery"})
