@@ -223,7 +223,8 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
           status feed here, assignment + the raw record are the admin
           actions/reference. */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_320px] lg:items-start">
-        <Card className="order-2 lg:order-1">
+        <div className="order-2 flex min-w-0 flex-col gap-4 lg:order-1">
+        <Card>
           <p className="mb-2 font-bold text-ink">Items ({(order.items || []).length})</p>
           <div className="space-y-2">
             {(order.items || []).map((it) => (
@@ -236,6 +237,11 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
             ))}
           </div>
         </Card>
+
+          {/* Each payment to a stall with its receipt photo, then every step taken: the record of what happened. */}
+          <OrderPurchases orderId={orderId} />
+          <ActivityTimeline orderId={orderId} title="What happened" description="Every step of this order and who took it, newest first." />
+        </div>
 
         <div className="order-1 flex flex-col gap-4 lg:order-2">
           {!order.agent_id && (
@@ -295,7 +301,7 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
               </div>
 
               {order.status === "out_for_delivery" && (
-                <a href={`/admin/live?order=${order.id}`} className="mt-3 block rounded-lg bg-brand-green/10 px-3 py-2 text-center text-sm font-semibold text-brand-green hover:bg-brand-green/20">
+                <a href={`/admin/live?order=${order.id}`} className="mt-3 flex min-h-[44px] items-center justify-center rounded-xl bg-brand-green px-3 text-sm font-semibold text-white hover:opacity-90">
                   Follow the rider on the live map
                 </a>
               )}
@@ -326,9 +332,6 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
             onDone={() => { refresh(); onAssigned?.(); }}
           />
 
-          <OrderPurchases orderId={orderId} />
-
-          <ActivityTimeline orderId={orderId} title="What happened" description="Every step of this order and who took it, newest first." />
           {isOwnerOrAbove(me) && <OrderChat orderId={orderId} />}
           {isOwnerOrAbove(me) && <RouteTrail orderId={orderId} title="Agent and rider route" />}
 

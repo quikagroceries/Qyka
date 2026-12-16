@@ -8,6 +8,7 @@ import AdminPageHeader from "@/components/admin/AdminPageHeader";
 import { Notice, Panel, Pill } from "@/components/admin/kit";
 import { dateTime } from "@/components/admin/applicationMeta";
 import Button from "@/components/ui/Button";
+import StatTile from "@/components/ui/StatTile";
 import { CardSkeleton } from "@/components/ui/Skeleton";
 
 const DONE: Record<string, { label: string; tone: "success" | "danger" }> = {
@@ -108,6 +109,9 @@ export default function AdminStalls() {
 
   const waiting = rows?.filter((r) => r.status === "pending") ?? [];
   const decided = rows?.filter((r) => r.status !== "pending") ?? [];
+  const minutes = (s: any) => (s.created_at ? (Date.now() - new Date(s.created_at).getTime()) / 60000 : 0);
+  const overdue = waiting.filter((s) => minutes(s) >= 10).length;
+  const flagged = waiting.filter((s) => ["outside", "vague", "unchecked"].includes(s.location_check)).length;
 
   return (
     <div className="space-y-4">
@@ -115,7 +119,13 @@ export default function AdminStalls() {
         section="Operations"
         title="New stalls"
         description="Stalls agents registered. The market's hub confirms them; step in when there's no hub or it hasn't answered. A stall can't be paid until it's confirmed."
-      />
+      >
+        <div className="grid grid-cols-3 gap-3 sm:max-w-md">
+          <StatTile label="Waiting" value={rows ? waiting.length : "…"} />
+          <StatTile label="Over 10 min" value={rows ? overdue : "…"} />
+          <StatTile label="Flagged" value={rows ? flagged : "…"} />
+        </div>
+      </AdminPageHeader>
       {error && <Notice>{error}</Notice>}
       <Panel title={`Waiting (${waiting.length})`} description="Oldest first: an agent may be standing at the stall." flush>
         {rows === null ? (
@@ -128,10 +138,12 @@ export default function AdminStalls() {
         <Panel title="Recently decided" flush>
           <ul>
             {decided.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 border-t border-line px-5 py-3 text-sm first:border-t-0">
-                <span className="min-w-0 flex-1 truncate">
-                  <b className="text-ink">{s.name}</b> <span className="text-muted">· {s.market_name} · by {s.decided_by || "someone"}{s.decided_at ? `, ${dateTime(s.decided_at)}` : ""}{s.decision_note ? ` · ${s.decision_note}` : ""}</span>
-                </span>
+              <li key={s.id} className="flex items-start gap-3 border-t border-line px-5 py-3 text-sm first:border-t-0">
+                <div className="min-w-0 flex-1">
+                  <p><b className="text-ink">{s.name}</b> <span className="text-muted">· {s.market_name}</span></p>
+                  <p className="text-xs text-muted">By {s.decided_by || "someone"}{s.decided_at ? `, ${dateTime(s.decided_at)}` : ""}</p>
+                  {s.decision_note && <p className="mt-0.5 text-xs text-ink/80">“{s.decision_note}”</p>}
+                </div>
                 <Pill tone={DONE[s.status]?.tone ?? "neutral"}>{DONE[s.status]?.label ?? s.status}</Pill>
               </li>
             ))}

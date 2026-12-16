@@ -127,10 +127,12 @@ function TopBar({ title, onMenu }: { title?: string; onMenu: () => void }) {
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
-      <p className="text-sm font-semibold text-ink lg:hidden">{title}</p>
-      <div className="ml-auto w-full max-w-md">
-        {search?.placeholder && <SearchField value={search.query} onChange={search.setQuery} placeholder={search.placeholder} />}
-      </div>
+      <p className="shrink-0 whitespace-nowrap text-sm font-semibold text-ink lg:hidden">{title}</p>
+      {search?.placeholder && (
+        <div className="ml-auto min-w-0 max-w-md flex-1">
+          <SearchField value={search.query} onChange={search.setQuery} placeholder={search.placeholder} />
+        </div>
+      )}
     </header>
   );
 }

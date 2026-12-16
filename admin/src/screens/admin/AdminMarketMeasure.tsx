@@ -51,7 +51,7 @@ function Sketch({ pieces, walk, here, stalls = [] }: { pieces: LatLng[][]; walk:
   const at = (p: LatLng) => ({ x: 100 + (xy(p).x / far) * 88, y: 100 - (xy(p).y / far) * 88 });
   const line = (pts: LatLng[]) => pts.map((p) => `${at(p).x},${at(p).y}`).join(" ");
   return (
-    <svg viewBox="0 0 200 200" className="mx-auto h-64 w-64 rounded-xl border border-line bg-surface-2">
+    <svg viewBox="0 0 200 200" className="mx-auto aspect-square w-full max-w-xs rounded-xl border border-line bg-surface-2">
       {pieces.map((p, i) => <polygon key={i} points={line(p)} className="fill-brand-orange/15 stroke-brand-orange" strokeWidth={1.5} />)}
       {walk.length > 1 && <polyline points={line(walk)} fill="none" className="stroke-ink" strokeWidth={1.5} strokeDasharray="4 3" />}
       {walk[0] && <circle cx={at(walk[0]).x} cy={at(walk[0]).y} r={4} className="fill-brand-green" />}
@@ -244,25 +244,13 @@ export default function AdminMarketMeasure({ id }: { id: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-xl space-y-4">
+    <div className={"mx-auto max-w-xl space-y-4 " + (walking ? "pb-32" : "")}>
       <AdminPageHeader
         section="Operations"
         title={`Walk ${market.name}`}
         description="On your phone, at the market: walk all the way round the edge. Go in pairs, in daylight, with the phone on a strap."
         back={{ href: "/admin/markets", label: "Markets" }}
       />
-
-      <Panel title="Your GPS">
-        {gpsError ? (
-          <Notice tone="info">{gpsError}</Notice>
-        ) : here ? (
-          <p className={"text-sm font-semibold " + (goodFix ? "text-brand-green" : "text-brand-orange-dark")}>
-            {goodFix ? `Good: sure to about ${here.accuracy_m} m.` : `Rough: about ${here.accuracy_m} m. Points are only dropped at ${GOOD_ENOUGH_M} m or better: move somewhere more open.`}
-          </p>
-        ) : (
-          <p className="text-sm text-muted">Finding you…</p>
-        )}
-      </Panel>
 
       <Panel
         title={walking ? "Walking: keep to the edge" : walk.length ? "Walk paused" : "Walk the edge"}
@@ -271,16 +259,32 @@ export default function AdminMarketMeasure({ id }: { id: string }) {
           : "Stand at the market's edge, tap Start, and walk all the way round. To add a missed part, walk a loop round just that part."}
       >
         <div className="space-y-3">
+          {/* GPS first: nothing is recorded until it's good enough. */}
+          <div className={"flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold " + (gpsError ? "bg-sunken text-ink" : !here ? "bg-sunken text-muted" : goodFix ? "bg-brand-green/10 text-brand-green" : "bg-brand-orange/10 text-brand-orange-dark")}>
+            <span className={"mt-1.5 h-2 w-2 shrink-0 rounded-full " + (gpsError || !here ? "bg-muted" : goodFix ? "bg-brand-green" : "bg-brand-orange-dark")} />
+            <span>
+              {gpsError
+                ? gpsError
+                : !here
+                  ? "Finding you…"
+                  : goodFix
+                    ? `GPS good: sure to about ${here.accuracy_m} m.`
+                    : `GPS rough: about ${here.accuracy_m} m. Points only drop at ${GOOD_ENOUGH_M} m or better, so move somewhere more open.`}
+            </span>
+          </div>
           {walking ? (
-            <>
-              <div className="flex gap-2">
-                <Button className="flex-1" disabled={!goodFix} onClick={markSpot}>Mark this spot</Button>
-                <Button variant="secondary" className="flex-1" disabled={busy} onClick={finish}>Finish</Button>
+            // On a phone the controls stay at the bottom of the screen while walking, under the thumb.
+            <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] backdrop-blur lg:left-[248px]">
+              <div className="mx-auto max-w-xl space-y-2">
+                <p className="text-center text-xs font-semibold text-muted">
+                  {walk.length} point{walk.length === 1 ? "" : "s"}{fromStart != null && walk.length > 3 ? ` · ${fromStart} m from where you started` : ""}
+                </p>
+                <div className="flex gap-2">
+                  <Button className="min-h-[52px] flex-1" disabled={!goodFix} onClick={markSpot}>Mark this spot</Button>
+                  <Button variant="secondary" className="min-h-[52px] flex-1" disabled={busy} onClick={finish}>Finish</Button>
+                </div>
               </div>
-              <p className="text-center text-xs text-muted">
-                {walk.length} points{fromStart != null && walk.length > 3 ? ` · ${fromStart} m from where you started` : ""}
-              </p>
-            </>
+            </div>
           ) : (
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => { setDone(""); setError(""); setWalking(true); }}>
@@ -307,11 +311,14 @@ export default function AdminMarketMeasure({ id }: { id: string }) {
           <ul>
             {pieces.map((p, i) => (
               <li key={p.id} className="flex items-center gap-3 border-t border-line px-5 py-3 text-sm first:border-t-0">
-                <span className="min-w-0 flex-1">
-                  <b className="text-ink">{p.from_stall ? `Round ${p.from_stall}` : `Piece ${i + 1}`}</b>
-                  <span className="text-muted"> · about {Math.round(p.area_m2).toLocaleString()} m² · {p.created_by || "someone"}{p.created_at ? `, ${dateTime(p.created_at)}` : ""}</span>
-                </span>
-                <Button variant="neutral" className="text-sm" onClick={() => removePiece(p.id)}>Delete</Button>
+                <div className="min-w-0 flex-1">
+                  <p>
+                    <b className="text-ink">{p.from_stall ? `Round ${p.from_stall}` : `Piece ${i + 1}`}</b>
+                    <span className="text-muted"> · about {Math.round(p.area_m2).toLocaleString()} m²</span>
+                  </p>
+                  <p className="text-xs text-muted">{p.created_by || "Someone"}{p.created_at ? `, ${dateTime(p.created_at)}` : ""}</p>
+                </div>
+                <button type="button" className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50" onClick={() => removePiece(p.id)}>Delete</button>
               </li>
             ))}
           </ul>
@@ -340,14 +347,18 @@ export default function AdminMarketMeasure({ id }: { id: string }) {
         >
           <ul>
             {suggestions.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3 text-sm first:border-t-0">
-                <span className="min-w-0 flex-1">
-                  <b className="text-ink">{s.name}</b>
-                  <span className="text-muted"> · {s.outside_by_m} m outside · </span>
-                  <a className="text-muted underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${s.latitude},${s.longitude}`}>on a map</a>
-                </span>
-                <Button variant="secondary" className="text-sm" onClick={() => review(s, true)}>Include</Button>
-                <Button variant="neutral" className="text-sm" onClick={() => review(s, false)}>Ignore</Button>
+              <li key={s.id} className="flex flex-col gap-3 border-t border-line px-5 py-3 text-sm first:border-t-0 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink">{s.name}</p>
+                  <p className="text-xs text-muted">
+                    {s.outside_by_m} m outside ·{" "}
+                    <a className="font-semibold text-brand-orange-dark hover:underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${s.latitude},${s.longitude}`}>See on a map</a>
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="secondary" className="flex-1 text-sm sm:flex-none" onClick={() => review(s, true)}>Include</Button>
+                  <Button variant="neutral" className="flex-1 text-sm sm:flex-none" onClick={() => review(s, false)}>Ignore</Button>
+                </div>
               </li>
             ))}
           </ul>
