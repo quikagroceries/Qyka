@@ -294,6 +294,12 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
                 {order.rider_claimed_at && <div className="flex justify-between gap-3"><span>Claimed</span><span className="font-semibold">{new Date(order.rider_claimed_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>}
               </div>
 
+              {order.status === "out_for_delivery" && (
+                <a href={`/admin/live?order=${order.id}`} className="mt-3 block rounded-lg bg-brand-green/10 px-3 py-2 text-center text-sm font-semibold text-brand-green hover:bg-brand-green/20">
+                  Follow the rider on the live map
+                </a>
+              )}
+
               {/* A rider who claimed it but never turned up: put it back for the others. */}
               {order.status === "ready_for_pickup" && order.rider_id && (
                 releasing ? (

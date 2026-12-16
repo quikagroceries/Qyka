@@ -146,3 +146,65 @@ async def get_tracking(db: AsyncSession, *, user: User, order_id: uuid.UUID) -> 
         ),
     )
     return out
+
+
+async def live_for_admin(db: AsyncSession, *, market_id: uuid.UUID | None = None) -> dict:
+    """Every order out for delivery right now, for the admin's live map: where each rider is, the customer's door,
+    the market it left from and the last road route the customer's map fetched.
+
+    This never asks Google itself (each route is billed): the route and arrival time are whatever the customer's own
+    map last fetched, with `computed_at` so the admin can tell how fresh they are. Orders whose rider hasn't sent a
+    position for STALE_S, or whose arrival time has passed, come back flagged so they can be chased first."""
+    from sqlalchemy.orm import aliased
+
+    rider_u, customer_u = aliased(User), aliased(User)
+    q = (
+        select(Order, Market, rider_u, customer_u)
+        .outerjoin(Market, Market.id == Order.market_id)
+        .outerjoin(rider_u, rider_u.id == Order.rider_id)
+        .outerjoin(customer_u, customer_u.id == Order.customer_id)
+        .where(Order.status == OrderStatus.OUT_FOR_DELIVERY, Order.rider_delivered_at.is_(None))
+        .order_by(Order.dispatched_at.asc().nulls_last())
+    )
+    if market_id is not None:
+        q = q.where(Order.market_id == market_id)
+    rows = (await db.execute(q)).all()
+
+    now = datetime.now(timezone.utc)
+    deliveries, markets = [], {}
+    for order, market, rider, customer in rows:
+        seen = _aware(order.rider_seen_at)
+        eta = _aware(order.route_eta_at)
+        has_rider = order.rider_latitude is not None and order.rider_longitude is not None
+        has_door = order.dropoff_latitude is not None and order.dropoff_longitude is not None
+        stale = not has_rider or seen is None or (now - seen).total_seconds() > STALE_S
+        late = eta is not None and eta < now
+        if market is not None and market.latitude is not None:
+            markets[str(market.id)] = {"id": market.id, "name": market.name,
+                                       "latitude": market.latitude, "longitude": market.longitude}
+        deliveries.append({
+            "order_id": order.id,
+            "market_id": order.market_id,
+            "market_name": market.name if market else None,
+            "dispatched_at": _aware(order.dispatched_at),
+            "rider_name": rider.full_name if rider else None,
+            "rider_phone": rider.phone if rider else None,
+            "customer_name": customer.full_name if customer else None,
+            "customer_phone": customer.phone if customer else None,
+            "address": order.delivery_address,
+            "rider": (
+                {"latitude": order.rider_latitude, "longitude": order.rider_longitude,
+                 "heading": order.rider_heading, "seen_at": seen}
+                if has_rider else None
+            ),
+            "door": {"latitude": order.dropoff_latitude, "longitude": order.dropoff_longitude} if has_door else None,
+            "route": (
+                {"polyline": order.route_polyline, "distance_m": order.route_distance_m, "eta_at": eta,
+                 "computed_at": _aware(order.route_computed_at)}
+                if order.route_polyline else None
+            ),
+            "stale": stale,
+            "late": late,
+        })
+    return {"deliveries": deliveries, "markets": list(markets.values()), "stale_after_s": STALE_S,
+            "refresh_in_s": REFRESH_S, "now": now}

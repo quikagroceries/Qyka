@@ -2,6 +2,7 @@
 own customer and only while it's out for delivery."""
 
 import json
+from datetime import datetime, timedelta, timezone
 import uuid
 
 import httpx
@@ -111,3 +112,62 @@ def _encode(points):
 def test_polyline_round_trip():
     pts = [(6.5994, 3.3921), (6.6018, 3.3515), (6.4474, 3.4723)]
     assert roads.decode_polyline(_encode(pts)) == pts
+
+
+async def _admin(client, db_session_factory):
+    from app.core.enums import AdminLevel, UserRole, UserStatus
+    from app.core.security import hash_password
+    from tests.conftest import add_user
+
+    async with db_session_factory() as s:
+        await add_user(
+            s, UserRole.ADMIN, customer=False, email="live@qyka.test", password_hash=hash_password("Live-map-pass1"),
+            admin_level=AdminLevel.SUPPORT, status=UserStatus.ACTIVE, is_email_verified=True,
+        )
+        await s.commit()
+    r = await client.post("/admin/login", json={"email": "live@qyka.test", "password": "Live-map-pass1"})
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.mark.asyncio
+async def test_admin_live_map_shows_every_delivery_without_asking_google(client, db_session_factory, monkeypatch):
+    from app.orders.models import Order
+
+    oid, customer_h, rider_h = await _out_for_delivery(client, db_session_factory, monkeypatch)
+    admin_h = await _admin(client, db_session_factory)
+    monkeypatch.setattr(settings, "google_maps_api_key", "test-key")
+    calls = []
+    monkeypatch.setattr(roads, "_transport", httpx.MockTransport(lambda r: calls.append(r) or httpx.Response(500)))
+
+    # Out for delivery but no position yet: listed, with the door, and flagged as gone quiet.
+    live = (await client.get("/admin/deliveries/live", headers=admin_h)).json()
+    [d] = live["deliveries"]
+    assert d["order_id"] == oid and d["rider"] is None and d["stale"] and not d["late"]
+    assert d["door"] == {"latitude": DOOR[0], "longitude": DOOR[1]} and d["rider_phone"] == "+2348066600001"
+
+    await client.post("/activity/location", headers=rider_h, json={"latitude": 6.61, "longitude": 3.36, "heading": 45})
+    [d] = (await client.get("/admin/deliveries/live", headers=admin_h)).json()["deliveries"]
+    assert d["rider"]["latitude"] == 6.61 and d["rider"]["heading"] == 45 and not d["stale"]
+    assert calls == []  # the admin's map never pays for a route
+
+    # A route the customer's map fetched earlier, whose arrival time has passed: late.
+    async with db_session_factory() as s:
+        order = (await s.execute(select(Order).where(Order.id == uuid.UUID(oid)))).scalar_one()
+        order.route_polyline = _encode([(6.61, 3.36), DOOR])
+        order.route_eta_at = datetime.now(timezone.utc) - timedelta(minutes=5)
+        market_id = order.market_id
+        await s.commit()
+    [d] = (await client.get("/admin/deliveries/live", headers=admin_h)).json()["deliveries"]
+    assert d["late"] and d["route"]["polyline"]
+
+    # Filter by market.
+    assert len((await client.get(f"/admin/deliveries/live?market_id={market_id}", headers=admin_h)).json()["deliveries"]) == 1
+    assert (await client.get(f"/admin/deliveries/live?market_id={uuid.uuid4()}", headers=admin_h)).json()["deliveries"] == []
+
+    # Admins only.
+    # (The shared order helper makes its customer an admin too, so sign in a plain one.)
+    r = await client.post("/auth/request-otp", json={"identifier": "+2348066600099"})
+    r = await client.post("/auth/verify-otp", json={"identifier": "+2348066600099", "code": r.json()["dev_otp"]})
+    plain_h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    assert (await client.get("/admin/deliveries/live", headers=plain_h)).status_code == 403
+    assert (await client.get("/admin/deliveries/live", headers=rider_h)).status_code in (401, 403)

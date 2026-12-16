@@ -218,6 +218,8 @@ export const api = {
   getAuthorization: (id) => request(`/jit/orders/${id}/authorization`),
   // Admins: every payment on an order with its receipt photo and where it was taken (flagged ones marked).
   getAdminPurchases: (id: string) => request(`/admin/orders/${id}/purchases`),
+  // Every order out for delivery now, for the live map (riders' positions, doors, routes). Poll every refresh_in_s.
+  getLiveDeliveries: (marketId?: string) => request(`/admin/deliveries/live${marketId ? `?market_id=${marketId}` : ""}`),
   // Agent: drop a paid order's goods at a hub in its market. `hubId` is only
   // needed when the market has more than one.
   // Live fee rules (set by an owner) and whether new orders are open.

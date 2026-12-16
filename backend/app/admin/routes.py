@@ -706,6 +706,20 @@ async def admin_order_purchases(
     ]
 
 
+@router.get("/deliveries/live")
+async def admin_live_deliveries(
+    market_id: uuid.UUID | None = None,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin()),
+) -> dict:
+    """Every order out for delivery right now, for the live map: each rider's latest position, the customer's door,
+    the market and the last road route. Flags riders gone quiet (`stale`) and deliveries past their arrival time
+    (`late`). Never asks Google: see tracking/service.py::live_for_admin. Ask again every `refresh_in_s` seconds."""
+    from app.tracking import service as tracking
+
+    return await tracking.live_for_admin(db, market_id=market_id)
+
+
 @router.post("/orders/{order_id}/authorization/raise")
 async def admin_raise_cap(
     order_id: uuid.UUID,
