@@ -22,6 +22,7 @@ export default function MarketCard({
   actionLabel,
   showCategories = false,
   plainHeader = false,
+  wide = false,
 }: {
   market: Market;
   status: MarketCardStatus;
@@ -32,16 +33,21 @@ export default function MarketCard({
   showCategories?: boolean;
   /** A drawn district tag in place of the photo (used when the photo would repeat another card's). */
   plainHeader?: boolean;
+  /** Photo beside the details instead of above them, for a market that has the row to itself. */
+  wide?: boolean;
 }) {
   const href = `/markets/${market.slug}`;
 
   return (
     <Link
       href={href}
-      className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-canvas transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_22px_40px_-20px_rgba(0,0,0,0.45)]"
+      className={
+        "group flex h-full flex-col overflow-hidden rounded-[2rem] border border-line bg-canvas transition duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_22px_40px_-20px_rgba(0,0,0,0.45)] " +
+        (wide ? "sm:flex-row" : "")
+      }
     >
       {plainHeader ? (
-        <div className="relative flex h-48 flex-col justify-between overflow-hidden bg-[#F3E6D6] p-5">
+        <div className={"relative flex h-48 flex-col justify-between overflow-hidden bg-[#F3E6D6] p-5 " + (wide ? "sm:h-auto sm:min-h-[18rem] sm:w-[46%] sm:shrink-0" : "")}>
           {/* a stall awning, drawn */}
           <svg aria-hidden viewBox="0 0 240 40" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-7 w-full">
             {Array.from({ length: 12 }, (_, i) => (
@@ -59,21 +65,21 @@ export default function MarketCard({
           </span>
         </div>
       ) : (
-      <div className="relative h-48 overflow-hidden">
+      <div className={"relative h-48 overflow-hidden " + (wide ? "sm:h-auto sm:min-h-[18rem] sm:w-[46%] sm:shrink-0" : "")}>
         <Image
           src={coverImageForMarket(market)}
           alt=""
           aria-hidden
           fill
-          sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+          sizes={wide ? "(min-width: 640px) 45vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"}
           className="object-cover transition duration-300 group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-black/0 to-black/0" />
       </div>
       )}
-      <div className="flex flex-1 flex-col p-5">
+      <div className={"flex flex-1 flex-col p-5 " + (wide ? "sm:justify-center sm:p-8" : "")}>
         <div className="flex items-start justify-between gap-3">
-          <h3 className="font-display text-xl font-extrabold">{market.name}</h3>
+          <h3 className={"font-display font-extrabold " + (wide ? "text-2xl sm:text-3xl" : "text-xl")}>{market.name}</h3>
           <span className={"shrink-0 rounded-full px-2.5 py-1 text-[0.7rem] font-bold " + STATUS_PILL[status]}>
             {status === "open" && (
               <span className="relative mr-1.5 inline-flex h-1.5 w-1.5 align-middle">
@@ -88,8 +94,8 @@ export default function MarketCard({
           {market.city} · {venueLabel}
           {timeLabel && <> · {timeLabel}</>}
         </p>
-        <p className="mt-2 line-clamp-2 text-muted">{market.description}</p>
-        {showCategories && (
+        <p className={"mt-2 text-muted " + (wide ? "line-clamp-4 sm:text-lg" : "line-clamp-2")}>{market.description}</p>
+        {(showCategories || wide) && market.categories?.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {market.categories.map((cat) => (
               <span key={cat} className="rounded-full bg-canvas-deep px-2.5 py-1 text-xs font-semibold capitalize text-muted">

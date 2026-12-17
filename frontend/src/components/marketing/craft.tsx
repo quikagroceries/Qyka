@@ -88,3 +88,36 @@ export function TextureBand({ src, opacity = 0.3, size = "672px auto", children 
     </div>
   );
 }
+
+/**
+ * The landing page's section backgrounds. Each section sits on one full-width band, and no two bands in a row share
+ * a colour: the page reads as distinct chapters instead of one long cream sheet. Pick the next section's tone so it
+ * differs from the one above it (MarketingPage lists the order).
+ */
+export const BAND_TONES = {
+  cream: "rgb(var(--canvas))",
+  paper: "#FFFFFF",
+  blush: "#FBEFE3",
+} as const;
+export type BandTone = keyof typeof BAND_TONES;
+
+/**
+ * Every green surface on the marketing site (sections, cards, badges): the market green with the street-map drawing
+ * over it, the same as the markets section and "Apply in the Qyka app", so no green is ever just a flat fill.
+ */
+export const GREEN_MAP: CSSProperties = {
+  backgroundColor: "#2F5236",
+  backgroundImage: "url(/images/market-map-grid.jpg)",
+  // one map stretched over the whole surface (never tiled, so no joins show)
+  backgroundSize: "cover",
+  backgroundRepeat: "no-repeat",
+  backgroundPosition: "center",
+};
+
+export function Band({ tone, children, className = "" }: { tone: BandTone; children: ReactNode; className?: string }) {
+  return (
+    <div className={"relative " + className} style={{ background: BAND_TONES[tone] }} data-band={tone} data-nav-tone={tone === "paper" ? "light" : "cream"}>
+      {children}
+    </div>
+  );
+}

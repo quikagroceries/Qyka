@@ -253,8 +253,8 @@ export const LANDING = {
       {
         name: "Ordering",
         questions: [
-          { q: "How do I place an order?", a: "Write a free-text list of what you need — just like you'd text a friend. Choose a market or supermarket, set your delivery address, and deposit to start. Your agent picks up from there." },
-          { q: "Can I add items after placing my order?", a: "Yes, for a small flat add-item fee per addition (the amount is on the Pricing page). Your agent will confirm availability and price before purchasing." },
+          { q: "How do I place an order?", a: "Write a free-text list of what you need — just like you'd text a friend. Choose a market or supermarket, set your delivery address, and pay a 30% deposit to start. Your agent picks up from there." },
+          { q: "Can I add items after placing my order?", a: "Yes, for a small flat add-item fee per addition, which the app shows you before you add anything. Your agent will confirm availability and price before purchasing." },
           { q: "What if something on my list isn't available?", a: "Your agent chats with you in real time. They'll suggest substitutions, send photos, and wait for your approval before buying anything different." },
         ],
       },
@@ -263,7 +263,7 @@ export const LANDING = {
         questions: [
           { q: "How does payment work?", a: "You deposit upfront based on your estimated list. Your agent pays vendors by bank transfer — never cash. After shopping, you pay only for what was actually bought. Unspent funds are refunded to your wallet within 24 hours." },
           { q: "What if the price is higher than my budget?", a: "Your agent will contact you before exceeding your deposit. You can approve the extra spend, reduce quantities, or skip items — you're always in control." },
-          { q: "What are the fees?", a: "Groceries at market cost (no markup), a service fee, a delivery fee, and a small flat fee only if you add items after the run starts. The current amounts are always on the Pricing page. That's it — no hidden charges." },
+          { q: "What are the fees?", a: "Groceries at market cost (no markup), a 7.5% service fee, a ₦1,500 delivery fee, and a small flat fee only if you add items after the run starts. The app shows every amount before you pay. That's it — no hidden charges." },
         ],
       },
       {
@@ -313,8 +313,6 @@ export const LANDING = {
         links: [
           { label: "Get the app", href: "/#get-app" },
           { label: "How it works", href: "/#how-it-works" },
-          { label: "Markets", href: "/markets" },
-          { label: "Pricing", href: "/#pricing" },
         ],
       },
       earn: {

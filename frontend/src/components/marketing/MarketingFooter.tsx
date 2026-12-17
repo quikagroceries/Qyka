@@ -8,7 +8,7 @@ import { useT } from "@/lib/locale";
 import footerStrip from "@/assets/illustrations/footer.webp";
 
 const COLUMNS = [
-  { key: "qyka", links: [["how", "/#how-it-works"], ["markets", "/markets"], ["pricing", "/pricing"], ["help", "/help"]] },
+  { key: "qyka", links: [["how", "/#how-it-works"], ["help", "/help"]] },
   { key: "earn", links: [["agent", "/for-agents"], ["rider", "/for-riders"]] },
   { key: "company", links: [["about", "/about"], ["trust", "/trust-and-safety"]] },
 ] as const;

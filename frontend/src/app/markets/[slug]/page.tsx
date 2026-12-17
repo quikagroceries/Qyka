@@ -122,7 +122,7 @@ export default async function MarketPage({ params }: PageProps) {
               </div>
 
               <div className="w-full lg:w-1/2 flex flex-col pt-4">
-                <Link href="/markets" className="text-sm font-semibold text-brand-orange-dark mb-6 inline-flex items-center hover:underline">
+                <Link href="/#markets" className="text-sm font-semibold text-brand-orange-dark mb-6 inline-flex items-center hover:underline">
                   &larr; Back to all markets
                 </Link>
 

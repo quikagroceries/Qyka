@@ -35,7 +35,7 @@ export default function HelpPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <AnnouncementBar />
-      <MarketingHeader />
+      <MarketingHeader overlay />
       
       <HelpClient />
 

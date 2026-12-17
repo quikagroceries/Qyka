@@ -23,6 +23,33 @@ export const PAPER: React.CSSProperties = {
   backgroundPositionY: "0, 34px",
 };
 
+/** The ruling alone (margin line and the 36px lines), for paper that isn't a torn slip, like a list inside the app. */
+export const RULED: React.CSSProperties = {
+  backgroundImage: PAPER.backgroundImage,
+  backgroundPositionY: "0, -1px",
+};
+
+/** The handwritten heading on a slip: one 36px row tall. */
+export const SLIP_TITLE = "font-hand text-[2.1rem] font-bold leading-[36px] text-ink";
+/** One written line on a slip: exactly one 36px row, so it sits on its ruled line. */
+export const SLIP_ROW = "flex h-9 items-center font-hand text-[1.35rem] leading-9 text-ink";
+
+/**
+ * The market list slip every list on the site is written on (the waitlist form's paper): torn top edge, orange band,
+ * margin line, rules every 36px, and the same soft shadow. Put SLIP_TITLE and SLIP_ROW lines inside so they sit on
+ * the rules.
+ */
+export function ListSlip({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={"drop-shadow-[0_22px_30px_rgba(120,70,30,0.22)] " + className}>
+      <div className="relative bg-white pb-8 pl-14 pr-6 pt-10 sm:pr-10" style={PAPER}>
+        <span aria-hidden className="absolute inset-x-0 top-0 h-[10px] bg-brand-orange" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Text that writes itself on, word by word, left to right, at roughly handwriting speed, the first time it scrolls
  * into view (`go`, from the whole slip). `start` is when to begin (seconds), so lines can follow one another. Plain text for reduced motion.

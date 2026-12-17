@@ -60,8 +60,9 @@ function RoleCard({ on, label, art, onPress }: { on: boolean; label: string; art
       className={
         "relative flex min-h-[76px] flex-1 flex-col items-start justify-between gap-1 rounded-2xl border-2 px-3 pb-2 pt-2.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark " +
         (on
-          ? "border-brand-orange bg-[#FBE7D5] shadow-[0_3px_0_#D9702F]"
-          : "border-ink/15 bg-white shadow-[0_3px_0_rgba(33,26,20,0.12)] hover:-translate-y-0.5 hover:border-ink/30")
+          // see-through, so the slip's ruled lines show behind the choices; the picked one keeps a light tint
+          ? "border-brand-orange bg-[#FBE7D5]/40 shadow-[0_3px_0_#D9702F]"
+          : "border-ink/15 bg-transparent shadow-[0_3px_0_rgba(33,26,20,0.12)] hover:-translate-y-0.5 hover:border-ink/30")
       }
     >
       <span aria-hidden className="text-xl leading-none">{art}</span>
@@ -252,20 +253,14 @@ export default function WaitlistSection() {
   const showCount = stats && stats.total >= SHOW_COUNT_FROM;
 
   return (
-    <section id={WAITLIST_ID} className="relative scroll-mt-24 bg-[#EFECE4]">
-      {/* the market pattern, faint enough that the form stays crisp; faded into the page at top and bottom */}
+    <section id={WAITLIST_ID} data-nav-tone="sand" className="relative scroll-mt-24 bg-[#EFECE4]">
+      {/* The market pattern, edge to edge: the only patterned section on the page, so it stands apart from the
+          plain sections either side of it without needing a colour of its own. */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-multiply"
-        style={{
-          backgroundImage: "url(/images/market-pattern-tile.jpg)",
-          backgroundSize: "672px auto",
-          maskImage: "linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent)",
-          WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 12%, #000 88%, transparent)",
-        }}
+        style={{ backgroundImage: "url(/images/market-pattern-tile.jpg)", backgroundSize: "672px auto" }}
       />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-canvas to-transparent" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-canvas to-transparent" />
       <div className="relative mx-auto grid max-w-6xl items-start gap-10 px-4 py-16 sm:px-6 sm:py-28 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
         {/* What it is, how to join, where people are waiting, who to ask */}
         <Reveal y={24}>

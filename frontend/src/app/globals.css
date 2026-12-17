@@ -491,3 +491,49 @@ body {
 .admin-ui .animate-page-in { animation-duration: 140ms; }
 /* Admin buttons: the shared Button is sized for thumbs on the shop screens; an admin console wants it denser. */
 .admin-ui button[class*="min-h-[44px]"] { min-height: 38px; font-size: 0.875rem; padding-inline: 1rem; }
+
+/* The hero's market street (components/marketing/sections/Hero.tsx): clouds drift across the sky, and a Qyka
+   rider rides across the road, then waits off screen before the next run. Off for reduced motion. */
+@keyframes qyka-drift {
+  from { transform: translateX(-30vw); }
+  to { transform: translateX(130vw); }
+}
+/* in steps of the rider's own width, so it crosses the whole scene at any screen size */
+@keyframes qyka-ride {
+  0% { transform: translateX(-120%); }
+  62% { transform: translateX(840%); }
+  100% { transform: translateX(840%); }
+}
+/* a cloud easing back and forth in its own patch of sky */
+@keyframes qyka-sway {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--sway, 40px)); }
+}
+/* something crossing the street from --from to --to (in its own widths), then gone for the rest of the loop */
+@keyframes qyka-cross {
+  0% { transform: translateX(var(--from)); }
+  70% { transform: translateX(var(--to)); }
+  100% { transform: translateX(var(--to)); }
+}
+/* the hero street at each time of day (data-sky on the hero; lanterns, .hero-lit, are light so they're left alone) */
+.hero-art img { transition: filter 1.5s ease; }
+[data-sky="early"] .hero-art img:not(.hero-lit) { filter: sepia(0.14) saturate(1.05) hue-rotate(-10deg) brightness(1.02); }
+[data-sky="afternoon"] .hero-art img:not(.hero-lit) { filter: saturate(1.12) brightness(1.03); }
+[data-sky="golden"] .hero-art img:not(.hero-lit) { filter: sepia(0.32) saturate(1.3) hue-rotate(-12deg) brightness(0.97); }
+[data-sky="night"] .hero-art img:not(.hero-lit) { filter: sepia(0.5) hue-rotate(190deg) saturate(0.55) brightness(0.55); }
+[data-sky="night"] .hero-lit { filter: drop-shadow(0 0 10px rgba(255, 196, 96, 0.8)); }
+@keyframes qyka-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes qyka-walk {
+  from { transform: translateX(0); }
+  to { transform: translateX(-380%); }
+}
+@keyframes qyka-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qyka-motion { animation: none !important; }
+}

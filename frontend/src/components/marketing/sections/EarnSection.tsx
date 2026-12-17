@@ -1,87 +1,150 @@
+"use client";
+
 import Link from "next/link";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
+import { motion, useReducedMotion } from "framer-motion";
 
 import { useT } from "@/lib/locale";
 import { Reveal } from "@/components/marketing/motion";
-import { Float } from "@/components/marketing/anim";
-import { SectionRider, type RiderArt } from "@/components/marketing/SectionRider";
+import SectionHead from "@/components/marketing/SectionHead";
+import { GREEN_MAP } from "@/components/marketing/craft";
 
-import riderScooterBasket from "@/assets/illustrations/rider-scooter-basket-1.webp";
-import earnAgentPose from "@/assets/illustrations/char-agent-phone-black.webp";
-import earnRiderPose from "@/assets/illustrations/char-rider-scooter.webp";
+import shopperAgent from "@/assets/illustrations/landing/shopper-agent.webp";
+import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
 
-const RIDER_ART: RiderArt = { src: riderScooterBasket, size: "w-20 sm:w-28 lg:w-32", bump: true };
 
-/** A shopping bag with a price tag, drawn: the agent's mark. */
-const BagIcon = () => (
-  <svg viewBox="0 0 32 32" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M6 11h20l-1.6 15.2a2 2 0 0 1-2 1.8H9.6a2 2 0 0 1-2-1.8L6 11Z" />
-    <path d="M11.5 11V8.5a4.5 4.5 0 0 1 9 0V11" />
-    <path d="M13 18.5l2.4 2.4 4.6-5" />
-  </svg>
-);
+/*
+ * Earn with Qyka: the two jobs as Qyka work badges, each hanging from a lanyard and clip, the way you'd wear one in
+ * the market. Orange for shopper agents, market green for riders. Hover one and it swings on its clip, like picking
+ * the badge up to look at it.
+ */
 
-/** A motorbike, drawn: the rider's mark. */
-const BikeIcon = () => (
-  <svg viewBox="0 0 32 32" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="7.5" cy="22" r="4" />
-    <circle cx="24.5" cy="22" r="4" />
-    <path d="M7.5 22h7l4-7h4l2 7" />
-    <path d="M18.5 15l-2-5h-3M11 15h7" />
-    <path d="M22.5 15l1-4h3" />
-  </svg>
-);
+type Tone = { card: string; ink: string; sub: string; strap: string; tick: string; button: string; slot: string; bars: string };
+const TONES: Record<"agent" | "rider", Tone> = {
+  agent: {
+    card: "bg-brand-orange",
+    ink: "text-[#1A1A1A]",
+    sub: "text-[#1A1A1A]/75",
+    strap: "#2F5236",
+    tick: "bg-[#1A1A1A] text-brand-orange",
+    button: "bg-[#1A1A1A] text-[#FFF6EA] hover:bg-[#1A1A1A]/85",
+    slot: "bg-[#C9762F]",
+    bars: "#1A1A1A",
+  },
+  rider: {
+    card: "bg-[#2F5236]",
+    ink: "text-[#FFF6EA]",
+    sub: "text-[#FFF6EA]/75",
+    strap: "#EE9A5A",
+    tick: "bg-brand-orange text-[#1A1A1A]",
+    button: "bg-brand-orange text-[#1A1A1A] hover:bg-brand-orange-dark",
+    slot: "bg-[#21402A]",
+    bars: "#FFF6EA",
+  },
+};
 
-/** The small printed label at the top of each card: its number and the role, with the role's drawn mark. */
-function Tag({ n, label, icon, dark }: { n: string; label: string; icon: React.ReactNode; dark?: boolean }) {
+/** The strap and the metal clip the badge hangs from. */
+function Lanyard({ colour }: { colour: string }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className={"font-display text-xs font-extrabold tracking-[0.18em] " + (dark ? "text-[#1A1A1A]/70" : "text-brand-orange-dark")}>
-        {n} · {label.toUpperCase()}
-      </span>
-      <span className={"grid h-12 w-12 place-items-center rounded-2xl transition duration-300 group-hover:-rotate-6 " + (dark ? "bg-[#1A1A1A] text-brand-orange" : "bg-[#FBE7D5] text-brand-orange-dark")}>
-        {icon}
-      </span>
+    <div aria-hidden className="relative mx-auto h-20 w-24">
+      {/* the strap: two bands meeting at the clip */}
+      <svg viewBox="0 0 96 80" className="absolute inset-0 h-full w-full">
+        <path d="M18 0 L42 58 H54 L78 0 H66 L48 44 L30 0 Z" fill={colour} />
+        <path d="M24 0 L45 50 M72 0 L51 50" stroke="#fff" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="3 3" fill="none" />
+      </svg>
+      {/* the clip */}
+      <span className="absolute bottom-0 left-1/2 h-7 w-5 -translate-x-1/2 rounded-b-md rounded-t-sm border-2 border-[#8A8A8A] bg-gradient-to-b from-[#E8E8E8] to-[#B9B9B9]" />
     </div>
   );
 }
 
-export default function EarnSection({ caption }: { caption: string }) {
-  const t = useT();
+/** Decorative barcode for the foot of a badge. */
+function Barcode({ colour }: { colour: string }) {
+  const bars = [2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 1, 3, 2, 1, 3, 1, 2, 2, 1, 3, 1];
+  let x = 0;
   return (
-    <section className="relative mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-24">
-      <SectionRider caption={caption} art={RIDER_ART} dir="rtl" />
-      <div className="grid gap-5 md:grid-cols-2">
-        <Reveal x={-36} y={0} className="h-full">
-          <div className="group relative flex h-full flex-col rounded-[2rem] border-2 border-transparent bg-brand-orange p-7 transition duration-300 ease-out hover:-translate-y-2 hover:border-[#1A1A1A] hover:shadow-[0_30px_50px_-24px_rgba(217,112,47,0.6)] sm:p-9">
-            <Tag n="01" label={t.earn.agent.tag} icon={<BagIcon />} dark />
-            <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight text-[#1A1A1A] sm:text-4xl">{t.earn.agent.title}</h2>
-            <p className="mt-2 max-w-sm text-[#1A1A1A]/80">{t.earn.agent.body}</p>
-            <Link
-              href="/for-agents"
-              className="mt-6 inline-flex min-h-[48px] w-fit items-center rounded-full bg-surface px-6 font-display font-bold text-ink shadow-sm transition hover:bg-canvas active:scale-[0.97]"
-            >
-              {t.earn.agent.cta}
-            </Link>
-            <div className="mt-6 rounded-3xl bg-surface p-3">
-              <Float amp={4} dur={3.8}><Image src={earnAgentPose} alt="" aria-hidden className="mx-auto h-44 object-contain" /></Float>
+    <svg viewBox="0 0 80 22" className="h-6 w-24" aria-hidden>
+      {bars.map((w, i) => {
+        const r = <rect key={i} x={x} y="0" width={w} height="22" fill={i % 2 ? "transparent" : colour} />;
+        x += w + 1.3;
+        return r;
+      })}
+    </svg>
+  );
+}
+
+function Badge({ kind, n, art, href, delay }: { kind: "agent" | "rider"; n: string; art: StaticImageData; href: string; delay: number }) {
+  const t = useT();
+  const e = t.earn[kind];
+  const tone = TONES[kind];
+  const still = !!useReducedMotion();
+  return (
+    <Reveal y={30} delay={delay} className="h-full">
+      <motion.div
+        className="flex h-full origin-top flex-col"
+        whileHover={still ? undefined : { rotate: [0, kind === "agent" ? -2.2 : 2.2, kind === "agent" ? 1.2 : -1.2, 0] }}
+        transition={{ duration: 1.1, ease: "easeInOut" }}
+      >
+        <Lanyard colour={tone.strap} />
+        <div
+          className={"relative -mt-1 flex flex-1 flex-col rounded-[2rem] p-6 shadow-[0_30px_50px_-28px_rgba(0,0,0,0.55)] sm:p-8 " + tone.card}
+          style={kind === "rider" ? GREEN_MAP : undefined}
+        >
+          {/* the punched slot the clip goes through */}
+          <span aria-hidden className={"absolute left-1/2 top-3 h-2.5 w-14 -translate-x-1/2 rounded-full " + tone.slot} />
+
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <span className={"font-display text-xs font-extrabold uppercase tracking-[0.2em] " + tone.ink}>
+              Qyka · {e.tag}
+            </span>
+            <span className={"font-display text-xs font-extrabold tabular-nums tracking-[0.2em] " + tone.sub}>{n}</span>
+          </div>
+
+          {/* the "ID photo": the illustration, framed */}
+          <div className="mt-4 flex items-end gap-4">
+            <div className="relative h-36 w-36 shrink-0 overflow-hidden rounded-2xl bg-white shadow-inner sm:h-40 sm:w-40">
+              <Image src={art} alt="" aria-hidden fill sizes="160px" className="object-contain p-2" />
+            </div>
+            <div className="min-w-0 pb-1">
+              <p className={"text-[0.65rem] font-bold uppercase tracking-[0.18em] " + tone.sub}>{t.earn.name}</p>
+              <p className={"font-hand text-4xl leading-none " + tone.ink}>{t.earn.you}</p>
             </div>
           </div>
-        </Reveal>
-        <Reveal x={36} y={0} className="h-full">
-          <div className="group relative flex h-full flex-col rounded-[2rem] border-2 border-line bg-surface p-7 shadow-sm transition duration-300 ease-out hover:-translate-y-2 hover:border-brand-orange hover:shadow-[0_30px_50px_-24px_rgba(44,76,50,0.45)] sm:p-9">
-            <Tag n="02" label={t.earn.rider.tag} icon={<BikeIcon />} />
-            <h2 className="mt-6 font-display text-3xl font-extrabold leading-tight text-ink sm:text-4xl">{t.earn.rider.title}</h2>
-            <p className="mt-2 max-w-sm text-muted">{t.earn.rider.body}</p>
-            <Link
-              href="/for-riders"
-              className="mt-6 inline-flex min-h-[48px] w-fit items-center rounded-full bg-brand-orange px-6 font-display font-bold text-[#1A1A1A] shadow-sm transition hover:bg-brand-orange-dark active:scale-[0.97]"
-            >
-              {t.earn.rider.cta}
+
+          <h3 className={"mt-6 font-display text-2xl font-extrabold leading-tight sm:text-3xl " + tone.ink}>{e.title}</h3>
+          <ul className="mt-4 space-y-2">
+            {e.facts.map((f) => (
+              <li key={f} className={"flex items-center gap-2.5 text-[0.95rem] font-semibold " + tone.ink}>
+                <span className={"grid h-5 w-5 shrink-0 place-items-center rounded-full " + tone.tick}>
+                  <svg viewBox="0 0 24 24" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="3.4" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </span>
+                {f}
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-auto flex items-end justify-between gap-4 pt-7">
+            <Link href={href} className={"inline-flex min-h-[48px] items-center gap-2 rounded-full px-6 font-display font-bold transition active:scale-[0.97] " + tone.button}>
+              {e.cta}
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </Link>
-            <Float amp={4} dur={3.2}><Image src={earnRiderPose} alt="" aria-hidden className="mx-auto mt-6 h-52 object-contain" /></Float>
+            <Barcode colour={tone.bars} />
           </div>
-        </Reveal>
+        </div>
+      </motion.div>
+    </Reveal>
+  );
+}
+
+// (`caption` was the line for the rider who used to ride through here.)
+export default function EarnSection(_props: { caption: string }) {
+  const t = useT();
+  return (
+    <section className="relative mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pb-24 sm:pt-24">
+      <SectionHead eyebrow={t.earn.eyebrow} title={t.earn.title} sub={t.earn.sub} />
+      <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-10">
+        <Badge kind="agent" n="01" art={shopperAgent} href="/for-agents" delay={0} />
+        <Badge kind="rider" n="02" art={dispatchRider} href="/for-riders" delay={0.12} />
       </div>
     </section>
   );

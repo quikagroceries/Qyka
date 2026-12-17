@@ -1,68 +1,50 @@
 "use client";
 
-import { useRef } from "react";
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import { useState } from "react";
 
 import { useT } from "@/lib/locale";
 import SectionHead from "@/components/marketing/SectionHead";
-import HowItWorks from "@/components/marketing/HowItWorks";
+import OrderSimulator from "@/components/marketing/OrderSimulator";
+import JourneySteps, { Revealer } from "@/components/marketing/JourneySteps";
 
 /**
- * The route an order travels, drawn in pen behind the section: from the top-left, down past the steps, to the
- * bottom-right. It draws itself on once, as the section comes into view.
+ * How it works, as the order's journey: three illustrated steps joined by a road a rider rides as you scroll
+ * (JourneySteps). "Play an order" (OrderSimulator: you run one order yourself, with a guide saying what's happening)
+ * is one tap away for anyone who wants to try it, instead of competing with the pictures.
  */
-const ROUTE = "M-40 40 C 120 40, 150 150, 90 260 S 60 470, 250 520 S 520 470, 600 640 S 820 820, 1040 760";
-
-function RouteLine() {
-  const ref = useRef<SVGSVGElement>(null);
-  const seen = useInView(ref, { once: true, amount: 0.25 });
-  const still = useReducedMotion();
-  return (
-    <svg
-      ref={ref}
-      aria-hidden
-      viewBox="0 0 1000 800"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-x-0 top-6 -z-0 hidden h-[calc(100%-3rem)] w-full lg:block"
-    >
-      <defs>
-        <mask id="route-reveal" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1200" height="1000">
-          <motion.path
-            d={ROUTE}
-            fill="none"
-            stroke="#fff"
-            strokeWidth="10"
-            vectorEffect="non-scaling-stroke"
-            initial={still ? false : { pathLength: 0 }}
-            animate={seen ? { pathLength: 1 } : undefined}
-            transition={{ duration: 2.4, ease: [0.45, 0, 0.2, 1] }}
-          />
-        </mask>
-      </defs>
-      <path
-        d={ROUTE}
-        mask="url(#route-reveal)"
-        fill="none"
-        stroke="#D9702F"
-        strokeOpacity="0.55"
-        strokeWidth="2"
-        strokeDasharray="6 6"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
-
 // `caption` was the narrator's line; the narrator no longer rides through this section.
 export default function HowItWorksSection(_props: { caption: string }) {
   const t = useT();
+  const j = t.how.journey;
+  const [demo, setDemo] = useState(false);
   return (
-    <section id="how-it-works" className="relative scroll-mt-24 mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-      <RouteLine />
-      <div className="relative">
-        <SectionHead eyebrow={t.how.eyebrow} title={t.how.title} />
-        <HowItWorks />
+    <section id="how-it-works" className="relative mx-auto max-w-6xl scroll-mt-24 px-4 py-16 sm:px-6 sm:py-24">
+      <SectionHead eyebrow={t.how.eyebrow} title={t.how.title} />
+      <JourneySteps />
+
+      <div className="mt-12 flex flex-col items-center gap-2 text-center">
+        <button
+          type="button"
+          onClick={() => setDemo((d) => !d)}
+          aria-expanded={demo}
+          aria-controls="how-demo"
+          className="group/try inline-flex min-h-[52px] items-center gap-2 rounded-full border-2 border-ink bg-surface px-7 font-display font-bold text-ink transition hover:bg-ink hover:text-white active:scale-[0.97]"
+        >
+          {demo ? j.hideDemo : j.tryIt}
+          <svg viewBox="0 0 24 24" className={"h-5 w-5 transition-transform " + (demo ? "rotate-180" : "group-hover/try:translate-y-0.5")} fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+            <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        {!demo && <p className="text-sm text-muted">{j.tryHint}</p>}
+      </div>
+      <div id="how-demo">
+        <Revealer open={demo}>
+          <div className="pt-6 text-center">
+            <h3 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{t.how.sim.title}</h3>
+            <p className="mx-auto mt-2 max-w-xl text-muted">{t.how.sim.sub}</p>
+          </div>
+          <OrderSimulator />
+        </Revealer>
       </div>
     </section>
   );

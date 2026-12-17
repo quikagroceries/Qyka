@@ -21,6 +21,8 @@ export type MarginArt = {
   rotate?: number;
   /** How far it drifts against the scroll, in px (positive drifts up). */
   drift?: number;
+  /** Stand in front of the section's card instead of behind it (for a drawing whose speech bubble must show). */
+  front?: boolean;
 };
 
 const GLOWS = {
@@ -37,7 +39,7 @@ function Art({ art, progress }: { art: MarginArt; progress: ReturnType<typeof us
   return (
     <motion.div
       aria-hidden
-      className="pointer-events-none absolute hidden xl:block"
+      className={"pointer-events-none absolute hidden xl:block " + (art.front ? "z-20" : "")}
       style={{
         top: `${art.top}%`,
         width: art.width,

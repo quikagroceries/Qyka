@@ -5,11 +5,19 @@
 // Subjects on each link keep applications, support and press apart.
 export const CONTACT_EMAIL = "qykagroup@gmail.com";
 
+// Qyka's WhatsApp number, international format without the + (e.g. "2348012345678"). Empty until there's a real
+// one: every WhatsApp option on the help page stays hidden while it's empty, so nobody is sent to a dead number.
+export const WHATSAPP = "";
+
+export function whatsapp(text?: string) {
+  return WHATSAPP ? `https://wa.me/${WHATSAPP}${text ? `?text=${encodeURIComponent(text)}` : ""}` : null;
+}
+
 export function mailto(subject?: string) {
   return `mailto:${CONTACT_EMAIL}${subject ? `?subject=${encodeURIComponent(subject)}` : ""}`;
 }
 
-function mailtoWithBody(subject: string, body: string) {
+export function mailtoWithBody(subject: string, body: string) {
   return `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
