@@ -15,6 +15,7 @@ import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import { DEV_TOOLS } from '@/lib/devFlags';
+import LegalNote from '@/components/LegalNote';
 
 const ART = require('../../assets/illustrations/dispatch-rider.webp');
 
@@ -154,7 +155,7 @@ export default function SignIn() {
 
           <View className="items-center gap-1">
             <Text className="text-sm text-muted">New here? Continue with your number, then apply to ride.</Text>
-            <Text className="mt-4 max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
+            <LegalNote className="mt-4 max-w-[280px]" />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

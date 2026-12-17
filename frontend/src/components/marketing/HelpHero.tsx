@@ -5,12 +5,22 @@ import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import { WordReveal } from "@/components/marketing/anim";
-import conversation from "@/assets/illustrations/agent-customer-conversation.webp";
+import { Reveal } from "@/components/marketing/motion";
+import stalls from "@/assets/illustrations/landing/hero/stalls.webp";
+import front from "@/assets/illustrations/landing/hero/front.webp";
+import back from "@/assets/illustrations/landing/hero/back.webp";
+import cloud1 from "@/assets/illustrations/landing/hero/cloud-1.webp";
+import cloud3 from "@/assets/illustrations/landing/hero/cloud-3.webp";
+import agentWave from "@/assets/illustrations/landing/hero/agent-wave.webp";
+import shopper from "@/assets/illustrations/landing/hero/shopper-qyka.webp";
+import chat from "@/assets/illustrations/landing/icon-chat.webp";
 
 /*
- * The top of the help page, on warm peach with a sun and a dotted route ("we find the way"): how can we help, a big search that answers as
- * you type (pick a question and the page takes you to it, already open), a few popular questions, a way to a real
- * person, and the two people talking over a list.
+ * The top of the help page, in the same family as the home and Earn pages: the morning sky with its sun and drifting
+ * clouds, a centred "How can we help?", a big search that answers as you type (pick a question and the page takes you
+ * to it, already open), the popular questions as buttons, a way to a real person, and the market street along the
+ * bottom, where the agent waves to a shopper in the road. The street uses the same layers as the other heroes, so it
+ * changes with them.
  */
 
 export type HelpQuestion = { id: string; q: string; a: string; group: string };
@@ -19,7 +29,7 @@ export const questionId = (q: string) =>
   "q-" + q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 60);
 
 // the dotted route across the hero, in its 1200 x 600 drawing
-const ROUTE = "M120 520 C 320 600, 460 470, 600 500 S 800 600, 860 470 S 900 300, 980 250";
+const ROUTE = "M120 520 C 320 600, 460 470, 600 520 S 760 560, 820 540";
 
 const norm = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -58,71 +68,59 @@ export default function HelpHero({
 
   return (
     // it runs up under the (see-through) header, like the other pages' heroes
-    <section className="relative -mt-16 overflow-hidden pt-16 sm:-mt-[72px] sm:pt-[72px]" data-nav-tone="cream">
-      {/* warm peach, a soft sun rising behind the two people, the street map showing through only on that side, and a
-          dotted route that wanders from the search over to them: we find the way for you */}
-      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(160deg,#FFF6EA_0%,#FDE6CF_55%,#F9D7B6_100%)]" />
-      <div
-        aria-hidden
-        className="absolute inset-0 opacity-[0.55] mix-blend-multiply"
-        style={{
-          backgroundImage: "url(/images/map-light.jpg)",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          maskImage: "radial-gradient(ellipse 60% 75% at 78% 50%, #000 25%, transparent 75%)",
-          WebkitMaskImage: "radial-gradient(ellipse 60% 75% at 78% 50%, #000 25%, transparent 75%)",
-        }}
-      />
-      <div aria-hidden className="absolute right-[-12%] top-1/2 hidden h-[52rem] w-[52rem] -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(244,140,60,0.32)_0%,rgba(244,140,60,0.12)_40%,transparent_68%)] lg:block" />
-      <svg aria-hidden viewBox="0 0 1200 600" preserveAspectRatio="none" className="absolute inset-0 hidden h-full w-full lg:block">
-        {/* the dots stay dotted; a solid line drawn in the mask reveals them from the search to the people */}
-        <defs>
-          <mask id="help-route-reveal" maskUnits="userSpaceOnUse">
-            <motion.path
-              d={ROUTE}
-              fill="none"
-              stroke="#fff"
-              strokeWidth="24"
-              initial={{ pathLength: still ? 1 : 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 1.8, delay: 0.5, ease: "easeInOut" }}
-            />
-          </mask>
-        </defs>
-        <path d={ROUTE} mask="url(#help-route-reveal)" fill="none" stroke="#E07A2E" strokeOpacity="0.6" strokeWidth="4" strokeDasharray="0.5 14" strokeLinecap="round" />
-        <circle cx="980" cy="250" r="7" fill="#E07A2E" fillOpacity="0.7" />
-      </svg>
-      {/* a gentle wave into the next band (the deeper cream of Browse topics), so there is no hard seam */}
-      <svg aria-hidden viewBox="0 0 1440 80" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-10 w-full sm:h-16">
-        <path d="M0 48 C 240 10, 480 80, 720 46 S 1200 12, 1440 40 V80 H0 Z" fill="rgb(var(--canvas-deep))" />
-      </svg>
+    <section
+      data-nav-tone="light"
+      className="relative -mt-16 overflow-hidden pt-16 sm:-mt-[72px] sm:pt-[72px]"
+      style={{ background: "linear-gradient(to bottom, #FFF6EA 0%, #FDEEDC 50%, #F8DCC0 100%)" }}
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute right-[6%] top-[6%] h-16 w-16 rounded-full bg-[#F7C59F] shadow-[0_0_0_18px_rgba(247,197,159,0.35),0_0_0_40px_rgba(247,197,159,0.15)] sm:right-[12%] sm:top-[14%] sm:h-28 sm:w-28" />
+        {[{ src: cloud1, top: "10%", w: "clamp(80px,12vw,200px)", d: 100, delay: -30 }, { src: cloud3, top: "4%", w: "clamp(60px,7vw,130px)", d: 120, delay: -80 }].map((c, i) => (
+          <div key={i} className="qyka-motion absolute left-0" style={{ top: c.top, width: c.w, animation: `qyka-drift ${c.d}s linear ${c.delay}s infinite` }}>
+            <Image src={c.src} alt="" sizes="200px" className="h-auto w-full" />
+          </div>
+        ))}
+      </div>
 
-      <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-6">
-        <div>
-          <p className="font-display text-sm font-extrabold uppercase tracking-[0.18em] text-brand-orange-dark">Help centre</p>
-          <h1 className="mt-3 font-display text-[clamp(2.8rem,6.2vw,5rem)] font-extrabold leading-[0.98] tracking-[-0.035em] text-ink">
-            <WordReveal text="How can we" />{" "}
-            <span className="relative inline-block text-brand-orange-dark">
-              <WordReveal text="help?" delay={0.2} />
-              <svg aria-hidden viewBox="0 0 300 20" preserveAspectRatio="none" className="absolute -bottom-1.5 left-0 h-3 w-full text-brand-orange">
-                <motion.path
-                  d="M4 14 C 80 4, 180 4, 296 10"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="6"
-                  strokeLinecap="round"
-                  initial={{ pathLength: still ? 1 : 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.8, delay: 0.7, ease: "easeOut" }}
-                />
-              </svg>
+      <div className="relative z-10 mx-auto max-w-4xl px-4 pt-10 text-center sm:px-6 sm:pt-14">
+        <Reveal y={10}>
+          {/* the page's tag, like the Earn pages' ID tags: the chat bubbles, and what this page is */}
+          <span className="inline-flex items-center gap-2.5 rounded-full bg-brand-orange p-1 pr-4 text-[#1A1A1A] shadow-[0_10px_24px_-14px_rgba(60,40,20,0.55)]">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-white">
+              <Image src={chat} alt="" sizes="24px" className="h-auto w-5" />
             </span>
-          </h1>
-          <p className="mt-5 max-w-lg text-lg leading-relaxed text-ink/70">Orders, payments, agents and riders, answered. And when you&apos;d rather ask, a real person replies.</p>
+            <span className="font-display text-xs font-extrabold uppercase tracking-[0.16em]">Help centre</span>
+            <span aria-hidden className="h-3.5 w-px bg-[#1A1A1A]/25" />
+            <span className="font-display text-sm font-bold">Real people reply</span>
+          </span>
+        </Reveal>
+        <h1 className="mt-5 font-display text-[clamp(2.5rem,6.4vw,5.2rem)] font-extrabold leading-[0.98] tracking-[-0.035em] text-ink">
+          <WordReveal text="How can we" />{" "}
+          <span className="relative inline-block text-brand-orange-dark">
+            <WordReveal text="help?" delay={0.2} />
+            <svg aria-hidden viewBox="0 0 300 20" preserveAspectRatio="none" className="absolute -bottom-1.5 left-0 h-3 w-full text-brand-orange">
+              <motion.path
+                d="M4 14 C 80 4, 180 4, 296 10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="5"
+                strokeLinecap="round"
+                initial={{ pathLength: still ? 1 : 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ duration: 0.8, delay: 0.7, ease: "easeOut" }}
+              />
+            </svg>
+          </span>
+        </h1>
+        <Reveal y={16} delay={0.3}>
+          <p className="mx-auto mt-6 max-w-2xl text-balance text-lg leading-relaxed text-ink/70 sm:text-xl">
+            Orders, payments, agents and riders, answered. And when you&apos;d rather ask, a real person replies.
+          </p>
+        </Reveal>
 
           {/* search, answering as you type */}
-          <div className="relative mt-8 max-w-xl">
-            <label className="flex items-center gap-3 rounded-full bg-white py-2 pl-5 pr-2 shadow-[0_20px_40px_-22px_rgba(90,60,30,0.6)] ring-1 ring-[#EBD7C3] transition focus-within:ring-2 focus-within:ring-brand-orange">
+          <div className="relative mx-auto mt-8 max-w-2xl text-left">
+            <label className="flex items-center gap-3 rounded-full bg-white py-2.5 pl-6 pr-2.5 shadow-[0_20px_40px_-22px_rgba(90,60,30,0.6)] ring-1 ring-[#EBD7C3] transition focus-within:ring-2 focus-within:ring-brand-orange">
               <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-brand-orange-dark" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="m16 16 4 4" strokeLinecap="round" />
@@ -140,7 +138,7 @@ export default function HelpHero({
                 }}
                 placeholder="Search: deposit, delivery, riders…"
                 aria-label="Search help"
-                className="min-w-0 flex-1 bg-transparent py-2.5 text-[1.02rem] text-ink placeholder:text-faint focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="min-w-0 flex-1 bg-transparent py-2.5 text-lg text-ink placeholder:text-faint focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
               {query ? (
                 <button type="button" onClick={() => setQuery("")} aria-label="Clear" className="grid h-10 w-10 place-items-center rounded-full text-faint hover:bg-sunken hover:text-ink">
@@ -155,7 +153,7 @@ export default function HelpHero({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.15 }}
-                  className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-3xl bg-white p-2 shadow-[0_24px_48px_-20px_rgba(60,40,20,0.5)] ring-1 ring-line"
+                  className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-3xl bg-white p-2 shadow-[0_24px_48px_-20px_rgba(60,40,20,0.5)] ring-1 ring-line"
                 >
                   {matches.length ? (
                     <ul>
@@ -186,35 +184,34 @@ export default function HelpHero({
             </AnimatePresence>
           </div>
 
-          {/* popular questions, and a person */}
-          <p className="mt-5 max-w-xl text-sm leading-7 text-ink/60">
-            <span className="font-bold text-ink/70">Popular: </span>
-            {popular.map((p, i) => (
-              <span key={p.id}>
-                <button type="button" onClick={() => pick(p.id)} className="font-semibold text-ink underline decoration-ink/25 underline-offset-4 transition hover:text-brand-orange-dark hover:decoration-brand-orange">
-                  {p.q}
-                </button>
-                {i < popular.length - 1 ? <span className="mx-2 text-ink/30">·</span> : null}
-              </span>
+          {/* the popular questions, then a person */}
+          <div className="mx-auto mt-5 flex flex-wrap justify-center gap-2">
+            {popular.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => pick(p.id)}
+                className="inline-flex min-h-[40px] items-center rounded-full bg-white/70 px-4 text-sm font-semibold text-ink ring-1 ring-[#EBD7C3] transition hover:bg-white hover:ring-brand-orange"
+              >
+                {p.q}
+              </button>
             ))}
-          </p>
-          <a href="#contact" className="mt-4 inline-flex items-center gap-2 font-display font-bold text-brand-orange-dark hover:underline">
+          </div>
+          <a href="#contact" className="mt-5 inline-flex items-center gap-2 font-display font-bold text-brand-orange-dark hover:underline">
             Prefer a person? Talk to us
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden><path d="M12 5v14M6 13l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </a>
-        </div>
+      </div>
 
-        {/* two people sorting out a list together */}
-        <motion.div
-          initial={still ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.2 }}
-          className="relative mx-auto hidden w-full max-w-[26rem] lg:block"
-        >
-          <div className="relative aspect-square overflow-hidden rounded-full bg-[#FFF8EE] shadow-[0_30px_60px_-30px_rgba(90,60,30,0.55)] ring-8 ring-white/80">
-            <Image src={conversation} alt="A Qyka agent and a customer going through a list together" fill priority sizes="416px" className="object-contain p-10" />
-          </div>
-        </motion.div>
+      {/* the market street, the same layers as the other heroes, with the agent waving to a shopper in the road */}
+      <div aria-hidden className="pointer-events-none relative mt-2 flex justify-center sm:-mt-[3vw]">
+        <div className="relative aspect-[3/1] w-[250vw] shrink-0 sm:w-[max(100vw,1400px)]">
+          <div className="absolute inset-x-0 top-[-14%] h-full"><Image src={back} alt="" sizes="100vw" className="h-full w-full object-cover opacity-90" /></div>
+          <div className="absolute inset-0"><Image src={stalls} alt="" priority sizes="100vw" className="h-full w-full object-cover" /></div>
+          <div className="absolute bottom-[9%] left-[43.5%] w-[7.6%]"><Image src={agentWave} alt="" sizes="140px" className="h-auto w-full" /></div>
+          <div className="absolute bottom-[9%] left-[50.5%] w-[6.8%]"><Image src={shopper} alt="" sizes="120px" className="h-auto w-full" /></div>
+          <div className="absolute inset-0"><Image src={front} alt="" sizes="100vw" className="h-full w-full object-cover" /></div>
+        </div>
       </div>
     </section>
   );

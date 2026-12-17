@@ -82,6 +82,9 @@
         "asyncRoutes": {
           "web": true
         }
+      },
+      "eas": {
+        "projectId": "97238310-037f-4bdd-9d6e-f96bf3537ec7"
       }
     },
     "owner": "ftgeorge",

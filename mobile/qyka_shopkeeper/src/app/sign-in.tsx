@@ -15,6 +15,7 @@ import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import { DEV_TOOLS } from '@/lib/devFlags';
+import LegalNote from '@/components/LegalNote';
 
 const ART = require('../../assets/illustrations/map-pin-storefront.webp');
 
@@ -176,7 +177,7 @@ export default function SignIn() {
             <Text className="max-w-[300px] text-center text-sm leading-5 text-muted">
               {applying ? 'To shop, or to work as an agent or rider, use the Qyka app instead.' : 'Use the phone number or email your hub is registered with.'}
             </Text>
-            <Text className="mt-4 max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
+            <LegalNote className="mt-4 max-w-[280px]" />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

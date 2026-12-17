@@ -71,6 +71,13 @@
           "color": "#EE9A5A",
           "defaultChannel": "default"
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Qyka uses the microphone so you can record your shopping list as a voice note for your agent.",
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "experiments": {

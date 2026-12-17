@@ -154,16 +154,16 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
 /**
  * Where the rider is on the road (0 at pin 1, 0.5 at pin 2, 1 at pin 3) for how far you've scrolled through the
- * pinned stretch. It waits a moment at each pin, so every step gets its turn before the rider moves on.
+ * pinned stretch. It slows down at each pin, so every step gets its turn, but never stops: a rider standing still
+ * while you keep scrolling (the page is pinned, so nothing else moves) looked like the page had frozen, on phones
+ * most of all.
  */
 function riderAt(p: number) {
   const x = clamp01(p);
-  // Waits at each pin (a fifth of the stretch each), and rides between them.
-  if (x < 0.12) return 0;
-  if (x < 0.4) return ((x - 0.12) / 0.28) * 0.5;
-  if (x < 0.6) return 0.5;
-  if (x < 0.88) return 0.5 + ((x - 0.6) / 0.28) * 0.5;
-  return 1;
+  // Slow stretches at each pin (a fifth of the scroll each), quicker riding between them...
+  const paced = x < 0.12 ? 0 : x < 0.4 ? ((x - 0.12) / 0.28) * 0.5 : x < 0.6 ? 0.5 : x < 0.88 ? 0.5 + ((x - 0.6) / 0.28) * 0.5 : 1;
+  // ...mixed with a steady ride, so it always creeps forward at a quarter of full speed at least.
+  return 0.25 * x + 0.75 * paced;
 }
 
 /**

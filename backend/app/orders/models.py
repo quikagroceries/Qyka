@@ -164,6 +164,11 @@ class Order(Base):
     delivery_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     # "Green gate, next to the pharmacy": what the rider needs when the pin is not enough.
     delivery_landmark: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The shopping list as a voice note, for people who would rather say it than type it: a link to the
+    # recording on our Cloudinary account (checked by core.media), and how long it is. The agent plays it
+    # while shopping. The order still carries its items: a spoken list arrives as one budget item.
+    voice_note_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    voice_note_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Packing photos (proof the full order was assembled and handed to courier).
     # A JSON array of storage refs — never the bytes. Uploads must NEVER block
     # the money or the handover; they attach best-effort.

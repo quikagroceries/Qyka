@@ -65,7 +65,7 @@ const caveat = Caveat({
 });
 
 export const metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://quika.ng"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qykagroceries.com"),
   title: {
     default: "Qyka Groceries — Real groceries, shopped for you",
     template: "%s | Qyka Groceries",
@@ -86,7 +86,7 @@ export const metadata = {
     title: "Qyka Groceries — Real groceries, shopped for you",
     description:
       "Real groceries, shopped for you — from open-air markets to supermarkets. Built for how Nigerian shopping actually works.",
-    url: "https://quika.ng",
+    url: "https://qykagroceries.com",
     siteName: "Qyka Groceries",
     locale: "en_NG",
     type: "website",
@@ -104,8 +104,8 @@ const ORGANIZATION_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Organization",
   name: "Qyka Technologies Ltd",
-  url: "https://quika.ng",
-  logo: "https://quika.ng/favicon.png",
+  url: "https://qykagroceries.com",
+  logo: "https://qykagroceries.com/favicon.png",
   sameAs: [
     "https://instagram.com/qykagroceries",
     "https://x.com/qykagroceries",
@@ -124,10 +124,10 @@ const WEBSITE_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "WebSite",
   name: "Qyka Groceries",
-  url: "https://quika.ng",
+  url: "https://qykagroceries.com",
   potentialAction: {
     "@type": "SearchAction",
-    target: "https://quika.ng/markets?q={search_term_string}",
+    target: "https://qykagroceries.com/markets?q={search_term_string}",
     "query-input": "required name=search_term_string",
   },
 };

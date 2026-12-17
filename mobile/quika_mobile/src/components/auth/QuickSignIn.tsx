@@ -13,6 +13,7 @@ import { deviceLabel } from '@/lib/device';
 import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import { DEV_TOOLS } from '@/lib/devFlags';
+import LegalNote from '@/components/LegalNote';
 
 type Step = 'phone' | 'code' | 'name';
 
@@ -146,7 +147,7 @@ export default function QuickSignIn({ visible, reason, onClose, onSignedIn }: { 
                 </Pressable>
               </>
             ) : null}
-            {step === 'phone' ? <Text className="text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text> : null}
+            {step === 'phone' ? <LegalNote /> : null}
           </Animated.View>
         </KeyboardAvoidingView>
       </Animated.View>

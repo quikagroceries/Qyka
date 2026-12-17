@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Image } from '@/components/Image';
 import BankPicker from '@/components/BankPicker';
 import { Text } from '@/components/Text';
@@ -16,6 +16,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import OrderIdChip from '@/components/OrderIdChip';
 import { Button, Card, Field, Float, ItemArt, ListCard, SafeAreaView, StatusBadge } from '@/components/ui';
 import SegmentedToggle from '@/components/SegmentedToggle';
+import VoiceListCard from '@/components/VoiceListCard';
 
 import { errMsg, naira } from '@/lib/format';
 import { NOT_HERE_REASONS, timeLeft, useNow } from '@/lib/notHere';
@@ -323,6 +324,8 @@ export default function AgentOrderScreen() {
   useDaylightWhileMounted();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(0);
   // The order comes from the server and is asked for again every few seconds, so the customer's approvals and payments show up here.
   useAgentOrderSync(id);
   const { loaded, error: loadError } = useAgentOrderState();
@@ -573,7 +576,19 @@ export default function AgentOrderScreen() {
   return (
     <SafeAreaView className="flex-1 bg-canvas" edges={['top', 'bottom']}>
       <OrderBackdrop />
-      <ScrollView contentContainerClassName="gap-5 px-5 pb-10 pt-3" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      {/* Typing fields sit low on this page (the voice-list write-up, stall forms): iOS scrolls the focused field above
+          the keyboard through the scroll view's insets, Android by shrinking the page. */}
+      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === 'android'} className="flex-1">
+      <ScrollView
+        contentContainerClassName="gap-5 px-5 pb-10 pt-3"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        ref={scrollRef}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={32}
+        showsVerticalScrollIndicator={false}>
         <Animated.View entering={FadeInUp.duration(450)} className="flex-row items-center justify-between">
           <Pressable onPress={back} hitSlop={10} accessibilityLabel="Back" className="h-11 w-11 items-center justify-center rounded-full bg-surface ios:shadow-sm active:bg-sunken">
             <Text className="text-2xl text-ink">‹</Text>
@@ -663,6 +678,13 @@ export default function AgentOrderScreen() {
             <Button label="Release this order" variant="neutral" disabled={busy} onPress={() => act(() => api.releaseOrder(order.id), back)} />
           </View>
         ) : null}
+
+        <VoiceListCard
+          order={order}
+          busy={busy}
+          onSave={(list) => void act(() => api.writeUpVoiceList(order.id, list))}
+          onNeedRoom={(dy) => scrollRef.current?.scrollTo({ y: scrollY.current + dy, animated: true })}
+        />
 
         {status === 'paid' ? <DropAtHub order={order} place={place} /> : null}
 
@@ -931,6 +953,7 @@ export default function AgentOrderScreen() {
 
         {isShopping ? <Button label="Finish shopping" variant="secondary" disabled={busy} onPress={() => act(() => api.finishShopping(order.id))} /> : null}
       </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal visible={!!viewingUri} transparent animationType="fade" onRequestClose={() => setViewingUri(null)}>
         <Pressable onPress={() => setViewingUri(null)} className="flex-1 items-center justify-center bg-black/90 p-4">

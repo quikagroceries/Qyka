@@ -16,6 +16,7 @@ import { naira } from '@/lib/format';
 import { parseListLine } from '@/lib/parseListLine';
 import { api } from '@/lib/api';
 import EditProfileSheet from '@/components/EditProfileSheet';
+import { VoiceNotePlayer, VoiceNoteRecorder, type RecordedNote } from '@/components/VoiceNote';
 import { notice } from '@/lib/dialog';
 import { clock, marketOpenNow, useMarkets, usePricing } from '@/lib/catalog';
 import { orderStore } from '@/lib/orderStore';
@@ -30,6 +31,9 @@ const blank = (): Row => ({ item: '', price: '', qty: '', note: '' });
 
 const PENCIL = ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z', 'm15 5 4 4'];
 const LIST = ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'];
+const MIC = ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'];
+// A spoken list reaches the server as one budget item; the agent writes up the real items as they shop.
+const VOICE_ITEM = 'Everything in my voice note';
 
 // Each step opens with an illustration and a two-tone headline, like the intro and welcome pages.
 const COPY: Record<FlowStepKey, { art: ImageSourcePropType; top: string; accent: string }> = {
@@ -55,7 +59,8 @@ export default function NewOrder() {
   const { markets, loading: marketsLoading, error: marketsError, retry: retryMarkets } = useMarkets();
 
   const [step, setStep] = useState<FlowStepKey>('list');
-  const [mode, setMode] = useState<'freetext' | 'detailed'>('freetext');
+  const [mode, setMode] = useState<'freetext' | 'voice' | 'detailed'>('freetext');
+  const [note, setNote] = useState<RecordedNote | null>(null);
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [budget, setBudget] = useState('');
@@ -83,7 +88,12 @@ export default function NewOrder() {
   const entries: Row[] =
     mode === 'freetext'
       ? parsedLines.map((p) => ({ item: p.description, price: p.price != null ? String(p.price) : '', qty: p.quantity != null ? String(p.quantity) : '', note: '' }))
-      : rows;
+      : mode === 'voice'
+        ? note
+          ? [{ item: VOICE_ITEM, price: '', qty: '', note: '' }]
+          : []
+        : rows;
+  const spoken = mode === 'voice' && !!note;
   const filled = entries.filter((r) => r.item.trim());
   const priced = filled.filter((r) => Number(r.price) > 0);
   const unpriced = filled.filter((r) => !(Number(r.price) > 0));
@@ -114,10 +124,14 @@ export default function NewOrder() {
       setAskingName(true);
       return;
     }
+    if (spoken && !(Number(budget) > 0)) return setStep('list');
     setPlacing(true);
     setProblem('');
     try {
+      // The voice note goes up first; the order only carries its link.
+      const voice = spoken && note ? { voice_note_url: await api.uploadAudio(note.uri), voice_note_seconds: note.seconds } : {};
       const placed = await api.createOrder({
+        ...voice,
         market_id: market.id,
         delivery_address: address.trim(),
         ...(place_.landmark.trim() ? { delivery_landmark: place_.landmark.trim() } : {}),
@@ -136,6 +150,7 @@ export default function NewOrder() {
       setStep('list');
       setText('');
       setRows([blank()]);
+      setNote(null);
       setBudget('');
       setMarket(null);
       router.push(`/customer/orders/${placed.id}`);
@@ -224,7 +239,8 @@ export default function NewOrder() {
               value={mode}
               onChange={setMode}
               segments={[
-                { id: 'freetext', label: 'Free-text', icon: PENCIL, count: parsedLines.length },
+                { id: 'freetext', label: 'Type it', icon: PENCIL, count: parsedLines.length },
+                { id: 'voice', label: 'Say it', icon: MIC },
                 { id: 'detailed', label: 'Detailed', icon: LIST, count: rows.filter((r) => r.item.trim()).length },
               ]}
             />
@@ -261,6 +277,14 @@ export default function NewOrder() {
                   </Card>
                 ) : null}
               </>
+            ) : mode === 'voice' ? (
+              <Card>
+                <Text className="text-sm text-muted">
+                  Say your list the way you&apos;d tell someone going to the market for you:{' '}
+                  <Text className="font-semibold text-ink">&quot;Two paint of garri, tomatoes for 2,000, small pepper…&quot;</Text> Your agent listens to it while shopping.
+                </Text>
+                <VoiceNoteRecorder value={note} onChange={setNote} />
+              </Card>
             ) : (
               <>
                 {rows.map((r, i) => (
@@ -298,21 +322,26 @@ export default function NewOrder() {
 
             {unpriced.length > 0 ? (
               <Card>
-                <SectionHeader title="Budget for unpriced items" subtitle={`${unpriced.length} item${unpriced.length === 1 ? ' has' : 's have'} no price. About how much should they cost in total?`} />
+                <SectionHeader
+                  title={spoken ? 'About how much will it all cost?' : 'Budget for unpriced items'}
+                  subtitle={spoken ? 'A rough total is fine. Your agent tells you the real prices before buying.' : `${unpriced.length} item${unpriced.length === 1 ? ' has' : 's have'} no price. About how much should they cost in total?`}
+                />
                 <Field placeholder="Total budget ₦" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" />
               </Card>
             ) : null}
 
             <Card>
               <View className="flex-row items-center justify-between">
-                <Text className="text-muted">Your estimate · {filled.length} item{filled.length === 1 ? '' : 's'}</Text>
+                <Text className="text-muted">{spoken ? 'Your estimate · voice note' : `Your estimate · ${filled.length} item${filled.length === 1 ? '' : 's'}`}</Text>
                 <Text className="text-xl font-extrabold text-ink">{naira(goodsTotal)}</Text>
               </View>
               {problem ? <Text className="text-center text-sm font-semibold text-red-700">{problem}</Text> : null}
               <Button
                 label="Continue"
                 onPress={() => {
+                  if (mode === 'voice' && !note) return setProblem('Record your list first.');
                   if (filled.length === 0) return setProblem('Add at least one item to your list first.');
+                  if (spoken && !(Number(budget) > 0)) return setProblem('Add a rough total, so we can work out your deposit.');
                   setProblem('');
                   setStep(market ? 'address' : 'market');
                 }}
@@ -395,8 +424,9 @@ export default function NewOrder() {
         {step === 'quote' && market ? (
           <>
             <Card>
-              <SectionHeader title="Your list" subtitle="What your agent will shop for." />
-              {filled.map((r, i) => (
+              <SectionHeader title="Your list" subtitle={spoken ? 'Your agent listens to this while shopping.' : 'What your agent will shop for.'} />
+              {spoken && note ? <VoiceNotePlayer source={note.uri} seconds={note.seconds} label="Your voice note" /> : null}
+              {spoken ? null : filled.map((r, i) => (
                 <View key={i} className="flex-row items-center gap-3 border-t border-dashed border-line-strong py-2.5">
                   <ItemArt name={r.item} />
                   <Text className="flex-1 text-sm font-semibold text-ink" numberOfLines={1}>

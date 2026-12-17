@@ -33,7 +33,7 @@ Do these in order. Steps marked **(start now)** take days to be approved, so req
 ### 2.1 Things to request today
 1. **Termii sender ID (start now).** Nigerian networks only deliver SMS from approved sender names, and approval takes days. Request your name in the Termii dashboard (you chose "OE Alert"; a name people recognise, like "Qyka", gets more trust). Without it, sign-in codes may not arrive.
 2. **Paystack live account (start now).** Complete business verification so you can get `sk_live_...` keys. Test keys (`sk_test_...`) never move real money.
-3. **Your addresses.** The **API** stays on Render's own address, `https://qyka.onrender.com`: no domain needed for it (the phone app doesn't care). The **website** is `quikagroceries.com` today and moves to `qykagroceries.com` soon: both point at `qyka-web` (step 2.7). Because the API and the website are on different sites, no browser cookies are involved anywhere, which is fine: only the phone app signs people in.
+3. **Your addresses.** The **API** stays on Render's own address, `https://qyka.onrender.com`: no domain needed for it (the phone app doesn't care). The **website** is `qykagroceries.com` (and `www.`), served by `qyka-web` (step 2.7). Because the API and the website are on different sites, no browser cookies are involved anywhere, which is fine: only the phone app signs people in.
 
 ### 2.2 Make the secrets only you can make
 On your own computer (never paste these into chat or commit them):
@@ -70,8 +70,8 @@ Create a Sentry project (Python/FastAPI) and copy its DSN into `SENTRY_DSN`. Per
 ### 2.7 Point your website domain at it
 In `qyka-admin` → **Settings → Custom Domains**, add the admin portal's address (for example `admin.qykagroceries.com`), or use its Render address `qyka-admin.onrender.com`. Set its `NEXT_PUBLIC_API_BASE_URL` to `https://qyka.onrender.com`. Admins sign in at that address plus the hidden sign-in path (the same one the website used before the admin moved out).
 
-In `qyka-web` → **Settings → Custom Domains**, add `quikagroceries.com` (and `www.`) now, and `qykagroceries.com` (and `www.`) when you move; create the DNS records Render shows you at your registrar. The API needs nothing: it stays at `https://qyka.onrender.com`.
-- set `ALLOWED_ORIGINS` (production group) to **every website address and the admin portal's address**, comma-separated, `https://` only: `https://quikagroceries.com,https://www.quikagroceries.com,https://qykagroceries.com,https://www.qykagroceries.com,https://admin.qykagroceries.com`. When the move is finished, remove the old pair. (This setting only governs browsers, i.e. the website and admin; the phone app is unaffected.)
+In `qyka-web` → **Settings → Custom Domains**, add `qykagroceries.com` and `www.qykagroceries.com`; create the DNS records Render shows you at your registrar. The API needs nothing: it stays at `https://qyka.onrender.com`.
+- set `ALLOWED_ORIGINS` (production group) to **every website address and the admin portal's address**, comma-separated, `https://` only: `https://qykagroceries.com,https://www.qykagroceries.com,https://admin.qykagroceries.com`. (This setting only governs browsers, i.e. the website and admin; the phone app is unaffected.)
 - set the website's `NEXT_PUBLIC_API_BASE_URL` to `https://qyka.onrender.com` and `NEXT_PUBLIC_SITE_URL` to whichever website address is live (switch it at the move; search engines use it).
 - once `qykagroceries.com` is live, make the old address forward to it at your registrar (a permanent redirect), so old links keep working.
 - do the same, with a staging address, for the staging copy (or just use `qyka-staging-web.onrender.com`, which is fine for staging).
@@ -100,7 +100,7 @@ The server **refuses to start** in production, and lists every problem at once, 
 | `DATABASE_URL` | Where the data is | linked to the database by the blueprint | ✓ | ✓ |
 | `ALLOWED_ORIGINS` | Which website addresses (marketing + admin) may call the API from a browser | the website domains, comma-separated | `https://` only, no `localhost`, no `*` | same |
 | `KYC_ENCRYPTION_KEY` | Locks saved registration forms | step 2.2 | ✓ | a different key |
-| `CLOUDINARY_API_KEY` / `_SECRET` / `_CLOUD_NAME` | Private ID photos (and all uploads) | Cloudinary dashboard → API Keys | ✓ (cloud `k19bfqog`) | ✓ |
+| `CLOUDINARY_API_KEY` / `_SECRET` / `_CLOUD_NAME` | Private ID photos (and all uploads) | Cloudinary dashboard → API Keys | ✓ (cloud `giuw9zgz`) | ✓ |
 | `PAYSTACK_SECRET_KEY` / `_PUBLIC_KEY` | Taking payments | Paystack dashboard | `sk_live_...` required | `sk_test_...` |
 | `SMS_API_KEY` / `SMS_SENDER_ID` | Sign-in codes by SMS | Termii | ✓ required | not used |
 | `EMAIL_API_KEY` / `EMAIL_FROM` | Email codes and receipts | Resend | ✓ required | not used |

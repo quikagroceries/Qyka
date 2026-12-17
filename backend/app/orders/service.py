@@ -132,6 +132,8 @@ async def create_order(
     must_prepay: bool = False,
     dropoff_latitude: float | None = None,
     dropoff_longitude: float | None = None,
+    voice_note_url: str | None = None,
+    voice_note_seconds: int | None = None,
 ) -> Order:
     """Create the order and work out whether a deposit is required.
 
@@ -185,6 +187,8 @@ async def create_order(
         status=OrderStatus.DRAFT,
         delivery_address=delivery_address,
         delivery_landmark=delivery_landmark,
+        voice_note_url=voice_note_url,
+        voice_note_seconds=voice_note_seconds if voice_note_url else None,
         dropoff_latitude=dropoff_latitude,
         dropoff_longitude=dropoff_longitude,
         estimated_value=estimated_value,
@@ -924,3 +928,38 @@ async def get_bargained_list(db: AsyncSession, order_id: uuid.UUID) -> dict:
         "deposit_paid": order.deposit_amount,
         "amount_due": amount_due,
     }
+
+
+async def write_up_voice_list(
+    db: AsyncSession, *, order_id: uuid.UUID, agent_id: uuid.UUID, items: list[dict]
+) -> Order:
+    """The agent turns the customer's voice note into list items, so each can be bought, paid for and
+    photographed like a typed list.
+
+    A spoken list arrives as one budget item ("Everything in my voice note"), and paying a stall ticks
+    items off one by one, so it has to be written up before anything is bought. Only the order's own
+    agent can do it, only for an order that has a voice note, only while nothing has been bought yet,
+    and only while the agent is assigned or shopping. The new items carry no price: they all share the
+    customer's budget, so the estimate, the deposit and the spending limit stay exactly as they were.
+    The customer sees the written-up list on their order, next to their voice note."""
+    order = await _load(db, order_id)
+    if order.agent_id != agent_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This isn't your order")
+    if not order.voice_note_url:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This order has a written list already")
+    if order.status not in (OrderStatus.AGENT_ASSIGNED, OrderStatus.SHOPPING):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The list can only be written up before paying")
+    if any(i.confirmed_price is not None for i in order.items):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Something on this list is already bought")
+    order.items = [
+        OrderItem(
+            description=i["description"].strip(),
+            quantity=i.get("quantity"),
+            requested_note=(i.get("requested_note") or "").strip() or None,
+            listed_price=None,
+        )
+        for i in items
+    ]
+    await db.flush()
+    await db.refresh(order, attribute_names=["items"])
+    return order

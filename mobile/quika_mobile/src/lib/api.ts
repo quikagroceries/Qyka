@@ -229,12 +229,17 @@ export type NewOrderBody = {
   dropoff_longitude?: number;
   listed_items_total: string;
   items: { description: string; listed_price?: string; quantity?: number; requested_note?: string }[];
+  /** The list as a voice note: its link on our storage (from uploadAudio) and its length. */
+  voice_note_url?: string;
+  voice_note_seconds?: number;
 };
 
 // Photos go straight to Cloudinary (the server never handles image bytes) and the server only accepts links on our own account.
 // These are the same public values the web app uses; set EXPO_PUBLIC_CLOUDINARY_* to point at a different account.
-const CLOUDINARY_CLOUD = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || 'k19bfqog';
+const CLOUDINARY_CLOUD = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME || 'giuw9zgz';
 const CLOUDINARY_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET || 'quika_chat';
+// Voice notes have their own preset: it takes sound files only, so the photo preset can stay images-only.
+const CLOUDINARY_VOICE_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_VOICE_PRESET || 'qyka_voice';
 
 /** Uploads a photo from this phone and returns its link. */
 /**
@@ -258,6 +263,31 @@ export async function uploadImage(uri: string): Promise<string> {
   } catch (e) {
     if (e instanceof ApiError) throw e;
     throw new ApiError(0, "Couldn't upload the photo. Check your connection and try again.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Uploads a voice note from this phone and returns its link. Cloudinary keeps sound under its "video" type. */
+export async function uploadAudio(uri: string): Promise<string> {
+  const form = new FormData();
+  form.append('file', photoPart(uri));
+  form.append('upload_preset', CLOUDINARY_VOICE_PRESET);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  try {
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD}/video/upload`, { method: 'POST', body: form, signal: controller.signal });
+    if (!res.ok) {
+      let why = '';
+      if (__DEV__) why = await res.text().catch(() => '');
+      throw new ApiError(res.status, "Couldn't send your voice note. Please try again." + (why ? ` [${res.status}: ${why.slice(0, 160)}]` : ''));
+    }
+    const data = (await res.json()) as { secure_url?: string };
+    if (!data.secure_url) throw new ApiError(500, "Couldn't send your voice note. Please try again.");
+    return data.secure_url;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(0, "Couldn't send your voice note. Check your connection and try again.");
   } finally {
     clearTimeout(timer);
   }
@@ -394,6 +424,7 @@ export type ServerForm = {
 
 export const api = {
   uploadImage,
+  uploadAudio,
   uploadKycPhoto,
   // `identifier` is a phone number (+234…) or an email; the backend tells them apart.
   requestOtp: (identifier: string, channel?: OtpChannel) => request<OtpSent>('/auth/request-otp', { method: 'POST', body: { identifier, ...(channel ? { channel } : {}) } }),
@@ -471,6 +502,9 @@ export const api = {
   // Duty is the switch between the agent view (on) and the customer view (off); refused while an order is live.
   setDuty: (onDuty: boolean) => request<{ on_duty: boolean }>('/markets/agents/me/duty', { method: 'PATCH', body: { on_duty: onDuty } }),
   startShopping: (id: string) => request<AgentOrder>(`/orders/${id}/start-shopping`, { method: 'POST' }),
+  /** The agent writes a customer's voice note up as list items (before anything is bought). */
+  writeUpVoiceList: (id: string, items: { description: string; quantity?: number; requested_note?: string }[]) =>
+    request<AgentOrder>(`/orders/${id}/voice-list`, { method: 'PUT', body: { items } }),
   releaseOrder: (id: string) => request<unknown>(`/orders/${id}/release`, { method: 'POST' }),
   finishShopping: (id: string) => request<AgentOrder>(`/orders/${id}/finish-shopping`, { method: 'POST' }),
   flagUnavailable: (id: string, itemId: string, note?: string) =>

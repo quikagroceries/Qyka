@@ -441,3 +441,47 @@ async def test_messages_inbox_unread_counts_are_per_person(client, db_session_fa
     ho = {"Authorization": f"Bearer {other}"}
     assert (await client.post(f"/orders/{order_id}/messages/read", headers=ho)).status_code == 403
     assert (await client.get("/chat/conversations", headers=ho)).json() == []
+
+
+VOICE = "https://res.cloudinary.com/y0vuqbu5/video/upload/v1765900000/lists/note.m4a"
+
+
+@pytest.mark.asyncio
+async def test_list_can_be_a_voice_note(client):
+    """A customer who would rather say their list sends a voice note: it is kept on the order (with its
+    length) and comes back on it, for the agent to play while shopping."""
+    token = await _login(client, PHONE_CUST)
+    auth = {"Authorization": f"Bearer {token}"}
+    r = await client.post(
+        "/orders",
+        headers=auth,
+        json={
+            "market_id": str(uuid.uuid4()),
+            "listed_items_total": "8000.00",
+            "items": [{"description": "Everything in my voice note"}],
+            "voice_note_url": VOICE,
+            "voice_note_seconds": 42,
+        },
+    )
+    assert r.status_code == 201, r.text
+    order = r.json()
+    assert order["voice_note_url"] == VOICE
+    assert order["voice_note_seconds"] == 42
+    assert Decimal(order["goods_estimate"]) == Decimal("8000.00")
+
+    r = await client.get(f"/orders/{order['id']}", headers=auth)
+    assert r.json()["voice_note_url"] == VOICE
+
+
+@pytest.mark.asyncio
+async def test_voice_note_must_be_recorded_in_the_app(client):
+    """Only recordings on our own storage are accepted, like photos: no outside links on an order."""
+    token = await _login(client, PHONE_CUST)
+    auth = {"Authorization": f"Bearer {token}"}
+    for bad in ("https://example.com/note.m4a", "https://res.cloudinary.com/demo/video/upload/v1/note.m4a"):
+        r = await client.post(
+            "/orders",
+            headers=auth,
+            json={"market_id": str(uuid.uuid4()), "items": [{"description": "x"}], "voice_note_url": bad, "voice_note_seconds": 5},
+        )
+        assert r.status_code == 422, bad

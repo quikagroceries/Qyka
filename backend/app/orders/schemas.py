@@ -2,9 +2,10 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import model_validator, BaseModel, ConfigDict, Field
+from pydantic import field_validator, model_validator, BaseModel, ConfigDict, Field
 
 from app.core.enums import OrderStatus
+from app.core.media import require_our_image_url
 
 
 class OrderItemIn(BaseModel):
@@ -58,6 +59,26 @@ class CreateOrderIn(BaseModel):
     listed_items_total: Decimal = Decimal("0.00")
     market_id: uuid.UUID
     items: list[OrderItemIn] = Field(..., min_length=1)
+    # The list as a voice note (see Order.voice_note_url): uploaded from the phone, so it must be on our account.
+    voice_note_url: str | None = Field(default=None, max_length=500)
+    voice_note_seconds: int | None = Field(default=None, ge=1, le=600)
+
+    @field_validator("voice_note_url")
+    @classmethod
+    def _voice_note_is_ours(cls, v: str | None) -> str | None:
+        return None if v is None else require_our_image_url(v, "Voice note must be recorded in the Qyka app")
+
+
+class VoiceListItemIn(BaseModel):
+    description: str = Field(..., min_length=1, max_length=200)
+    quantity: int | None = Field(default=None, ge=1)
+    requested_note: str | None = Field(default=None, max_length=300)
+
+
+class WriteUpVoiceListIn(BaseModel):
+    """The agent's written-up version of a spoken list (see service.write_up_voice_list)."""
+
+    items: list[VoiceListItemIn] = Field(..., min_length=1, max_length=60)
 
 
 class UpdateDraftIn(BaseModel):
@@ -145,6 +166,8 @@ class OrderOut(BaseModel):
     handover_code: str | None
     packing_photos: list[str] | None
     delivery_landmark: str | None = None
+    voice_note_url: str | None = None
+    voice_note_seconds: int | None = None
     dropoff_latitude: float | None
     dropoff_longitude: float | None
     created_at: datetime

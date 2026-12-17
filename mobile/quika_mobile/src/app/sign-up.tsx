@@ -17,6 +17,7 @@ import { useSession } from '@/lib/session';
 import type { Tokens } from '@/lib/token';
 import { isNgMobile } from '@/lib/validate';
 import { DEV_TOOLS } from '@/lib/devFlags';
+import LegalNote from '@/components/LegalNote';
 
 // Real sign-up: a new account needs a name and a phone number. A one-time code is texted to the phone, and verifying it creates the
 // account. A short confirmation then leads straight into writing a first list (the account is opened when you tap Start my list).
@@ -153,7 +154,7 @@ export default function SignUp() {
                   <Text className="text-sm font-bold text-brand-orange-dark">Sign in</Text>
                 </Pressable>
               </View>
-              <Text className="max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
+              <LegalNote className="max-w-[280px]" />
             </View>
           )}
         </ScrollView>

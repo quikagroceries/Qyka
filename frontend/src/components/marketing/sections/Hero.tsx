@@ -164,10 +164,10 @@ export default function Hero({ markets = [] }: { markets?: string[] }) {
   const { scrollYProgress } = useScroll({ target: section, offset: ["start start", "end end"] });
   const p = useSpring(scrollYProgress, { stiffness: 140, damping: 30, mass: 0.4 });
   // The walk-in takes the first WALK of the run; the rest is a hold, standing in the road with "Already at the
-  // market." on screen (the line drifting gently up, the street standing still) before the page carries on.
+  // market." on screen (the line drifting up, the rider still coming down the road) before the page carries on.
   const WALK = 0.65;
   const w = useTransform(p, [0, WALK], [0, 1]);
-  const holdY = useTransform(p, [WALK, 1], [0, -44]);
+  const holdY = useTransform(p, [WALK, 1], [0, -64]);
 
   // the headline and the list box lift away first
   const textO = useTransform(w, [0, 0.28], [1, 0]);
@@ -199,9 +199,12 @@ export default function Hero({ markets = [] }: { markets?: string[] }) {
   // the people grow as you walk up to them, but less than the road (so the agent doesn't balloon at the end)
   const peopleS = useTransform(w, [0, 0.9], [1, 1.28]);
   const comeO = useTransform(w, [0.5, 0.58], [0, 1]);
-  const comeS = useTransform(w, [0.5, 1], [0.14, 1]);
-  const comeX = useTransform(w, [0.5, 1], ["0%", "85%"]);
-  const comeB = useTransform(w, [0.5, 1], ["33%", "2%"]);
+  // It keeps coming through the hold too (it's driven by the whole run, not just the walk-in): if it parked when the
+  // walk-in ended, the street sat frozen for the rest of the scroll and looked stuck, on phones most of all.
+  const ride = useTransform(p, [WALK * 0.5, 1], [0, 1]);
+  const comeS = useTransform(ride, [0, 1], [0.14, 1.12]);
+  const comeX = useTransform(ride, [0, 1], ["0%", "105%"]);
+  const comeB = useTransform(ride, [0, 1], ["33%", "0%"]);
   // the awnings overhead, swinging down into the top corners as you walk under them
   const awnY = useTransform(w, [0.3, 0.62], ["-110%", "0%"]);
   const awnTiltL = useTransform(w, [0.3, 0.62], [-9, 0]);

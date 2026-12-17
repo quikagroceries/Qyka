@@ -153,7 +153,7 @@ class Settings(BaseSettings):
     # Cloudinary cloud the browser uploads images to (same as the frontend's
     # NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME). Image links users send must be on
     # this account - see core/media.py.
-    cloudinary_cloud_name: str = "k19bfqog"
+    cloudinary_cloud_name: str = "giuw9zgz"
     # Server-side Cloudinary credentials, used ONLY to sign private KYC
     # uploads and to mint short-lived viewing links for admins (app/kyc).
     # Never sent to a client. Unset in development = KYC photos fall back to

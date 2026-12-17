@@ -17,6 +17,7 @@ import { useSession } from '@/lib/session';
 import { isEmail, isNgMobile } from '@/lib/validate';
 import type { Role } from '@/lib/types';
 import { DEV_TOOLS } from '@/lib/devFlags';
+import LegalNote from '@/components/LegalNote';
 
 const ROLE_COPY: Record<string, { label: string; headline: string; art: number }> = {
   customer: { label: 'Customer', headline: 'Welcome back', art: require('../../assets/illustrations/step-write-list.webp') },
@@ -171,7 +172,7 @@ export default function SignIn() {
                 <Text className="text-sm font-bold text-brand-orange-dark">Choose a different option</Text>
               </Pressable>
             </View>
-            <Text className="mt-4 max-w-[280px] text-center text-xs leading-5 text-faint">By continuing you agree to Qyka&apos;s Terms and Privacy Policy.</Text>
+            <LegalNote className="mt-4 max-w-[280px]" />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

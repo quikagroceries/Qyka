@@ -13,6 +13,7 @@ from app.core.security import get_current_user, get_customer_user, require_role
 from app.orders import service
 from app.orders.schemas import (
     AddItemIn,
+    WriteUpVoiceListIn,
     BargainedListOut,
     AssignAgentIn,
     CreateOrderIn,
@@ -43,6 +44,8 @@ async def create_order(
         listed_items_total=body.listed_items_total,
         dropoff_latitude=body.dropoff_latitude,
         dropoff_longitude=body.dropoff_longitude,
+        voice_note_url=body.voice_note_url,
+        voice_note_seconds=body.voice_note_seconds,
     )
     return order
 
@@ -266,6 +269,19 @@ async def add_item(
     fees.ADD_ITEM_FEE from the customer's wallet."""
     return await service.add_item(
         db, order_id=order_id, customer_id=customer.id, item=body.model_dump()
+    )
+
+
+@router.put("/{order_id}/voice-list", response_model=OrderOut)
+async def write_up_voice_list(
+    order_id: uuid.UUID,
+    body: WriteUpVoiceListIn,
+    db: AsyncSession = Depends(get_db),
+    agent: User = Depends(require_role(UserRole.AGENT)),
+) -> OrderOut:
+    """The order's agent writes the customer's voice note up as list items (see service.write_up_voice_list)."""
+    return await service.write_up_voice_list(
+        db, order_id=order_id, agent_id=agent.id, items=[i.model_dump() for i in body.items]
     )
 
 

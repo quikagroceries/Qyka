@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import GuestSheet from '@/components/GuestSheet';
 import DayBadge from '@/components/DayBadge';
 import Logo from '@/components/Logo';
+import Wallpaper from '@/components/Wallpaper';
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/ui';
 import { useSignInPrompt } from '@/lib/signInPrompt';
@@ -43,7 +44,8 @@ export default function AppHeader({ route, navigation }: Props) {
   if (route.name.includes('[') || route.name === 'apply') return null;
   return (
     <>
-      <View style={{ paddingTop: insets.top + 8 }} className="flex-row items-center justify-between border-b border-line bg-canvas px-4 pb-2">
+      <View style={{ paddingTop: insets.top + 8 }} className="flex-row items-center justify-between bg-canvas px-4 pb-2">
+        <Wallpaper />
         <Logo height={30} />
         <View className="flex-row items-center gap-3">
         <DayBadge />
