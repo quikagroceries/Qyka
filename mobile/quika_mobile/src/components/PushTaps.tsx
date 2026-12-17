@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
+import { calls } from '@/lib/calls';
 import { notificationStore } from '@/lib/notifications';
 import { notifications, registerForPush } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -30,6 +31,8 @@ export default function PushTaps() {
       if (opened.has(identifier)) return;
       opened.add(identifier);
       const data = content.data ?? {};
+      // An incoming call: bring up the call screen (if it's still ringing), don't open the order.
+      if (data.kind === 'call') return void calls.checkIncoming();
       if (typeof data.notification_id === 'string') void notificationStore.markRead(data.notification_id);
       const orderId = typeof data.order_id === 'string' ? data.order_id : null;
     if (!orderId) return router.push('/notifications');
@@ -40,7 +43,14 @@ export default function PushTaps() {
     const last = N.getLastNotificationResponse();
     if (last) open(last);
     const sub = N.addNotificationResponseReceivedListener(open);
-    return () => sub.remove();
+    // A call push arriving while the app is open rings straight away, without waiting for the next check.
+    const ring = N.addNotificationReceivedListener((n) => {
+      if (n.request.content.data?.kind === 'call') void calls.checkIncoming();
+    });
+    return () => {
+      sub.remove();
+      ring.remove();
+    };
   }, [userId, user?.role, router]);
 
   return null;

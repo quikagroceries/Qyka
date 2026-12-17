@@ -29,9 +29,13 @@ export function notifications(): NotificationsModule | null {
     // Loaded here, not imported at the top: importing it in Expo Go shows an error (see above).
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     module_ = require('expo-notifications') as NotificationsModule;
-    // A notification arriving while the app is open still shows as a banner.
+    // A notification arriving while the app is open still shows as a banner, except an incoming call: the call
+    // screen itself comes up instead (see CallHost).
     module_.setNotificationHandler({
-      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+      handleNotification: async (n) => {
+        const call = n.request.content.data?.kind === 'call';
+        return { shouldShowBanner: !call, shouldShowList: !call, shouldPlaySound: !call, shouldSetBadge: false };
+      },
     });
   }
   return module_;
@@ -47,6 +51,14 @@ export async function registerForPush(): Promise<void> {
   try {
     if (Platform.OS === 'android') {
       await N.setNotificationChannelAsync('default', { name: 'Orders and updates', importance: N.AndroidImportance.HIGH, lightColor: '#EE9A5A' });
+      // Incoming calls: as loud and visible as Android allows, so a call rings through on the lock screen.
+      await N.setNotificationChannelAsync('calls', {
+        name: 'Calls',
+        importance: N.AndroidImportance.MAX,
+        vibrationPattern: [0, 900, 1100, 900],
+        lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
+        lightColor: '#EE9A5A',
+      });
     }
     let { status } = await N.getPermissionsAsync();
     if (status !== 'granted') status = (await N.requestPermissionsAsync()).status;

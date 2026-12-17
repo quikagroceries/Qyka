@@ -48,6 +48,28 @@ async def unregister(db: AsyncSession, *, token: str) -> None:
     await db.execute(delete(PushToken).where(PushToken.token == token))
 
 
+async def tokens_for(db: AsyncSession, user_id) -> list[str]:
+    return list((await db.execute(select(PushToken.token).where(PushToken.user_id == user_id))).scalars())
+
+
+async def send_now(tokens: list[str], *, title: str, body: str, data: dict, channel: str = "default") -> None:
+    """Push straight away, for the few things that can't wait for the worker's next round (an incoming call rings
+    for under a minute). Run it after the response (a background task), with tokens read in the request. Never raises."""
+    if not tokens:
+        return
+    headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    if settings.expo_access_token:
+        headers["Authorization"] = f"Bearer {settings.expo_access_token}"
+    msgs = [{"to": t, "title": title, "body": body, "sound": "default", "channelId": channel, "priority": "high", "data": data} for t in tokens]
+    try:
+        async with httpx.AsyncClient(timeout=10, transport=_transport) as client:
+            r = await client.post(EXPO_PUSH_URL, json=msgs, headers=headers)
+            if r.status_code >= 400:
+                logger.warning("Expo push refused: %s %s", r.status_code, r.text[:200])
+    except httpx.HTTPError as exc:
+        logger.warning("Expo push failed: %s", exc)
+
+
 async def send_pending(db: AsyncSession) -> int:
     """The worker job: push every notification not dealt with yet. Returns how many were sent to at least one phone."""
     now = datetime.now(timezone.utc)

@@ -3,6 +3,7 @@
 from app.agent_applications.models import AgentApplication  # noqa: F401
 from app.auth.models import AuthSession, OtpCode, RoleGrant, User  # noqa: F401
 from app.kyc.models import KycUpload  # noqa: F401
+from app.calls.models import Call  # noqa: F401
 from app.chat.models import ChatRead, Message  # noqa: F401
 from app.float.models import FloatLedger, PoolLock  # noqa: F401
 from app.markets.models import Agent, Market  # noqa: F401

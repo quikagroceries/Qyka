@@ -32,6 +32,7 @@ KIND_CATEGORY = {
     "overage_approval": ORDER_UPDATES,
     "agent_message": AGENT_MESSAGES,     # chat: the agent wrote to the customer
     "customer_message": AGENT_MESSAGES,  # chat: the customer wrote to the agent
+    "call_missed": AGENT_MESSAGES,       # a call from the other person on the order that nobody answered
     "order_assigned": ORDER_UPDATES,     # an agent got a new order to shop
     "pickup_ready": ORDER_UPDATES,       # riders: an order is waiting at a hub
     "agent_found": ORDER_UPDATES,        # a free agent was found for a waiting order

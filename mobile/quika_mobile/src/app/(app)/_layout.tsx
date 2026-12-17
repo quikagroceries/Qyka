@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import CallHost from '@/components/CallHost';
 import PushTaps from '@/components/PushTaps';
 import { useColors } from '@/lib/theme';
 
@@ -9,6 +10,7 @@ export default function AppLayout() {
   return (
     <>
       <PushTaps />
+      <CallHost />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }} />
     </>
   );

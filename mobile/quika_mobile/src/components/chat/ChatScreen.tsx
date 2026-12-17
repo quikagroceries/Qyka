@@ -7,11 +7,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text } from '@/components/Text';
 import { useT } from '@/lib/i18n';
 
-import CallScreen from '@/components/customer/CallScreen';
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
 import { Avatar, SafeAreaView } from '@/components/ui';
 import { clockTime, dayLabel, shortId } from '@/lib/format';
 import { api, type ProposedAgent } from '@/lib/api';
+import { calls } from '@/lib/calls';
 import { isPending, useMessages } from '@/lib/chat';
 import { captureProof } from '@/lib/proof';
 import { useSession } from '@/lib/session';
@@ -51,7 +51,6 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
   const [text, setText] = useState('');
   const [preview, setPreview] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [callOpen, setCallOpen] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
   const insets = useSafeAreaInsets();
   const [keyboard, setKeyboard] = useState(false);
@@ -128,11 +127,11 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
               <Text className="text-xs text-muted">{hasProfile ? 'Your agent · tap for profile' : `Customer · Order #${shortId(orderId)}`}</Text>
             </View>
           </Pressable>
-          {hasProfile && agent ? (
+          {other ? (
             <Pressable
-              onPress={() => setCallOpen(true)}
+              onPress={() => void calls.start(orderId, other)}
               accessibilityRole="button"
-              accessibilityLabel={`Call ${other?.full_name || 'your agent'}`}
+              accessibilityLabel={`Call ${other?.full_name || (hasProfile ? 'your agent' : 'the customer')}`}
               hitSlop={6}
               className="h-11 w-11 items-center justify-center rounded-full active:bg-sunken">
               <Icon paths={PHONE} color={colors.ink} size={22} />
@@ -253,8 +252,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
         </View>
       </KeyboardAvoidingView>
 
-      {hasProfile ? <CallScreen person={agent} visible={callOpen} onClose={() => setCallOpen(false)} /> : null}
-      {hasProfile ? <AgentProfileSheet person={agent} visible={profileOpen} onClose={() => setProfileOpen(false)} /> : null}
+      {hasProfile ? <AgentProfileSheet person={agent} orderId={orderId} visible={profileOpen} onClose={() => setProfileOpen(false)} /> : null}
 
       <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
         <Pressable onPress={() => setPreview(null)} className="flex-1 items-center justify-center bg-black/90 p-4">

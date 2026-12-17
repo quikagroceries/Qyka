@@ -18,6 +18,7 @@ import { Button, Card, Field, Float, ItemArt, ListCard, SafeAreaView, StatusBadg
 import SegmentedToggle from '@/components/SegmentedToggle';
 import VoiceListCard from '@/components/VoiceListCard';
 
+import { calls } from '@/lib/calls';
 import { errMsg, naira } from '@/lib/format';
 import { NOT_HERE_REASONS, timeLeft, useNow } from '@/lib/notHere';
 import { api, type AgentStall, type Hub, type StallMatch } from '@/lib/api';
@@ -646,9 +647,10 @@ export default function AgentOrderScreen() {
 
         {/* Chat with the customer exists only while the order is being shopped. */}
         {status === 'agent_assigned' || status === 'shopping' ? (
+          <View className="flex-row gap-3">
           <Pressable
             onPress={() => router.push(`/agent/chat/${order.id}`)}
-            className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
+            className="flex-1 flex-row items-center gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
             style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
             <View className="h-11 w-11 items-center justify-center rounded-2xl bg-brand-orange/15">
               <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="#D9702F" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
@@ -661,6 +663,19 @@ export default function AgentOrderScreen() {
             </View>
             <Text className="text-2xl text-brand-orange-dark">›</Text>
           </Pressable>
+          {/* A call rings the customer's phone in the app (neither side sees the other's number). */}
+          <Pressable
+            onPress={() => void calls.start(order.id, { id: '', full_name: 'Customer', avatar_url: null })}
+            accessibilityRole="button"
+            accessibilityLabel="Call customer"
+            className="w-[76px] items-center justify-center gap-1 rounded-3xl border border-line bg-surface ios:shadow-sm active:bg-surface-2"
+            style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+            <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#D9702F" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+              <Path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+            </Svg>
+            <Text className="text-xs font-bold text-ink">Call</Text>
+          </Pressable>
+          </View>
         ) : null}
 
         {status === 'cancelled_unpaid' ? (

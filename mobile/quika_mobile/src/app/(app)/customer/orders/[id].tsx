@@ -675,6 +675,7 @@ export default function CustomerOrderScreen() {
 
       <AgentProfileSheet
         person={agent ?? proposed}
+        orderId={agent ? order.id : undefined}
         visible={agentOpen}
         onClose={() => setAgentOpen(false)}
         onChat={canChat ? () => router.push(`/customer/chat/${id}`) : undefined}

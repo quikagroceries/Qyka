@@ -93,6 +93,18 @@ export function refreshTokens(): Promise<boolean> {
   return refreshing;
 }
 
+export type CallStatus = 'ringing' | 'active' | 'ended' | 'declined' | 'missed';
+export type CallInfo = {
+  id: string;
+  order_id: string;
+  status: CallStatus;
+  outgoing: boolean;
+  created_at: string | null;
+  answered_at: string | null;
+  other: { id: string; full_name: string | null; avatar_url: string | null };
+};
+export type CallJoin = { call: CallInfo; token: string; url: string; room: string };
+
 async function request<T>(path: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}): Promise<T> {
   // Renew an access token that is about to run out before using it.
   const left = accessExpiresInMs();
@@ -462,6 +474,13 @@ export const api = {
   reportLocation: (body: { latitude: number; longitude: number; accuracy?: number | null; heading?: number | null }) =>
     request<null>('/activity/location', { method: 'POST', body }),
   /** This phone's Expo push token, for the signed-in person (see lib/push.ts). */
+  // Voice calls with the other person on an order (see lib/calls.ts).
+  startCall: (orderId: string) => request<CallJoin>(`/calls/${orderId}/start`, { method: 'POST' }),
+  incomingCall: () => request<{ call: CallInfo | null }>('/calls/incoming'),
+  getCall: (callId: string) => request<{ call: CallInfo }>(`/calls/${callId}`),
+  answerCall: (callId: string) => request<CallJoin>(`/calls/${callId}/answer`, { method: 'POST' }),
+  endCall: (callId: string) => request<{ call: CallInfo }>(`/calls/${callId}/end`, { method: 'POST' }),
+
   registerPushToken: (body: { token: string; app: 'qyka' | 'hub'; platform: 'android' | 'ios' }) =>
     request<null>('/notifications/push-token', { method: 'POST', body }),
   removePushToken: (token: string) => request<null>('/notifications/push-token/remove', { method: 'POST', body: { token } }),

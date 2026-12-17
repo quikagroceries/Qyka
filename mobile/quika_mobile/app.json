@@ -8,7 +8,12 @@
     "scheme": "qyka",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.qyka.app"
+      "bundleIdentifier": "com.qyka.app",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -27,7 +32,9 @@
       "permissions": [
         "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.BLUETOOTH_CONNECT"
       ]
     },
     "web": {
@@ -75,8 +82,23 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Qyka uses the microphone so you can record your shopping list as a voice note for your agent.",
+          "microphonePermission": "Qyka uses the microphone for calls with your agent or customer, and so you can record your shopping list as a voice note.",
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "android": {
+            "audioType": "communication"
+          }
+        }
+      ],
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "microphonePermission": "Qyka uses the microphone for calls with your agent or customer, and so you can record your shopping list as a voice note.",
+          "cameraPermission": "Qyka uses your camera so you can take a picture to send in a chat."
         }
       ]
     ],

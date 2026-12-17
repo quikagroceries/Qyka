@@ -4,12 +4,12 @@ import { Image } from '@/components/Image';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
-import CallScreen from '@/components/customer/CallScreen';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import { Text } from '@/components/Text';
 import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
 import { Avatar, Button, Float } from '@/components/ui';
 import type { AgentProfile } from '@/lib/api';
+import { calls } from '@/lib/calls';
 import { ago } from '@/lib/format';
 import type { Person } from '@/lib/types';
 
@@ -97,6 +97,7 @@ export default function AgentProfileSheet({
   onChat,
   onChoose,
   chooseLabel,
+  orderId,
 }: {
   person: SheetPerson | null;
   visible: boolean;
@@ -105,6 +106,8 @@ export default function AgentProfileSheet({
   /** Shown while choosing an agent: picks this one. Calls and chat stay hidden until then. */
   onChoose?: () => void;
   chooseLabel?: string;
+  /** The order this agent is on: needed to call them (calls are per order). */
+  orderId?: string;
 }) {
   const bottomPad = useSheetBottomPad();
   const reviews = person?.reviews ?? [];
@@ -115,13 +118,12 @@ export default function AgentProfileSheet({
     onClose();
   };
   const [first, ...rest] = (person?.full_name || 'Your agent').split(' ');
-  const [calling, setCalling] = useState(false);
   // Calling goes through the app, so it doesn't need the agent's number. Not while still choosing.
-  const callPhone = !!person && !onChoose;
+  const callPhone = !!person && !onChoose && !!orderId;
   // Close the sheet, then ring: the call screen takes over, and ending it returns to where you were.
   const call = () => {
     close();
-    setCalling(true);
+    if (orderId && person) void calls.start(orderId, { id: person.id, full_name: person.full_name, avatar_url: person.avatar_url ?? null });
   };
 
   return (
@@ -245,7 +247,6 @@ export default function AgentProfileSheet({
           </Animated.View>
         </Animated.View>
       </Modal>
-      <CallScreen person={person ? { id: person.id, full_name: person.full_name, avatar_url: person.avatar_url ?? null } : null} visible={calling} onClose={() => setCalling(false)} />
     </>
   );
 }
