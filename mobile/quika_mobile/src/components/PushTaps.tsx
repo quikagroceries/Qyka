@@ -34,8 +34,7 @@ export default function PushTaps() {
       const orderId = typeof data.order_id === 'string' ? data.order_id : null;
     if (!orderId) return router.push('/notifications');
     const role = user?.role;
-    if (role === 'rider') router.push('/rider');
-    else if (role === 'agent') router.push(`/agent/orders/${orderId}`);
+    if (role === 'agent') router.push(`/agent/orders/${orderId}`);
     else router.push(`/customer/orders/${orderId}`);
     };
     const last = N.getLastNotificationResponse();

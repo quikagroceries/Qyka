@@ -22,10 +22,10 @@ import { useDeliveryLocation, useJobLocation } from '@/lib/jobLocation';
 // through: ready_for_pickup (show the shopkeeper your code) -> out_for_delivery
 // (enter the customer's code at the door) -> handed over (customer confirms).
 
-const riderArt = require('../../../../assets/illustrations/char-rider-scooter.webp');
-const routeArt = require('../../../../assets/illustrations/delivery-map-route.webp');
+const riderArt = require('../../../../assets/illustrations/dispatch-rider.webp');
+const routeArt = require('../../../../assets/illustrations/icon-map-route.webp');
 const hubArt = require('../../../../assets/illustrations/map-pin-storefront.webp');
-const customerArt = require('../../../../assets/illustrations/person-shopping-list.webp');
+const customerArt = require('../../../../assets/illustrations/step-doorstep-handoff.webp');
 
 // Google Maps' directions link: it opens with the route from where the rider is already planned (one tap to Start).
 const mapsUrl = (j: RiderJob) =>
@@ -70,7 +70,7 @@ function Pickup({ job, photos, onPhotos }: { job: RiderJob; photos: ProofPhoto[]
       </View>
       <InfoCard
         art={hubArt}
-        tint="bg-gold/40"
+        tint="bg-brand-orange/15"
         label="Collect from"
         title={job.hub_name || 'The hub'}
         lines={[job.market_name, `${items(job.item_count)} to collect`, job.delivery_address ? `Then deliver to ${job.delivery_address}` : null]}
@@ -158,7 +158,7 @@ function PoolCard({ job, index, busy, onClaim }: { job: RiderJob; index: number;
   return (
     <Animated.View entering={FadeInDown.delay(index * 80).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
       <View className="flex-row items-center gap-4">
-        <View className="h-[84px] w-[84px] items-center justify-center rounded-2xl bg-gold/40">
+        <View className="h-[84px] w-[84px] items-center justify-center rounded-2xl bg-brand-orange/15">
           <Image source={hubArt} resizeMode="contain" className="h-[68px] w-[68px]" />
         </View>
         <View className="flex-1 gap-1">
@@ -313,7 +313,7 @@ export default function Jobs() {
           <StatTiles
             delay={80}
             items={[
-              { value: pool.length, label: 'Available', art: hubArt, tint: 'bg-gold/40', hot: pool.length > 0 },
+              { value: pool.length, label: 'Available', art: hubArt, tint: 'bg-brand-orange/15', hot: pool.length > 0 },
               { value: naira(earnings.earnings_today), label: 'Today', art: require('../../../../assets/illustrations/wallet.webp'), tint: 'bg-brand-orange/15' },
               { value: earnings.completed_count, label: 'Deliveries', art: riderArt, tint: 'bg-brand-green/15' },
             ]}

@@ -103,7 +103,7 @@ export default function SignUp() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(80).duration(450)} className="items-center gap-2">
-            <Image source={require('../../assets/illustrations/person-shopping-list.webp')} resizeMode="contain" style={{ width: 200, height: 150 }} />
+            <Image source={require('../../assets/illustrations/step-write-list.webp')} resizeMode="contain" style={{ width: 200, height: 150 }} />
             <Text className="text-center text-[26px] font-extrabold leading-[32px] tracking-tight text-ink">{step === 'details' ? 'Create your account' : step === 'code' ? 'Enter your code' : `You're all set${firstName ? `, ${firstName}` : ''}`}</Text>
             <Text className="max-w-[300px] text-center text-base leading-6 text-muted">
               {step === 'details'

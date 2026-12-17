@@ -144,7 +144,7 @@ export default function Payouts() {
                                 {p.bank_name} · {p.account_number} · {clockTime(p.created_at)}
                               </Text>
                             </View>
-                            <View className={'rounded-full px-2.5 py-1 ' + (st.tone === 'ok' ? 'bg-brand-green/15' : st.tone === 'bad' ? 'bg-red-100' : 'bg-gold/40')}>
+                            <View className={'rounded-full px-2.5 py-1 ' + (st.tone === 'ok' ? 'bg-brand-green/15' : st.tone === 'bad' ? 'bg-red-100' : 'bg-brand-orange/15')}>
                               <Text className={'text-[11px] font-bold ' + (st.tone === 'ok' ? 'text-brand-army' : st.tone === 'bad' ? 'text-red-700' : 'text-ink')}>{st.text}</Text>
                             </View>
                           </View>

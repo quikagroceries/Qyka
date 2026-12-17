@@ -10,7 +10,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import SegmentedToggle from '@/components/SegmentedToggle';
 import { Text } from '@/components/Text';
-import { Button, Float, SafeAreaView, StatusBadge } from '@/components/ui';
+import { Button, cardClass, EmptyState, Float, SafeAreaView, StatusBadge } from '@/components/ui';
 import GuestGate from '@/components/GuestGate';
 import { useSession } from '@/lib/session';
 import { ago, naira, shortId } from '@/lib/format';
@@ -48,7 +48,7 @@ function TrackList() {
             <View className="items-center gap-2">
               <Animated.View entering={FadeInDown.duration(500)}>
                 <Float>
-                  <Image source={require('../../../../../assets/illustrations/track.webp')} resizeMode="contain" style={{ width: 190, height: 140 }} />
+                  <Image source={require('../../../../../assets/illustrations/app-tracking-screen.webp')} resizeMode="contain" style={{ width: 190, height: 140 }} />
                 </Float>
               </Animated.View>
               <Animated.View entering={FadeInDown.delay(100).duration(500)} className="items-center gap-2">
@@ -99,15 +99,11 @@ function TrackList() {
         />
 
         {shown.length === 0 ? (
-          <Animated.View entering={FadeInDown.duration(400)} className="items-center gap-1 rounded-3xl border border-line bg-surface px-6 py-8">
-            <Image
-              source={filter === 'active' ? require('../../../../../assets/illustrations/track.webp') : require('../../../../../assets/illustrations/history.webp')}
-              resizeMode="contain"
-              className="h-24 w-32"
-            />
-            <Text className="mt-1 text-base font-bold text-ink">{filter === 'active' ? 'No active orders' : 'No past orders yet'}</Text>
-            <Text className="text-center text-sm text-muted">{filter === 'active' ? 'Orders you place show up here.' : 'Delivered and cancelled orders land here.'}</Text>
-          </Animated.View>
+          <EmptyState
+            art={filter === 'active' ? require('../../../../../assets/illustrations/app-tracking-screen.webp') : require('../../../../../assets/illustrations/final-door-handoff.webp')}
+            title={filter === 'active' ? 'No active orders' : 'No past orders yet'}
+            body={filter === 'active' ? 'Orders you place show up here.' : 'Delivered and cancelled orders land here.'}
+          />
         ) : null}
 
         {shown.map((o, i) => {
@@ -118,7 +114,7 @@ function TrackList() {
             <Animated.View key={o.id} entering={FadeInDown.delay(i * 80).duration(450)}>
               <Pressable
                 onPress={() => router.push(`/customer/orders/${o.id}`)}
-                className="gap-3 overflow-hidden rounded-3xl border border-line bg-surface p-4 ios:shadow-sm active:bg-surface-2"
+                className={cardClass() + ' gap-3 overflow-hidden p-4 active:bg-surface-2'}
                 style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                 <View className="flex-row items-center gap-4">
                   <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${tint}`}>
@@ -154,6 +150,6 @@ function TrackList() {
 export default function Track() {
   const { guest } = useSession();
   if (guest)
-    return <GuestGate art={require('../../../../../assets/illustrations/track.webp')} top="Follow your" accent="orders" body="Sign in to see your orders and follow them to your door." reason="Sign in to see and follow your orders." />;
+    return <GuestGate art={require('../../../../../assets/illustrations/app-tracking-screen.webp')} top="Follow your" accent="orders" body="Sign in to see your orders and follow them to your door." reason="Sign in to see and follow your orders." />;
   return <TrackList />;
 }

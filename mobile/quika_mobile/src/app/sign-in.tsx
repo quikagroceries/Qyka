@@ -19,13 +19,12 @@ import type { Role } from '@/lib/types';
 import { DEV_TOOLS } from '@/lib/devFlags';
 
 const ROLE_COPY: Record<string, { label: string; headline: string; art: number }> = {
-  customer: { label: 'Customer', headline: 'Welcome back', art: require('../../assets/illustrations/person-shopping-list.webp') },
-  agent: { label: 'Agent', headline: "Let's get you shopping the market", art: require('../../assets/illustrations/scene-agent-laptop-delivery.webp') },
-  rider: { label: 'Rider', headline: "Let's get you riding", art: require('../../assets/illustrations/char-rider-scooter.webp') },
+  customer: { label: 'Customer', headline: 'Welcome back', art: require('../../assets/illustrations/step-write-list.webp') },
+  agent: { label: 'Agent', headline: "Let's get you shopping the market", art: require('../../assets/illustrations/shopper-agent.webp') },
 };
 
 // Real sign-in: a one-time code is sent to your phone or email, and verifying it signs you in. The account's own role decides
-// which app opens. A brand-new account is always a customer; if an agent or rider option was picked on Welcome, the app
+// which app opens. A brand-new account is always a customer; if the agent option was picked on Welcome, the app
 // then starts that application (see acceptTokens). In development builds the server returns the code so it can be filled in.
 export default function SignIn() {
   const router = useRouter();
@@ -75,7 +74,7 @@ export default function SignIn() {
     try {
       const tokens = await api.verifyOtp(target, entered, { device_label: deviceLabel() });
       // What they picked on Welcome ("I shop the market") opens that application, so they land on its dashboard.
-      await acceptTokens(tokens, picked === 'agent' || picked === 'rider' ? { apply: picked } : undefined);
+      await acceptTokens(tokens, picked === 'agent' ? { apply: 'agent' } : undefined);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -100,7 +99,7 @@ export default function SignIn() {
 
           <Animated.View entering={FadeInDown.delay(80).duration(450)} className="items-center gap-2">
             <Image source={copy.art} resizeMode="contain" style={{ width: 200, height: 150 }} />
-            {picked !== 'customer' ? <Text className="text-sm font-semibold text-brand-orange-dark">Signing in as a {copy.label.toLowerCase()}</Text> : null}
+            {picked !== 'customer' ? <Text className="text-sm font-semibold text-brand-orange-dark">Signing in as {copy.label === 'Agent' ? 'an' : 'a'} {copy.label.toLowerCase()}</Text> : null}
             <Text className="text-center text-[26px] font-extrabold leading-[32px] tracking-tight text-ink">{step === 'identify' ? copy.headline : 'Enter your code'}</Text>
             <Text className="max-w-[300px] text-center text-base leading-6 text-muted">
               {step === 'identify'
@@ -166,7 +165,7 @@ export default function SignIn() {
                 </Pressable>
               </View>
             ) : null}
-            <Text className="text-sm text-muted">Not signing in as a {copy.label.toLowerCase()}?</Text>
+            <Text className="text-sm text-muted">Not signing in as {copy.label === 'Agent' ? 'an' : 'a'} {copy.label.toLowerCase()}?</Text>
             <View className="flex-row items-center gap-2">
               <Pressable onPress={() => router.dismissTo('/welcome')} hitSlop={8}>
                 <Text className="text-sm font-bold text-brand-orange-dark">Choose a different option</Text>

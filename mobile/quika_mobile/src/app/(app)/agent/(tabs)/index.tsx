@@ -8,7 +8,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
-import { Button, Float, SafeAreaView, StatusBadge } from '@/components/ui';
+import { Button, cardClass, Float, SafeAreaView, StatusBadge } from '@/components/ui';
 import { shortId } from '@/lib/format';
 import { agentData, useAgentData } from '@/lib/agentData';
 import { useMarkets } from '@/lib/catalog';
@@ -27,9 +27,9 @@ type Tone = 'ready' | 'progress' | 'drop' | 'attention' | 'waiting';
 
 // Each kind of task gets its own illustration tile, like the order cards on the customer side.
 const LOOK: Record<Tone, { art: ImageSourcePropType; tint: string; cta?: string }> = {
-  ready: { art: require('../../../../../assets/illustrations/market-cart-vendor.webp'), tint: 'bg-brand-orange/15', cta: 'Start shopping' },
-  progress: { art: require('../../../../../assets/illustrations/shopping-cart.webp'), tint: 'bg-gold/40', cta: 'Keep shopping' },
-  drop: { art: require('../../../../../assets/illustrations/map-pin-storefront.webp'), tint: 'bg-gold/40', cta: 'Take to the hub' },
+  ready: { art: require('../../../../../assets/illustrations/shopper-agent.webp'), tint: 'bg-brand-orange/15', cta: 'Start shopping' },
+  progress: { art: require('../../../../../assets/illustrations/step-produce-check.webp'), tint: 'bg-brand-orange/15', cta: 'Keep shopping' },
+  drop: { art: require('../../../../../assets/illustrations/map-pin-storefront.webp'), tint: 'bg-brand-orange/15', cta: 'Take to the hub' },
   attention: { art: require('../../../../../assets/illustrations/market-stall-produce.webp'), tint: 'bg-red-50' },
   waiting: { art: require('../../../../../assets/illustrations/wallet.webp'), tint: 'bg-sunken' },
 };
@@ -41,7 +41,7 @@ function TaskCard({ order, market, tone, index, onOpen }: { order: AgentOrder; m
     <Animated.View entering={FadeInDown.delay(index * 80).duration(450)}>
       <Pressable
         onPress={onOpen}
-        className={'gap-3 rounded-3xl bg-surface p-4 ios:shadow-sm active:bg-surface-2 ' + (tone === 'attention' ? 'border-2 border-red-300' : tone === 'ready' ? 'border-2 border-brand-orange/60' : 'border border-line')}
+        className={cardClass(tone === 'attention' ? 'problem' : tone === 'ready' ? 'action' : 'plain') + ' gap-3 p-4 active:bg-surface-2'}
         style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
         <View className="flex-row items-center gap-4">
           <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${look.tint}`}>
@@ -150,13 +150,13 @@ export default function AgentHome() {
           </View>
         ) : (
           <>
-            <PageHeader top="Your" accent="tasks" subtitle={title} art={require('../../../../../assets/illustrations/market-cart-vendor.webp')} />
+            <PageHeader top="Your" accent="tasks" subtitle={title} art={require('../../../../../assets/illustrations/shopper-agent.webp')} />
 
             <StatTiles
               delay={80}
               items={[
-                { value: drop.length, label: 'To hub', art: require('../../../../../assets/illustrations/map-pin-storefront.webp'), tint: 'bg-gold/40', hot: drop.length > 0 },
-                { value: ready.length, label: 'Ready', art: require('../../../../../assets/illustrations/market-cart-vendor.webp'), tint: 'bg-brand-orange/15', hot: ready.length > 0 },
+                { value: drop.length, label: 'To hub', art: require('../../../../../assets/illustrations/map-pin-storefront.webp'), tint: 'bg-brand-orange/15', hot: drop.length > 0 },
+                { value: ready.length, label: 'Ready', art: require('../../../../../assets/illustrations/shopper-agent.webp'), tint: 'bg-brand-orange/15', hot: ready.length > 0 },
                 { value: going.length, label: 'Shopping', art: require('../../../../../assets/illustrations/shopping-cart.webp'), tint: 'bg-brand-green/15', hot: going.length > 0 },
               ]}
             />
@@ -164,7 +164,7 @@ export default function AgentHome() {
         )}
 
         {summary ? (
-          <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border border-line bg-surface p-4 ios:shadow-sm">
+          <Animated.View entering={FadeInDown.delay(120).duration(450)} className={cardClass() + ' gap-2 p-4'}>
             <View className="flex-row items-center gap-3">
               <View className="flex-1">
                 <Text className="text-base font-extrabold tracking-tight text-ink">{summary.is_available ? 'Taking new orders' : 'Not taking new orders'}</Text>

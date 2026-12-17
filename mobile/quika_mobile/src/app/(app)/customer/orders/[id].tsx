@@ -46,9 +46,9 @@ const HEADLINE: Record<string, [string, string]> = {
 
 const art = {
   shopping: require('../../../../../assets/illustrations/agent-customer-conversation.webp'),
-  moving: require('../../../../../assets/illustrations/rider-scooter-basket-1.webp'),
-  done: require('../../../../../assets/illustrations/order-handoff-vendor-customer.webp'),
-  default: require('../../../../../assets/illustrations/market-cart-vendor.webp'),
+  moving: require('../../../../../assets/illustrations/dispatch-rider.webp'),
+  done: require('../../../../../assets/illustrations/final-door-handoff.webp'),
+  default: require('../../../../../assets/illustrations/shopper-agent.webp'),
 };
 
 // The timeline is built from the order's own timestamps, so it never claims a

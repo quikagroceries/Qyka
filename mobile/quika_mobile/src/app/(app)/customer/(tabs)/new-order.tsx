@@ -33,15 +33,15 @@ const LIST = ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18
 
 // Each step opens with an illustration and a two-tone headline, like the intro and welcome pages.
 const COPY: Record<FlowStepKey, { art: ImageSourcePropType; top: string; accent: string }> = {
-  list: { art: require('../../../../../assets/illustrations/person-shopping-list.webp'), top: 'What do you need', accent: 'from the market?' },
-  market: { art: require('../../../../../assets/illustrations/market-stall-produce.webp'), top: 'Pick your', accent: 'market' },
-  address: { art: require('../../../../../assets/illustrations/delivery-map-route.webp'), top: 'Where should we', accent: 'deliver?' },
+  list: { art: require('../../../../../assets/illustrations/step-write-list.webp'), top: 'What do you need', accent: 'from the market?' },
+  market: { art: require('../../../../../assets/illustrations/shopper-agent.webp'), top: 'Pick your', accent: 'market' },
+  address: { art: require('../../../../../assets/illustrations/icon-map-route.webp'), top: 'Where should we', accent: 'deliver?' },
   quote: { art: require('../../../../../assets/illustrations/grocery-basket.webp'), top: "Here's your", accent: 'estimate' },
 };
 const MARKET_TILES: { art: ImageSourcePropType; tint: string }[] = [
   { art: require('../../../../../assets/illustrations/market-stall-produce.webp'), tint: 'bg-brand-orange/15' },
   { art: require('../../../../../assets/illustrations/market-cart-vendor.webp'), tint: 'bg-brand-green/15' },
-  { art: require('../../../../../assets/illustrations/vendor-stall-pantry-jars.webp'), tint: 'bg-gold/40' },
+  { art: require('../../../../../assets/illustrations/vendor-stall-pantry-jars.webp'), tint: 'bg-brand-orange/15' },
 ];
 
 // The same four steps as the web: your list, the market, where to deliver,

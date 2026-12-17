@@ -8,7 +8,6 @@ import { notificationStore } from '@/lib/notifications';
 import { unregisterForPush } from '@/lib/push';
 import { notice as showNotice } from '@/lib/dialog';
 import { inboxStore } from '@/lib/inbox';
-import { rider } from '@/lib/riderStore';
 import { walletStore } from '@/lib/wallet';
 import { agentOrderStore, orderStore } from '@/lib/orderStore';
 import { clearTokens, hasRefreshToken, loadRefreshToken, setTokens, setUnauthorizedHandler, type Tokens } from '@/lib/token';
@@ -53,7 +52,6 @@ function resetStores() {
   orderStore.reset();
   agentOrderStore.reset();
   agentData.reset();
-  rider.reset();
   walletStore.reset();
   inboxStore.reset();
   notificationStore.reset();

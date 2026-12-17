@@ -19,7 +19,7 @@ export default function GuestSheet({ visible, onClose, onSignIn }: { visible: bo
           <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
           <View className="items-center gap-2">
             <Float>
-              <Image source={require('../../assets/illustrations/phone-shopping-list.webp')} resizeMode="contain" style={{ width: 150, height: 110 }} />
+              <Image source={require('../../assets/illustrations/step-write-list.webp')} resizeMode="contain" style={{ width: 150, height: 110 }} />
             </Float>
             <Text className="text-center text-[26px] font-extrabold leading-[32px] tracking-tight text-ink">
               You&apos;re browsing{'\n'}

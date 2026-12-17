@@ -7,7 +7,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import PageHeader from '@/components/PageHeader';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
-import { Button, SafeAreaView } from '@/components/ui';
+import { ART, Button, EmptyState, ListCard, MONEY_INK, MONEY_MUTED, MoneyCard, SafeAreaView } from '@/components/ui';
 import { clockTime, dayLabel, naira, shortId } from '@/lib/format';
 import { useServerEarnings } from '@/lib/earnings';
 import { useAvailable } from '@/lib/payouts';
@@ -38,33 +38,33 @@ export default function EarningsView({ subtitle, unit = 'deliveries', live }: { 
     <SafeAreaView className="flex-1 bg-canvas" edges={[]}>
       <OrderBackdrop />
       <ScrollView contentContainerClassName="gap-5 px-5 pb-32 pt-3" showsVerticalScrollIndicator={false}>
-        <PageHeader top="Your" accent="earnings" subtitle={subtitle} art={require('../../assets/illustrations/earn-payout-moment.webp')} artSize={{ width: 132, height: 99 }} />
+        <PageHeader top="Your" accent="earnings" subtitle={subtitle} art={unit === 'deliveries' ? require('../../assets/illustrations/dispatch-rider.webp') : require('../../assets/illustrations/shopper-agent.webp')} artSize={ART.header} />
 
-        <Animated.View entering={FadeInDown.delay(60).duration(450)} className="gap-4 rounded-3xl bg-brand-orange/20 p-5">
+        <MoneyCard delay={60} className="gap-4">
           <View className="flex-row items-end justify-between">
             <View className="gap-0.5">
-              <Text className="text-sm font-semibold text-ink/70">Earned so far</Text>
-              <Text className="text-[36px] font-extrabold leading-[42px] tracking-tight text-ink">{naira(live.total)}</Text>
+              <Text className={`text-sm font-semibold ${MONEY_MUTED}`}>Earned so far</Text>
+              <Text className={`text-[36px] font-extrabold leading-[42px] tracking-tight ${MONEY_INK}`}>{naira(live.total)}</Text>
             </View>
             <View className="items-end gap-0.5">
-              <Text className="text-xs font-semibold text-ink/70">Pending</Text>
-              <Text className="text-base font-extrabold text-ink">{naira(live.pending)}</Text>
+              <Text className={`text-xs font-semibold ${MONEY_MUTED}`}>Pending</Text>
+              <Text className={`text-base font-extrabold ${MONEY_INK}`}>{naira(live.pending)}</Text>
             </View>
           </View>
-          <Text className="text-xs leading-4 text-ink/70">Pending money is released once the customer confirms the order.</Text>
-          <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-surface/70 px-4 py-3">
+          <Text className={`text-xs leading-4 ${MONEY_MUTED}`}>Pending money is released once the customer confirms the order.</Text>
+          <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-surface px-4 py-3">
             <View>
               <Text className="text-xs font-semibold text-ink/70">Ready to withdraw</Text>
               <Text className="text-lg font-extrabold text-ink">{available === null ? '…' : naira(available)}</Text>
             </View>
             <Button label="Withdraw" className="min-h-[44px] px-5" onPress={() => router.push('/payouts')} />
           </View>
-        </Animated.View>
+        </MoneyCard>
 
         <StatTiles
           items={[
-            { value: naira(live.today), label: 'Today', art: require('../../assets/illustrations/wallet.webp'), tint: 'bg-brand-orange/15', hot: true },
-            { value: naira(live.week), label: 'This week', art: require('../../assets/illustrations/earn-payout-moment.webp'), tint: 'bg-gold/40' },
+            { value: naira(live.today), label: 'Today', art: require('../../assets/illustrations/wallet.webp'), tint: 'bg-brand-green/15', hot: true },
+            { value: naira(live.week), label: 'This week', art: require('../../assets/illustrations/final-door-handoff.webp'), tint: 'bg-brand-green/15' },
             { value: live.count, label: unit.charAt(0).toUpperCase() + unit.slice(1), art: require('../../assets/illustrations/grocery-basket.webp'), tint: 'bg-brand-green/15' },
           ]}
         />
@@ -76,20 +76,16 @@ export default function EarningsView({ subtitle, unit = 'deliveries', live }: { 
           </View>
 
           {days.length === 0 ? (
-            <View className="items-center gap-1 rounded-3xl border border-line bg-surface px-6 py-8">
-              <Image source={require('../../assets/illustrations/wallet.webp')} resizeMode="contain" className="h-24 w-32" />
-              <Text className="mt-1 text-base font-bold text-ink">No earnings yet</Text>
-              <Text className="text-center text-sm text-muted">Your fee shows up here once a customer confirms the order.</Text>
-            </View>
+            <EmptyState art={require('../../assets/illustrations/final-door-handoff.webp')} title="No earnings yet" body="Your fee shows up here once a customer confirms the order." />
           ) : (
             days.map((day, di) => (
               <Animated.View key={day.label} entering={FadeInDown.delay(di * 80).duration(450)} className="gap-2">
                 <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">{day.label}</Text>
-                <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
-                  {day.rows.map((r, i) => (
-                    <View key={r.id} className={'flex-row items-center gap-3 px-4 py-3.5 ' + (i > 0 ? 'border-t border-dashed border-line-strong' : '')}>
+                <ListCard>
+                  {day.rows.map((r) => (
+                    <View key={r.id} className="flex-row items-center gap-3 px-4 py-3.5">
                       <View className="h-12 w-12 items-center justify-center rounded-2xl bg-brand-green/15">
-                        <Image source={require('../../assets/illustrations/grocery-basket.webp')} resizeMode="contain" className="h-9 w-9" />
+                        <Image source={require('../../assets/illustrations/grocery-basket.webp')} resizeMode="contain" style={ART.tile} />
                       </View>
                       <View className="flex-1 gap-0.5">
                         <Text className="text-base font-bold text-ink" numberOfLines={1}>
@@ -105,7 +101,7 @@ export default function EarningsView({ subtitle, unit = 'deliveries', live }: { 
                       </View>
                     </View>
                   ))}
-                </View>
+                </ListCard>
               </Animated.View>
             ))
           )}

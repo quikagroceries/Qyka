@@ -5,11 +5,12 @@ import { Text } from '@/components/Text';
 import { useT } from '@/lib/i18n';
 import { cssInterop } from 'nativewind';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { useEffect, useState } from 'react';
+import { Children, useEffect, useState } from 'react';
 import { illustrationForItem } from '@/lib/foodVisuals';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
 import { useColors } from '@/lib/theme';
+import GreenMap, { GREEN_MAP_BG } from '@/components/GreenMap';
 
 // react-native-safe-area-context's view doesn't take className on its own.
 cssInterop(SafeAreaView, { className: 'style' });
@@ -60,10 +61,128 @@ export function Button({
   );
 }
 
-export function Card({ children, className, accent }: { children: ReactNode; className?: string; accent?: boolean }) {
+/* ───────────────────────── The house look ─────────────────────────
+ * Every screen is built from these, so the app can't drift apart again.
+ * The page is plain cream; content sits on white cards with one border, one radius and one light shadow.
+ * Colour means one thing each: orange = act on this / picked, green = money and done, red = a problem.
+ * Decoration (pattern, green map, big drawings) only in empty states, money and first-time screens.
+ */
+
+/** Illustration sizes: a picture is only ever one of these. */
+export const ART = {
+  /** Inside a small tinted square (stat tiles, list rows). */
+  tile: { width: 36, height: 36 },
+  /** In an order or task card. */
+  card: { width: 68, height: 68 },
+  /** Top right of a screen's title. */
+  header: { width: 104, height: 88 },
+  /** Empty states and first-time screens: the picture leads. */
+  hero: { width: 208, height: 160 },
+} as const;
+
+/** The soft square behind a small picture. Same meanings as everywhere: active, money or done, a problem, or quiet. */
+export const TINT = {
+  active: 'bg-brand-orange/15',
+  done: 'bg-brand-green/15',
+  problem: 'bg-red-50',
+  quiet: 'bg-sunken',
+} as const;
+
+/** What a card is telling you, shown by its edge only. */
+export type CardTone = 'plain' | 'action' | 'problem';
+const CARD_EDGE: Record<CardTone, string> = {
+  plain: 'border border-line',
+  action: 'border-2 border-brand-orange/60',
+  problem: 'border-2 border-red-300',
+};
+/** The one card look, for places that need the class string itself (Pressables, animated rows). */
+export const cardClass = (tone: CardTone = 'plain') => cx('rounded-3xl bg-surface ios:shadow-sm', CARD_EDGE[tone]);
+
+/** A white card. Pass onPress to make the whole card a button. */
+export function Card({
+  children,
+  className,
+  tone = 'plain',
+  accent,
+  onPress,
+  delay = 0,
+}: {
+  children: ReactNode;
+  className?: string;
+  tone?: CardTone;
+  /** Old name for tone="action". */
+  accent?: boolean;
+  onPress?: () => void;
+  delay?: number;
+}) {
+  const box = cx(cardClass(accent ? 'action' : tone), 'gap-2 p-5', className);
+  if (onPress) {
+    return (
+      <Animated.View entering={FadeInDown.delay(delay).duration(380)}>
+        <Pressable onPress={onPress} accessibilityRole="button" className={cx(box, 'active:bg-surface-2')} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+          {children}
+        </Pressable>
+      </Animated.View>
+    );
+  }
   return (
-    <Animated.View entering={FadeInDown.duration(380)} className={cx('gap-2 rounded-3xl border bg-surface p-5 ios:shadow-sm', accent ? 'border-2 border-brand-orange' : 'border-line', className)}>
+    <Animated.View entering={FadeInDown.delay(delay).duration(380)} className={box}>
       {children}
+    </Animated.View>
+  );
+}
+
+/** Several rows in ONE card, split by dashed lines, instead of a stack of floating cards. */
+export function ListCard({ children, className, delay = 0 }: { children: ReactNode; className?: string; delay?: number }) {
+  const rows = Children.toArray(children).filter(Boolean);
+  return (
+    // The shadow sits on the outside layer: on iPhone, clipping the corners would also clip the shadow.
+    <Animated.View entering={FadeInDown.delay(delay).duration(380)} className={cx(cardClass(), className)}>
+      <View className="overflow-hidden rounded-3xl">
+        {rows.map((row, i) => (
+          <View key={i} className={i > 0 ? 'border-t border-dashed border-line-strong' : undefined}>
+            {row}
+          </View>
+        ))}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Nothing here yet: a big drawing, a title, a line, and maybe a button. */
+export function EmptyState({ art, title, body, children, delay = 0 }: { art: ImageSourcePropType; title: string; body?: string; children?: ReactNode; delay?: number }) {
+  return (
+    <Animated.View entering={FadeInDown.delay(delay).duration(400)} className={cardClass()}>
+      <View className="items-center gap-1 overflow-hidden rounded-3xl px-6 py-10">
+        <Image source={art} resizeMode="contain" style={ART.hero} />
+        <Text className="mt-1 text-center text-base font-bold text-ink">{title}</Text>
+        {body ? <Text className="text-center text-sm text-muted">{body}</Text> : null}
+        {children ? <View className="mt-4 self-stretch">{children}</View> : null}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Text colours on the green money card. */
+export const MONEY_INK = 'text-[#FFF6EA]';
+export const MONEY_MUTED = 'text-[#FFF6EA]/75';
+
+/** Money always looks the same: the green street-map card with cream text. Pass onPress to make it a button. */
+export function MoneyCard({ children, className, onPress, label, delay = 0 }: { children: ReactNode; className?: string; onPress?: () => void; /** Read aloud for the button. */ label?: string; delay?: number }) {
+  const box = cx('overflow-hidden rounded-[28px] p-5', GREEN_MAP_BG, className);
+  return (
+    <Animated.View entering={FadeInDown.delay(delay).duration(450)}>
+      {onPress ? (
+        <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} className={box} style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.92 : 1 })}>
+          <GreenMap />
+          {children}
+        </Pressable>
+      ) : (
+        <View className={box}>
+          <GreenMap />
+          {children}
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -74,44 +193,6 @@ export function StatTile({ label, value, tone }: { label: string; value: string;
       <Text className="text-[10px] font-bold uppercase tracking-wide text-faint">{label}</Text>
       <Text className={cx('mt-1 text-xl font-extrabold', tone === 'green' ? 'text-brand-army' : 'text-ink')}>{value}</Text>
     </View>
-  );
-}
-
-/** The page hero from web's HeroBanner: pill, headline, body, illustration. */
-export function Hero({
-  eyebrow,
-  live,
-  title,
-  body,
-  image,
-  children,
-}: {
-  eyebrow?: string;
-  live?: boolean;
-  title: string;
-  body?: string;
-  image?: ImageSourcePropType;
-  children?: ReactNode;
-}) {
-  return (
-    <Animated.View entering={FadeInDown.duration(450)} className="overflow-hidden rounded-3xl border border-line bg-surface p-6 ios:shadow-sm">
-      <View className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-brand-orange/10" />
-      <View className="absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-[#F9E0CC]/50" />
-      {eyebrow ? (
-        <View className="flex-row items-center gap-2 self-start rounded-full border border-brand-orange/30 bg-brand-orange/15 px-3 py-1">
-          {live ? <View className="h-2 w-2 rounded-full bg-brand-orange" /> : null}
-          <Text className="text-xs font-bold text-brand-orange-dark">{eyebrow}</Text>
-        </View>
-      ) : null}
-      <Text className="mt-4 text-2xl font-extrabold tracking-tight text-ink">{title}</Text>
-      {body ? <Text className="mt-3 text-sm leading-relaxed text-muted">{body}</Text> : null}
-      {image ? (
-        <Float className="mt-4 items-center">
-          <Image source={image} resizeMode="contain" className="h-32 w-40" />
-        </Float>
-      ) : null}
-      {children ? <View className="mt-5">{children}</View> : null}
-    </Animated.View>
   );
 }
 
@@ -219,17 +300,6 @@ export function ItemArt({ name, className }: { name: string; className?: string 
     <View className={cx('h-9 w-9 items-center justify-center rounded-xl bg-sunken-2 p-1', className)}>
       <Image source={illustrationForItem(name)} resizeMode="contain" className="h-full w-full" />
     </View>
-  );
-}
-
-/** Empty states: a picture, a headline and a line of help, on a card. */
-export function EmptyState({ image, title, subtitle }: { image: ImageSourcePropType; title: string; subtitle?: string }) {
-  return (
-    <Card className="items-center py-6">
-      <Image source={image} resizeMode="contain" className="h-28 w-36" />
-      <Text className="mt-1 text-base font-bold text-ink">{title}</Text>
-      {subtitle ? <Text className="text-center text-sm text-muted">{subtitle}</Text> : null}
-    </Card>
   );
 }
 

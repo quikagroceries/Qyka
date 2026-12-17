@@ -55,8 +55,7 @@ export default function Notifications() {
     if (!n.is_read) void notificationStore.markRead(n.id);
     if (!n.order_id) return;
     const role = user?.role;
-    if (role === 'rider') router.push('/rider');
-    else if (role === 'agent') router.push(`/agent/orders/${n.order_id}`);
+    if (role === 'agent') router.push(`/agent/orders/${n.order_id}`);
     else router.push(`/customer/orders/${n.order_id}`);
   };
 

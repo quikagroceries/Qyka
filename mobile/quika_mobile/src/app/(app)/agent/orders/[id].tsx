@@ -14,7 +14,9 @@ import MarketMap from '@/components/agent/MarketMap';
 import { look } from '@/components/customer/orderLook';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import OrderIdChip from '@/components/OrderIdChip';
-import { Button, Card, Field, Float, ItemArt, SafeAreaView, StatusBadge } from '@/components/ui';
+import { Button, Card, Field, Float, ItemArt, ListCard, SafeAreaView, StatusBadge } from '@/components/ui';
+import SegmentedToggle from '@/components/SegmentedToggle';
+
 import { errMsg, naira } from '@/lib/format';
 import { NOT_HERE_REASONS, timeLeft, useNow } from '@/lib/notHere';
 import { api, type AgentStall, type Hub, type StallMatch } from '@/lib/api';
@@ -25,6 +27,13 @@ import type { AgentOrder, OrderItem, Purchase } from '@/lib/types';
 import { VENDOR_PAGE } from '@/lib/site';
 import { useDaylightWhileMounted } from '@/lib/theme';
 import { useJobLocation } from '@/lib/jobLocation';
+
+const LIST_ICON = ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'];
+const MAP_ICON = [
+  'M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z',
+  'M15 5.764v15',
+  'M9 3.236v15',
+];
 
 // The agent's shopping screen, live from the server (mirrors the web's shared Shopping screen).
 
@@ -191,7 +200,7 @@ function ItemRow({
   const left = timeLeft(item.answer_by, now);
 
   return (
-    <Card className={quiet ? 'bg-sunken-2 py-3' : waiting ? 'border-amber-300 py-3' : 'py-3'}>
+    <View className={'gap-2 px-4 py-3.5 ' + (quiet ? 'bg-sunken-2' : waiting ? 'bg-amber-50' : '')}>
       <View className="flex-row items-center gap-3">
         {actionable && !asking ? (
           <Pressable
@@ -287,7 +296,7 @@ function ItemRow({
           <Button label="Found it after all" variant="outline" disabled={busy} onPress={onFound} />
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -664,18 +673,14 @@ export default function AgentOrderScreen() {
         ) : null}
 
         {isShopping ? (
-          <View className="flex-row rounded-full bg-surface p-1 ios:shadow-sm" accessibilityRole="tablist">
-            {(['list', 'map'] as const).map((v) => (
-              <Pressable
-                key={v}
-                onPress={() => setView(v)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: view === v }}
-                className={'flex-1 items-center rounded-full py-2 ' + (view === v ? 'bg-brand-orange' : '')}>
-                <Text className={'text-sm font-bold ' + (view === v ? 'text-ink' : 'text-muted')}>{v === 'list' ? 'List' : 'Map'}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <SegmentedToggle
+            value={view}
+            onChange={setView}
+            segments={[
+              { id: 'list', label: 'List', icon: LIST_ICON },
+              { id: 'map', label: 'Map', icon: MAP_ICON },
+            ]}
+          />
         ) : null}
 
         {isShopping ? (
@@ -820,7 +825,7 @@ export default function AgentOrderScreen() {
             }}
           />
         ) : (
-        <View className="gap-2">
+        <ListCard>
           {items.map((item) => {
             const bought = item.confirmed_price != null;
             const actionable = isShopping && !bought && !['dropped', 'unavailable', 'overage_pending'].includes(item.availability);
@@ -844,7 +849,7 @@ export default function AgentOrderScreen() {
               />
             );
           })}
-        </View>
+        </ListCard>
         )}
 
         {isShopping && selected.length > 0 ? (

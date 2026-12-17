@@ -9,17 +9,17 @@ import type { AgentOrder } from '@/lib/types';
 export const PROBLEM = new Set(['cancelled', 'cancelled_unpaid', 'disputed']);
 
 const ART = {
-  proposed: require('../../../assets/illustrations/market-cart-vendor.webp'),
+  proposed: require('../../../assets/illustrations/shopper-agent.webp'),
   shopping: require('../../../assets/illustrations/agent-customer-conversation.webp'),
-  moving: require('../../../assets/illustrations/rider-scooter-basket-1.webp'),
-  done: require('../../../assets/illustrations/order-handoff-vendor-customer.webp'),
+  moving: require('../../../assets/illustrations/dispatch-rider.webp'),
+  done: require('../../../assets/illustrations/final-door-handoff.webp'),
 };
 
 /** Which illustration and tint an order gets, by how far along it is. */
 export function look(o: Pick<AgentOrder, 'status'>): { art: ImageSourcePropType; tint: string } {
   if (PROBLEM.has(o.status)) return { art: ART.proposed, tint: 'bg-red-50' };
   if (o.status === 'delivered' || o.status === 'closed') return { art: ART.done, tint: 'bg-brand-green/15' };
-  if (ON_THE_MOVE.has(o.status)) return { art: ART.moving, tint: 'bg-gold/40' };
+  if (ON_THE_MOVE.has(o.status)) return { art: ART.moving, tint: 'bg-brand-orange/15' };
   if (o.status === 'shopping' || o.status === 'awaiting_payment') return { art: ART.shopping, tint: 'bg-brand-orange/15' };
   return { art: ART.proposed, tint: 'bg-brand-orange/15' };
 }

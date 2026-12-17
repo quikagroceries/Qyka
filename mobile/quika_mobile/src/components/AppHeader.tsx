@@ -43,7 +43,7 @@ export default function AppHeader({ route, navigation }: Props) {
   if (route.name.includes('[') || route.name === 'apply') return null;
   return (
     <>
-      <View style={{ paddingTop: insets.top + 8 }} className="flex-row items-center justify-between bg-canvas px-4 pb-2">
+      <View style={{ paddingTop: insets.top + 8 }} className="flex-row items-center justify-between border-b border-line bg-canvas px-4 pb-2">
         <Logo height={30} />
         <View className="flex-row items-center gap-3">
         <DayBadge />

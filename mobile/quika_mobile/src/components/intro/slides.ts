@@ -17,18 +17,18 @@ export const SLIDES: Slide[] = [
     top: 'Market-fresh,',
     accent: 'shopped for you.',
     body: 'Send your list and a real person walks the stalls for you.',
-    image: require('../../../assets/illustrations/market-cart-vendor.webp'),
+    image: require('../../../assets/illustrations/shopper-agent.webp'),
   },
   {
     top: 'Real people.',
     accent: 'Real bargains.',
     body: 'Agents haggle live, send you photos and ask before they spend more.',
-    image: require('../../../assets/illustrations/trust-chat-tomato.webp'),
+    image: require('../../../assets/illustrations/agent-tomato-approve.webp'),
   },
   {
     top: 'Delivered to',
     accent: 'your door.',
     body: 'Collected at a trusted market hub and ridden to you, with a code only you hold.',
-    image: require('../../../assets/illustrations/momo-handoff.webp'),
+    image: require('../../../assets/illustrations/step-doorstep-handoff.webp'),
   },
 ];

@@ -33,7 +33,7 @@ export function lockFor(user: User | null | undefined, role: StaffRole): Lock | 
   return application ? { role, state: application.status as LockState, application } : null;
 }
 
-export type Home = '/customer/new-order' | '/agent' | '/rider';
+export type Home = '/customer/new-order' | '/agent';
 
 /**
  * Which app a signed-in person opens:
@@ -44,21 +44,18 @@ export type Home = '/customer/new-order' | '/agent' | '/rider';
  */
 export function homeRoute(user: User | null | undefined, preferCustomer: boolean): Home | null {
   if (!user) return null;
-  // Admins use the admin website, and hub shopkeepers the Qyka Hub app: neither has a home in this app.
-  if (user.role === 'admin' || user.role === 'shopkeeper') return null;
-  if ((STAFF as string[]).includes(user.role)) {
-    const role = user.role as StaffRole;
-    const grant = user.roles?.find((g) => g.role === role);
+  // Admins use the admin website, hub shopkeepers the Qyka Hub app and riders the Qyka Rider app: none has a home here.
+  if (user.role === 'admin' || user.role === 'shopkeeper' || user.role === 'rider') return null;
+  if (user.role === 'agent') {
+    const grant = user.roles?.find((g) => g.role === 'agent');
     // Guests and older sessions carry no roles list: trust the role as before.
-    if (!user.roles || grant?.status === 'active' || grant?.status === 'suspended') return `/${role}`;
+    if (!user.roles || grant?.status === 'active' || grant?.status === 'suspended') return '/agent';
   }
   if (!preferCustomer) {
-    for (const kind of ['agent', 'rider'] as const) {
-      // Only a job they have applied for pulls them to a locked dashboard. A paused one doesn't: if they are in the customer
-      // app (the server moves them there when it pauses a job they can fall back from), they stay there.
-      const lock = lockFor(user, kind);
-      if (lock && lock.state !== 'suspended') return `/${kind}`;
-    }
+    // Only an agent application pulls them to a locked dashboard. A paused one doesn't: if they are in the customer app (the
+    // server moves them there when it pauses a job they can fall back from), they stay there.
+    const lock = lockFor(user, 'agent');
+    if (lock && lock.state !== 'suspended') return '/agent';
   }
   return '/customer/new-order';
 }

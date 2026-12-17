@@ -9,29 +9,22 @@ import { useSession } from '@/lib/session';
 import WelcomeBackdrop from '@/components/welcome/WelcomeBackdrop';
 import { Text } from '@/components/Text';
 
-export type ChosenRole = 'customer' | 'agent' | 'rider';
+export type ChosenRole = 'customer' | 'agent';
 
 const ROLES: { role: ChosenRole; title: string; blurb: string; image: ImageSourcePropType; tint: string }[] = [
   {
     role: 'customer',
     title: 'I want groceries',
     blurb: 'Send your list. A real person shops the market for you and brings it home.',
-    image: require('../../assets/illustrations/person-shopping-list.webp'),
+    image: require('../../assets/illustrations/step-write-list.webp'),
     tint: 'bg-brand-orange/15',
   },
   {
     role: 'agent',
     title: 'I shop the market',
     blurb: 'Walk the stalls, bargain live for customers, and earn on every order.',
-    image: require('../../assets/illustrations/scene-agent-laptop-delivery.webp'),
+    image: require('../../assets/illustrations/shopper-agent.webp'),
     tint: 'bg-brand-green/15',
-  },
-  {
-    role: 'rider',
-    title: 'I deliver orders',
-    blurb: 'Pick up from a market hub and ride orders to customers. Claim jobs when you want.',
-    image: require('../../assets/illustrations/char-rider-scooter.webp'),
-    tint: 'bg-gold/40',
   },
 ];
 

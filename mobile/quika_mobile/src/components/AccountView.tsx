@@ -17,7 +17,7 @@ import SwitchViewSheet from '@/components/SwitchViewSheet';
 import EmailReminder from '@/components/EmailReminder';
 import StatTiles from '@/components/StatTiles';
 import { Text } from '@/components/Text';
-import { Avatar, Button, SafeAreaView } from '@/components/ui';
+import { Avatar, Button, cardClass, MONEY_INK, MONEY_MUTED, MoneyCard, SafeAreaView, TINT } from '@/components/ui';
 import { naira } from '@/lib/format';
 import { LANGUAGES, useLanguage } from '@/lib/language';
 import { THEME_MODES, useTheme } from '@/lib/theme';
@@ -95,6 +95,21 @@ function ApplyCard({ title, blurb, image, tint, onPress }: { title: string; blur
       </View>
       <Text className="text-2xl text-brand-orange-dark">›</Text>
     </Pressable>
+  );
+}
+
+// Riders have their own app, Qyka Rider: this app only points them to it.
+function RiderAppCard() {
+  return (
+    <View className={cardClass() + ' flex-row items-center gap-4 p-4'}>
+      <View className={`h-[72px] w-[72px] items-center justify-center rounded-2xl ${TINT.active}`}>
+        <Image source={require('../../assets/illustrations/dispatch-rider.webp')} resizeMode="contain" className="h-[58px] w-[58px]" />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text className="text-lg font-extrabold tracking-tight text-ink">Deliver with Qyka Rider</Text>
+        <Text className="text-sm leading-5 text-muted">Riders use their own app. Get Qyka Rider from the App Store or Google Play and apply there.</Text>
+      </View>
+    </View>
   );
 }
 
@@ -226,7 +241,7 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         {guest ? (
           <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-2 rounded-3xl border-2 border-brand-orange bg-surface p-5 ios:shadow-sm">
             <View className="items-center">
-              <Image source={require('../../assets/illustrations/phone-shopping-list.webp')} resizeMode="contain" style={{ width: 150, height: 110 }} />
+              <Image source={require('../../assets/illustrations/step-write-list.webp')} resizeMode="contain" style={{ width: 150, height: 110 }} />
             </View>
             <Text className="text-lg font-extrabold tracking-tight text-ink">Save your orders</Text>
             <Text className="text-sm leading-5 text-muted">Sign in or create an account to track orders, keep your address and chat with your agent.</Text>
@@ -257,32 +272,25 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
         ) : null}
 
         {customer ? (
-          <Animated.View entering={FadeInDown.delay(120).duration(450)}>
-            <Pressable
-              onPress={() => router.push('/customer/wallet')}
-              accessibilityRole="button"
-              accessibilityLabel="Open your wallet"
-              className="flex-row items-center justify-between rounded-3xl bg-brand-orange/20 px-5 py-4 active:bg-brand-orange/30"
-              style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-              <View className="gap-0.5">
-                <Text className="text-sm font-semibold text-ink/70">Wallet balance</Text>
-                <Text className="text-[32px] font-extrabold leading-[38px] tracking-tight text-ink">{balance === null ? '…' : naira(balance)}</Text>
-              </View>
-              <View className="items-end gap-1">
-                <Text className="max-w-[120px] text-right text-xs leading-4 text-ink/70">Add money, see your history.</Text>
-                <Text className="text-xl text-brand-orange-dark">›</Text>
-              </View>
-            </Pressable>
-          </Animated.View>
+          <MoneyCard delay={120} onPress={() => router.push('/customer/wallet')} label="Open your wallet" className="flex-row items-center justify-between">
+            <View className="gap-0.5">
+              <Text className={`text-sm font-semibold ${MONEY_MUTED}`}>Wallet balance</Text>
+              <Text className={`text-[32px] font-extrabold leading-[38px] tracking-tight ${MONEY_INK}`}>{balance === null ? '…' : naira(balance)}</Text>
+            </View>
+            <View className="items-end gap-1">
+              <Text className={`max-w-[120px] text-right text-xs leading-4 ${MONEY_MUTED}`}>Add money, see your history.</Text>
+              <Text className="text-xl text-brand-orange">›</Text>
+            </View>
+          </MoneyCard>
         ) : null}
 
         {customer ? (
           <StatTiles
             delay={150}
             items={[
-              { value: orders.length, label: 'Orders', art: require('../../assets/illustrations/shop.webp'), tint: 'bg-brand-orange/15' },
-              { value: activeCount, label: 'Active', art: require('../../assets/illustrations/track.webp'), tint: 'bg-gold/40', hot: activeCount > 0 },
-              { value: delivered, label: 'Delivered', art: require('../../assets/illustrations/order-handoff-vendor-customer.webp'), tint: 'bg-brand-green/15' },
+              { value: orders.length, label: 'Orders', art: require('../../assets/illustrations/step-write-list.webp'), tint: 'bg-brand-orange/15' },
+              { value: activeCount, label: 'Active', art: require('../../assets/illustrations/app-tracking-screen.webp'), tint: 'bg-brand-orange/15', hot: activeCount > 0 },
+              { value: delivered, label: 'Delivered', art: require('../../assets/illustrations/final-door-handoff.webp'), tint: 'bg-brand-green/15' },
             ]}
           />
         ) : null}
@@ -316,16 +324,10 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
               kind="agent"
               title="Become an agent"
               blurb="Shop the market for customers and earn on every order."
-              image={require('../../assets/illustrations/scene-agent-laptop-delivery.webp')}
+              image={require('../../assets/illustrations/shopper-agent.webp')}
               tint="bg-brand-green/15"
             />
-            <EarnCard
-              kind="rider"
-              title="Become a rider"
-              blurb="Deliver orders from a market hub and claim jobs when you want."
-              image={require('../../assets/illustrations/char-rider-scooter.webp')}
-              tint="bg-gold/40"
-            />
+            <RiderAppCard />
           </Animated.View>
         ) : null}
 
