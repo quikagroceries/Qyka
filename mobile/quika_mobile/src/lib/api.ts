@@ -244,6 +244,9 @@ export type NewOrderBody = {
   /** The list as a voice note: its link on our storage (from uploadAudio) and its length. */
   voice_note_url?: string;
   voice_note_seconds?: number;
+  /** Delivering to someone else: their name and phone (+234...). Both, or neither. */
+  recipient_name?: string;
+  recipient_phone?: string;
 };
 
 // Photos go straight to Cloudinary (the server never handles image bytes) and the server only accepts links on our own account.

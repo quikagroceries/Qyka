@@ -18,6 +18,7 @@ from app.hubs.models import Hub
 from app.markets.models import Market
 from app.payouts.models import PayoutAccount
 from app.notifications import service as notif_service
+from app.notifications.delivery import send_sms
 from app.orders.models import Order
 from app.riders.models import Rider
 from app.orders.state_machine import IllegalTransition, assert_can_transition
@@ -264,11 +265,34 @@ async def handover(
     await db.flush()
     # Critical: in-app AND email/SMS, whatever the customer's toggles - this
     # is the one message they need even with the app closed.
-    await notif_service.send(
-        db, user_id=order.customer_id, order_id=order.id, kind="out_for_delivery",
-        message=(
-            "Your order is on its way. "
-            f"Give the rider this code at handover: {order.handover_code}."
-        ),
-    )
+    if order.recipient_phone:
+        # Delivering to someone else: they meet the rider, so the code goes to them by text (they may not have the
+        # app), and the customer who paid is told who it's going to and gets the code too, in case they're asked.
+        await notif_service.send(
+            db, user_id=order.customer_id, order_id=order.id, kind="out_for_delivery",
+            message=(
+                f"Your order for {order.recipient_name} is on its way. We've texted them the code "
+                f"to give the rider: {order.handover_code}."
+            ),
+        )
+        await send_sms(order.recipient_phone, "recipient_code", await recipient_text(db, order))
+    else:
+        await notif_service.send(
+            db, user_id=order.customer_id, order_id=order.id, kind="out_for_delivery",
+            message=(
+                "Your order is on its way. "
+                f"Give the rider this code at handover: {order.handover_code}."
+            ),
+        )
     return await _out(db, order)
+
+
+async def recipient_text(db: AsyncSession, order: Order) -> str:
+    """The text to the person receiving an order someone else paid for: who sent it, that a rider is coming, and the
+    code to give them. Short enough for one SMS (send_sms adds "Qyka: ")."""
+    payer = (await db.execute(select(User.full_name).where(User.id == order.customer_id))).scalar_one_or_none()
+    sender = (payer or "Someone").split()[0]
+    return (
+        f"Hi {order.recipient_name.split()[0]}, {sender} sent you groceries. A rider is on the way. "
+        f"Give them this code when they arrive: {order.handover_code}"
+    )

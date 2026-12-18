@@ -54,6 +54,9 @@ export type RiderJob = {
   pickup_code: string | null;
   customer_name: string | null;
   customer_phone: string | null;
+  /** Set when the order is for someone other than the customer: this is who meets the rider and has the code. */
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
   delivery_address: string | null;
   delivery_landmark?: string | null;
   dropoff_latitude: number | null;

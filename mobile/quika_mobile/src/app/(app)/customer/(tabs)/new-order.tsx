@@ -16,6 +16,7 @@ import { naira, shortId } from '@/lib/format';
 import { parseListLine } from '@/lib/parseListLine';
 import { api } from '@/lib/api';
 import EditProfileSheet from '@/components/EditProfileSheet';
+import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import { VoiceNotePlayer, VoiceNoteRecorder, type RecordedNote } from '@/components/VoiceNote';
 import { notice } from '@/lib/dialog';
 import { clock, marketOpenNow, useMarkets, usePricing } from '@/lib/catalog';
@@ -45,6 +46,8 @@ function rowsFrom(order: AgentOrder): Row[] {
 
 const PENCIL = ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z', 'm15 5 4 4'];
 const LIST = ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'];
+const PERSON = ['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'];
+const GIFT = ['M20 12v10H4V12', 'M2 7h20v5H2z', 'M12 22V7', 'M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z', 'M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z'];
 const MIC = ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'];
 // A spoken list reaches the server as one budget item; the agent writes up the real items as they shop.
 const VOICE_ITEM = 'Everything in my voice note';
@@ -93,6 +96,11 @@ export default function NewOrder() {
   // The delivery fee for this address's distance, once checked (otherwise the flat fee applies).
   const [quote, setQuote] = useState<{ fee: number; km: number | null } | null>(null);
   const [checking, setChecking] = useState(false);
+  // Who meets the rider: the customer, or someone they're buying for ("you pay, Mum receives"), who gets the code by text.
+  const [receiver, setReceiver] = useState<'me' | 'someone'>('me');
+  const [receiverName, setReceiverName] = useState('');
+  const [receiverPhone, setReceiverPhone] = useState(''); // as PhoneField shows it: "803 123 4567"
+  const forSomeone = receiver === 'someone';
   const [placing, setPlacing] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -157,6 +165,10 @@ export default function NewOrder() {
         setBudget(copied.some((r) => !(Number(r.price) > 0)) && rest > 0 ? String(rest) : '');
         setMarket(null);
         setCopiedMarketId(o.market_id);
+        // Sent to someone last time: send it to them again.
+        setReceiver(o.recipient_name ? 'someone' : 'me');
+        setReceiverName(o.recipient_name ?? '');
+        setReceiverPhone(o.recipient_phone ? formatNgPhone(o.recipient_phone) : '');
         if (o.delivery_address) {
           setPlace({ address: o.delivery_address, landmark: o.delivery_landmark ?? '', latitude: o.dropoff_latitude ?? null, longitude: o.dropoff_longitude ?? null });
           setQuote(null);
@@ -179,6 +191,9 @@ export default function NewOrder() {
     setMarket(null);
     setCopiedMarketId(null);
     setCopiedFrom(null);
+    setReceiver('me');
+    setReceiverName('');
+    setReceiverPhone('');
   };
 
   // Sends the order to the server, which checks the market is open and works out the deposit. The deposit is paid on the order page.
@@ -206,6 +221,7 @@ export default function NewOrder() {
         delivery_address: address.trim(),
         ...(place_.landmark.trim() ? { delivery_landmark: place_.landmark.trim() } : {}),
         ...(place_.latitude != null && place_.longitude != null ? { dropoff_latitude: place_.latitude, dropoff_longitude: place_.longitude } : {}),
+        ...(forSomeone ? { recipient_name: receiverName.trim(), recipient_phone: `+234${receiverPhone.replace(/\D/g, '')}` } : {}),
         // The budget for items with no price of their own; priced items carry theirs.
         listed_items_total: budgetTotal.toFixed(2),
         items: filled.map((r) => ({
@@ -469,13 +485,33 @@ export default function NewOrder() {
 
         {step === 'address' ? (
           <>
-            <AddressPicker value={place_} onChange={setPlace} saved={savedAddress} near={market?.latitude != null && market?.longitude != null ? { latitude: market.latitude, longitude: market.longitude } : null} />
+            <Card>
+              <Text className="text-base font-bold text-ink">Who&apos;s receiving it?</Text>
+              <SegmentedToggle
+                value={receiver}
+                onChange={setReceiver}
+                segments={[
+                  { id: 'me', label: 'Me', icon: PERSON },
+                  { id: 'someone', label: 'Someone else', icon: GIFT },
+                ]}
+              />
+              {forSomeone ? (
+                <>
+                  <Text className="text-sm text-muted">You pay and can follow the order. We&apos;ll text them the code to give the rider, so they don&apos;t need the app.</Text>
+                  <Field placeholder="Their name, like Mum or Mama Ngozi" value={receiverName} onChangeText={setReceiverName} autoCapitalize="words" maxLength={80} />
+                  <PhoneField value={receiverPhone} onChange={setReceiverPhone} />
+                </>
+              ) : null}
+            </Card>
+            <AddressPicker value={place_} onChange={setPlace} saved={forSomeone ? null : savedAddress} near={market?.latitude != null && market?.longitude != null ? { latitude: market.latitude, longitude: market.longitude } : null} />
             {problem ? <Text className="text-sm font-semibold text-red-700">{problem}</Text> : null}
             <Button
               label="Continue"
               busy={checking}
               onPress={async () => {
-                if (address.trim().length < MIN_ADDRESS) return setProblem('Enter the street and area, so your rider can find you.');
+                if (forSomeone && receiverName.trim().length < 2) return setProblem("Add the name of the person receiving it.");
+                if (forSomeone && receiverPhone.replace(/\D/g, '').length !== 10) return setProblem('Add their phone number, so we can text them the code.');
+                if (address.trim().length < MIN_ADDRESS) return setProblem(forSomeone ? 'Enter their street and area, so the rider can find them.' : 'Enter the street and area, so your rider can find you.');
                 setProblem('');
                 setQuote(null);
                 if (market && place_.latitude != null && place_.longitude != null) {
@@ -521,6 +557,7 @@ export default function NewOrder() {
               <View className="my-1 h-px bg-line-strong" />
               <View className="flex-row justify-between"><Text className="text-muted">Goods estimate</Text><Text className="font-semibold text-ink">{naira(goodsTotal)}</Text></View>
               <View className="flex-row justify-between"><Text className="text-muted">Delivery quote</Text><Text className="font-semibold text-ink">{naira(deliveryFee)}</Text></View>
+              {forSomeone ? <Text className="text-xs text-faint">Delivering to {receiverName.trim()} (+234 {receiverPhone}). We&apos;ll text them the code.</Text> : null}
               {quote?.km != null ? <Text className="text-xs text-faint">About {quote.km} km from {market?.name}. Further addresses cost a little more.</Text> : null}
               <Text className="text-xs text-faint">
                 Plus a {+(pricing.serviceFeeRate * 100).toFixed(1)}% service fee on what&apos;s actually bought (about {naira(serviceFee)} on this estimate).

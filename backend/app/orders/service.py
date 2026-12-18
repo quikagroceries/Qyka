@@ -134,6 +134,8 @@ async def create_order(
     dropoff_longitude: float | None = None,
     voice_note_url: str | None = None,
     voice_note_seconds: int | None = None,
+    recipient_name: str | None = None,
+    recipient_phone: str | None = None,
 ) -> Order:
     """Create the order and work out whether a deposit is required.
 
@@ -187,6 +189,8 @@ async def create_order(
         status=OrderStatus.DRAFT,
         delivery_address=delivery_address,
         delivery_landmark=delivery_landmark,
+        recipient_name=recipient_name,
+        recipient_phone=recipient_phone,
         voice_note_url=voice_note_url,
         voice_note_seconds=voice_note_seconds if voice_note_url else None,
         dropoff_latitude=dropoff_latitude,

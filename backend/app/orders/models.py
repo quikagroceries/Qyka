@@ -164,6 +164,10 @@ class Order(Base):
     delivery_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     # "Green gate, next to the pharmacy": what the rider needs when the pin is not enough.
     delivery_landmark: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Delivering to someone else ("you pay, Mum receives"): who meets the rider. When set, the rider sees and
+    # calls this person, and the drop-off code is also texted to this phone. Empty when the customer receives it.
+    recipient_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    recipient_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # The shopping list as a voice note, for people who would rather say it than type it: a link to the
     # recording on our Cloudinary account (checked by core.media), and how long it is. The agent plays it
     # while shopping. The order still carries its items: a spoken list arrives as one budget item.

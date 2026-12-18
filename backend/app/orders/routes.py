@@ -46,6 +46,8 @@ async def create_order(
         dropoff_longitude=body.dropoff_longitude,
         voice_note_url=body.voice_note_url,
         voice_note_seconds=body.voice_note_seconds,
+        recipient_name=body.recipient_name,
+        recipient_phone=body.recipient_phone,
     )
     return order
 

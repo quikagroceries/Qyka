@@ -142,6 +142,9 @@ export type AgentOrder = {
   handover_code: string | null;
   delivery_address: string | null;
   delivery_landmark?: string | null;
+  /** Set when the order goes to someone else ("you pay, Mum receives"): they get the drop-off code by text. */
+  recipient_name?: string | null;
+  recipient_phone?: string | null;
   dropoff_latitude?: number | null;
   dropoff_longitude?: number | null;
   /** The shopping list as a voice note, when the customer said it instead of typing it. */

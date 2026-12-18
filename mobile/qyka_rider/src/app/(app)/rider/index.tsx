@@ -25,6 +25,11 @@ import { useDeliveryLocation, useJobLocation } from '@/lib/jobLocation';
 const riderArt = require('../../../../assets/illustrations/dispatch-rider.webp');
 const routeArt = require('../../../../assets/illustrations/icon-map-route.webp');
 const hubArt = require('../../../../assets/illustrations/map-pin-storefront.webp');
+/** Who meets the rider: the person the order is for, when it's for someone else, otherwise the customer. */
+function receiverOf(job: RiderJob): { name: string; phone: string | null } {
+  return job.recipient_name ? { name: job.recipient_name, phone: job.recipient_phone ?? null } : { name: job.customer_name || 'the customer', phone: job.customer_phone };
+}
+
 const customerArt = require('../../../../assets/illustrations/step-doorstep-handoff.webp');
 
 // Google Maps' directions link: it opens with the route from where the rider is already planned (one tap to Start).
@@ -122,11 +127,21 @@ function Deliver({
     }
   };
 
+  const receiver = receiverOf(job);
   return (
     <>
-      <InfoCard art={customerArt} tint="bg-brand-orange/15" label="Deliver to" title={job.customer_name || 'Customer'} lines={[job.delivery_address || 'No address on this order', job.delivery_landmark ? `Note: ${job.delivery_landmark}` : null]}>
+      <InfoCard
+        art={customerArt}
+        tint="bg-brand-orange/15"
+        label="Deliver to"
+        title={job.recipient_name || job.customer_name || 'Customer'}
+        lines={[
+          job.recipient_name ? `Ordered for them by ${job.customer_name || 'a customer'}. They have the code.` : null,
+          job.delivery_address || 'No address on this order',
+          job.delivery_landmark ? `Note: ${job.delivery_landmark}` : null,
+        ]}>
         <View className="flex-row gap-2">
-          {job.customer_phone ? <Button label="Call" variant="outline" className="flex-1" onPress={() => void Linking.openURL(`tel:${job.customer_phone}`)} /> : null}
+          {receiver.phone ? <Button label={job.recipient_name ? `Call ${job.recipient_name.split(' ')[0]}` : 'Call'} variant="outline" className="flex-1" onPress={() => void Linking.openURL(`tel:${receiver.phone}`)} /> : null}
           <Button label="Directions" variant="outline" className="flex-1" onPress={() => void Linking.openURL(mapsUrl(job))} />
         </View>
       </InfoCard>
@@ -243,8 +258,10 @@ export default function Jobs() {
     title = 'Handed over';
     body = 'Waiting for the customer to confirm. Your fee lands once they do.';
   } else if (delivering) {
-    title = `Deliver to ${job.customer_name || 'the customer'}`;
-    body = "Collected from the hub. Take it to the door and get the customer's code.";
+    title = `Deliver to ${receiverOf(job).name}`;
+    body = job.recipient_name
+      ? `Collected from the hub. Take it to ${job.recipient_name} and get their code.`
+      : "Collected from the hub. Take it to the door and get the customer's code.";
   } else {
     title = `Go to ${job.hub_name || 'the hub'}`;
     body = "Show the shopkeeper your code and they'll hand you the order.";

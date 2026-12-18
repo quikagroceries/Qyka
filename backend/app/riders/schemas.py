@@ -26,6 +26,8 @@ class RiderJobOut(BaseModel):
     pickup_code: str | None = None          # shown to the shopkeeper at the hub
     customer_name: str | None = None
     customer_phone: str | None = None
+    recipient_name: str | None = None       # set when the order goes to someone other than the customer
+    recipient_phone: str | None = None
     delivery_address: str | None = None
     delivery_landmark: str | None = None
     dropoff_latitude: float | None = None

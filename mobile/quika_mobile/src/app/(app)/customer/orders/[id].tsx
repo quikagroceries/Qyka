@@ -343,6 +343,11 @@ export default function CustomerOrderScreen() {
                   {market.name || 'Market'} · {items.length} item{items.length === 1 ? '' : 's'}
                 </Text>
               </View>
+              {order.recipient_name ? (
+                <View className="rounded-full bg-brand-green/15 px-3 py-1">
+                  <Text className="text-xs font-bold text-brand-army">For {order.recipient_name}</Text>
+                </View>
+              ) : null}
             </View>
             {!PROBLEM.has(order.status) ? (
               <View style={{ alignSelf: 'stretch' }}>
@@ -589,7 +594,11 @@ export default function CustomerOrderScreen() {
                 <Timeline order={order} onPreview={setPreview} />
                 {order.handover_code && order.status !== 'delivered' && order.status !== 'closed' ? (
                   <View className="mt-4 items-center rounded-2xl border border-dashed border-brand-orange/40 bg-brand-orange/[0.08] p-4">
-                    <Text className="text-center text-sm font-semibold text-muted">Give this code to the rider when they hand you your order</Text>
+                    <Text className="text-center text-sm font-semibold text-muted">
+                      {order.recipient_name
+                        ? `We've texted ${order.recipient_name} this code. They give it to the rider when the order arrives.`
+                        : 'Give this code to the rider when they hand you your order'}
+                    </Text>
                     <Text className="mt-1 text-3xl font-extrabold tracking-[8px] text-brand-orange-dark">{order.handover_code}</Text>
                   </View>
                 ) : null}

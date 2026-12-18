@@ -77,6 +77,9 @@ async def _job(db: AsyncSession, order: Order, *, mine: bool) -> dict:
             pickup_code=order.pickup_code if order.status is OrderStatus.READY_FOR_PICKUP else None,
             customer_name=customer.full_name if customer else None,
             customer_phone=customer.phone if customer else None,
+            # Delivering to someone else: this is who meets the rider and has the code.
+            recipient_name=order.recipient_name,
+            recipient_phone=order.recipient_phone,
             delivery_address=order.delivery_address,
             delivery_landmark=order.delivery_landmark,
             dropoff_latitude=order.dropoff_latitude,
@@ -195,6 +198,10 @@ async def deliver(db: AsyncSession, *, user: User, order_id: uuid.UUID, code: st
     await db.flush()
     await notif_service.send(
         db, user_id=order.customer_id, order_id=order.id, kind="rider_delivered",
-        message="Your rider says your order has been handed over - please confirm you received it.",
+        message=(
+            f"Your rider says your order has been handed to {order.recipient_name} - please confirm once they have it."
+            if order.recipient_name
+            else "Your rider says your order has been handed over - please confirm you received it."
+        ),
     )
     return await _job(db, order, mine=True)

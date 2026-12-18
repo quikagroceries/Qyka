@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from decimal import Decimal
@@ -6,6 +7,7 @@ from pydantic import field_validator, model_validator, BaseModel, ConfigDict, Fi
 
 from app.core.enums import OrderStatus
 from app.core.media import require_our_image_url
+from app.core.phone import normalize_phone
 
 
 class OrderItemIn(BaseModel):
@@ -62,11 +64,35 @@ class CreateOrderIn(BaseModel):
     # The list as a voice note (see Order.voice_note_url): uploaded from the phone, so it must be on our account.
     voice_note_url: str | None = Field(default=None, max_length=500)
     voice_note_seconds: int | None = Field(default=None, ge=1, le=600)
+    # Delivering to someone else: their name and phone (both, or neither). They get the drop-off code by text.
+    recipient_name: str | None = Field(default=None, max_length=80)
+    recipient_phone: str | None = Field(default=None, max_length=20)
 
     @field_validator("voice_note_url")
     @classmethod
     def _voice_note_is_ours(cls, v: str | None) -> str | None:
         return None if v is None else require_our_image_url(v, "Voice note must be recorded in the Qyka app")
+
+    @field_validator("recipient_name")
+    @classmethod
+    def _clean_recipient_name(cls, v: str | None) -> str | None:
+        return " ".join(v.split()) or None if v is not None else None
+
+    @field_validator("recipient_phone")
+    @classmethod
+    def _recipient_phone_is_nigerian(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        phone = normalize_phone(v)
+        if not re.fullmatch(r"\+234[789]\d{9}", phone):
+            raise ValueError("Enter the receiver's Nigerian phone number, like 0803 123 4567")
+        return phone
+
+    @model_validator(mode="after")
+    def _recipient_needs_both(self) -> "CreateOrderIn":
+        if bool(self.recipient_name) != bool(self.recipient_phone):
+            raise ValueError("Give both the receiver's name and phone number, or neither")
+        return self
 
 
 class VoiceListItemIn(BaseModel):
@@ -166,6 +192,8 @@ class OrderOut(BaseModel):
     handover_code: str | None
     packing_photos: list[str] | None
     delivery_landmark: str | None = None
+    recipient_name: str | None = None
+    recipient_phone: str | None = None
     voice_note_url: str | None = None
     voice_note_seconds: int | None = None
     dropoff_latitude: float | None
