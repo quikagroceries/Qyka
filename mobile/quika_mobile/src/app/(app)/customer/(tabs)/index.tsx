@@ -112,33 +112,45 @@ function TrackList() {
           const live = filter === 'active' && !PROBLEM.has(o.status);
           return (
             <Animated.View key={o.id} entering={FadeInDown.delay(i * 80).duration(450)}>
-              <Pressable
-                onPress={() => router.push(`/customer/orders/${o.id}`)}
-                className={cardClass() + ' gap-3 overflow-hidden p-4 active:bg-surface-2'}
-                style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
-                <View className="flex-row items-center gap-4">
-                  <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${tint}`}>
-                    <Image source={art} resizeMode="contain" className="h-[68px] w-[68px]" />
-                  </View>
-                  <View className="flex-1 gap-1.5">
-                    <View className="flex-row items-center justify-between gap-2">
-                      <StatusBadge status={o.status} />
-                      <Text className="text-xs text-faint">{ago(o.created_at)}</Text>
+              <View className={cardClass() + ' gap-3 overflow-hidden p-4'}>
+                <Pressable
+                  onPress={() => router.push(`/customer/orders/${o.id}`)}
+                  className="gap-3 rounded-2xl active:opacity-80"
+                  style={({ pressed }) => ({ transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+                  <View className="flex-row items-center gap-4">
+                    <View className={`h-[84px] w-[84px] items-center justify-center rounded-2xl ${tint}`}>
+                      <Image source={art} resizeMode="contain" className="h-[68px] w-[68px]" />
                     </View>
-                    <Text className="text-base font-extrabold leading-5 tracking-tight text-ink" numberOfLines={2}>
-                      {summarize(o, market)}
-                    </Text>
+                    <View className="flex-1 gap-1.5">
+                      <View className="flex-row items-center justify-between gap-2">
+                        <StatusBadge status={o.status} />
+                        <Text className="text-xs text-faint">{ago(o.created_at)}</Text>
+                      </View>
+                      <Text className="text-base font-extrabold leading-5 tracking-tight text-ink" numberOfLines={2}>
+                        {summarize(o, market)}
+                      </Text>
+                    </View>
+                    <Text className="text-2xl text-brand-orange-dark">›</Text>
                   </View>
-                  <Text className="text-2xl text-brand-orange-dark">›</Text>
-                </View>
-                {live ? <Progress status={o.status} labels={i === 0} /> : null}
-                <View className="flex-row items-center justify-between">
-                  <Text className="flex-1 text-sm text-muted" numberOfLines={1}>
-                    {market || 'Market'} · {o.items.length} item{o.items.length === 1 ? '' : 's'} · #{shortId(o.id)}
-                  </Text>
-                  {Number(o.grand_total) > 0 ? <Text className="text-sm font-bold text-ink">{naira(o.grand_total)}</Text> : null}
-                </View>
-              </Pressable>
+                  {live ? <Progress status={o.status} labels={i === 0} /> : null}
+                  <View className="flex-row items-center justify-between">
+                    <Text className="flex-1 text-sm text-muted" numberOfLines={1}>
+                      {market || 'Market'} · {o.items.length} item{o.items.length === 1 ? '' : 's'} · #{shortId(o.id)}
+                    </Text>
+                    {Number(o.grand_total) > 0 ? <Text className="text-sm font-bold text-ink">{naira(o.grand_total)}</Text> : null}
+                  </View>
+                </Pressable>
+                {filter === 'history' ? (
+                  // Most people buy much the same each week: one tap starts a new order with this list, market and address.
+                  <Pressable
+                    onPress={() => router.push(`/customer/new-order?again=${o.id}&at=${Date.now()}`)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Order again: ${market || 'this order'}`}
+                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-brand-orange px-5 active:opacity-80">
+                    <Text className="text-base font-extrabold text-[#1A1A1A]">Order again</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             </Animated.View>
           );
         })}

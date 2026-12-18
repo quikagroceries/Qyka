@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
 import { Image } from '@/components/Image';
 import Svg, { Path } from 'react-native-svg';
@@ -12,7 +12,7 @@ import AddressPicker, { EMPTY_ADDRESS, type AddressValue } from '@/components/Ad
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import FlowSteps, { type FlowStepKey } from '@/components/customer/FlowSteps';
 import { Button, Card, Field, Float, ItemArt, SafeAreaView, SectionHeader } from '@/components/ui';
-import { naira } from '@/lib/format';
+import { naira, shortId } from '@/lib/format';
 import { parseListLine } from '@/lib/parseListLine';
 import { api } from '@/lib/api';
 import EditProfileSheet from '@/components/EditProfileSheet';
@@ -22,12 +22,26 @@ import { clock, marketOpenNow, useMarkets, usePricing } from '@/lib/catalog';
 import { orderStore } from '@/lib/orderStore';
 import { useSession } from '@/lib/session';
 import { useSignInPrompt } from '@/lib/signInPrompt';
-import type { Market } from '@/lib/types';
+import type { AgentOrder, Market } from '@/lib/types';
 
 const MIN_ADDRESS = 8;
 
 type Row = { item: string; price: string; qty: string; note: string };
 const blank = (): Row => ({ item: '', price: '', qty: '', note: '' });
+
+/**
+ * "Order again": a past order's list as editable rows. Each item keeps its quantity and note, and its price is what
+ * was actually paid last time (or the price the customer gave, if it wasn't bought), as a guide for the estimate.
+ * The voice-note stand-in item is left out: if the agent wrote the list up, those items are what get copied.
+ */
+function rowsFrom(order: AgentOrder): Row[] {
+  return order.items
+    .filter((it) => it.description !== VOICE_ITEM)
+    .map((it) => {
+      const paid = Number(it.confirmed_price ?? it.listed_price ?? 0);
+      return { item: it.description, qty: it.quantity != null ? String(it.quantity) : '', price: paid > 0 ? String(Math.round(paid)) : '', note: it.requested_note ?? '' };
+    });
+}
 
 const PENCIL = ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z', 'm15 5 4 4'];
 const LIST = ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'];
@@ -52,6 +66,9 @@ const MARKET_TILES: { art: ImageSourcePropType; tint: string }[] = [
 // then the estimate. State lives here so going back never loses anything.
 export default function NewOrder() {
   const router = useRouter();
+  // ?again=<order id>&at=<tap time>: each tap of "Order again" copies once, even for the same order twice.
+  const { again, at } = useLocalSearchParams<{ again?: string; at?: string }>();
+  const copiedTap = useRef<string | null>(null);
   const { user, guest } = useSession();
   const [askingName, setAskingName] = useState(false);
   const askToSignIn = useSignInPrompt();
@@ -64,7 +81,11 @@ export default function NewOrder() {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [budget, setBudget] = useState('');
-  const [market, setMarket] = useState<Market | null>(null);
+  const [pickedMarket, setMarket] = useState<Market | null>(null);
+  // "Order again": which order this list was copied from, and its market (picked once the market list has loaded).
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
+  const [copiedMarketId, setCopiedMarketId] = useState<string | null>(null);
+  const market = pickedMarket ?? (copiedMarketId ? (markets.find((m) => m.id === copiedMarketId) ?? null) : null);
   const [query, setQuery] = useState('');
   const savedAddress: AddressValue | null = user?.default_delivery_address ? { address: user.default_delivery_address, landmark: user.default_delivery_landmark ?? '', latitude: user.default_delivery_latitude ?? null, longitude: user.default_delivery_longitude ?? null } : null;
   const [place_, setPlace] = useState<AddressValue>(savedAddress ?? EMPTY_ADDRESS);
@@ -111,6 +132,55 @@ export default function NewOrder() {
 
   const setRow = (i: number, patch: Partial<Row>) => setRows((cur) => cur.map((r, k) => (k === i ? { ...r, ...patch } : r)));
 
+  // Opened with ?again=<order id> (the "Order again" button): fill the list, market and address from that order.
+  useEffect(() => {
+    if (!again) return;
+    const tap = `${again}:${at ?? ''}`;
+    if (tap === copiedTap.current) return;
+    copiedTap.current = tap;
+    let alive = true;
+    api
+      .getOrder(again)
+      .then((o) => {
+        if (!alive) return;
+        const copied = rowsFrom(o);
+        setCopiedFrom(o.id);
+        setStep('list');
+        setProblem('');
+        setNote(null);
+        setText('');
+        setMode('detailed');
+        setRows(copied.length ? copied : [blank()]);
+        // Last time's estimate, less what the priced items already cover, is the budget for the rest.
+        const pricedSum = copied.reduce((sum, r) => sum + (Number(r.price) || 0), 0);
+        const rest = Math.round(Number(o.goods_estimate || 0) - pricedSum);
+        setBudget(copied.some((r) => !(Number(r.price) > 0)) && rest > 0 ? String(rest) : '');
+        setMarket(null);
+        setCopiedMarketId(o.market_id);
+        if (o.delivery_address) {
+          setPlace({ address: o.delivery_address, landmark: o.delivery_landmark ?? '', latitude: o.dropoff_latitude ?? null, longitude: o.dropoff_longitude ?? null });
+          setQuote(null);
+        }
+      })
+      .catch(() => alive && setProblem("Couldn't copy that order. Try again, or start a new list."));
+    return () => {
+      alive = false;
+    };
+  }, [again, at]);
+
+  // Back to an empty order (after placing one, or "Start fresh" on a copied list).
+  const startFresh = () => {
+    setStep('list');
+    setMode('freetext');
+    setText('');
+    setRows([blank()]);
+    setNote(null);
+    setBudget('');
+    setMarket(null);
+    setCopiedMarketId(null);
+    setCopiedFrom(null);
+  };
+
   // Sends the order to the server, which checks the market is open and works out the deposit. The deposit is paid on the order page.
   const place = async (signedInJustNow = false, nameOk = false) => {
     if (!market) return setStep('market');
@@ -147,12 +217,7 @@ export default function NewOrder() {
       });
       orderStore.upsert(placed);
       // Start the next order from a clean slate, then open this one.
-      setStep('list');
-      setText('');
-      setRows([blank()]);
-      setNote(null);
-      setBudget('');
-      setMarket(null);
+      startFresh();
       router.push(`/customer/orders/${placed.id}`);
     } catch (e) {
       setProblem((e as Error).message);
@@ -235,6 +300,16 @@ export default function NewOrder() {
 
         {step === 'list' ? (
           <>
+            {copiedFrom ? (
+              <View className="flex-row items-center gap-3 rounded-2xl bg-brand-green/15 px-4 py-3">
+                <Text className="flex-1 text-sm font-semibold text-brand-army">
+                  Copied from order #{shortId(copiedFrom)}. Change anything you like, then carry on.
+                </Text>
+                <Pressable onPress={startFresh} hitSlop={8} accessibilityRole="button">
+                  <Text className="text-sm font-bold text-brand-orange-dark">Start fresh</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <SegmentedToggle
               value={mode}
               onChange={setMode}

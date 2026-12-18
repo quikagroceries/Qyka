@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useColors } from '@/lib/theme';
 
 export const FLOW_STEPS = [
@@ -33,7 +33,7 @@ export default function FlowSteps({ current, onStepClick }: { current: FlowStepK
           />
         ))}
       </View>
-      <Text className="text-xs font-semibold text-muted">
+      <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className="text-xs font-semibold text-muted">
         Step {idx + 1} of {FLOW_STEPS.length} · {FLOW_STEPS[idx].label}
       </Text>
     </View>

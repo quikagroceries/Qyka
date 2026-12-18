@@ -639,6 +639,11 @@ export const PIDGIN: Record<string, string> = {
   "Photos, price questions and substitutions": "Pictures, price questions and changes",
   "Photos, price questions and substitutions for the orders you are shopping.": "Pictures, price questions and changes for the orders wey you dey shop.",
   "Pick one to get started. You can always sign in again as someone else.": "Pick one to start. You fit always sign in again as another person.",
+  "Pick one to get started.": "Pick one to start.",
+  "Help on WhatsApp": "Help for WhatsApp",
+  "Message us on WhatsApp": "Message us for WhatsApp",
+  "Our team is looking into this order. If you have photos or details that could help, send them in chat or message us on WhatsApp.": "Our team dey look this order. If you get photos or details wey fit help, send dem for chat or message us for WhatsApp.",
+  "Qyka has paused this role on your account for now. Message us on WhatsApp to find out why and to get it restored.": "Qyka don pause this role for your account for now. Message us for WhatsApp to know why and to get am back.",
   "Pick the one you're most comfortable with.": "Pick the one wey you like pass.",
   "Pick up from a market hub and ride orders to customers. Claim jobs when you want.": "Collect from market hub and ride orders go meet customers. Collect jobs anytime you want.",
   "Pick up where you left off: list not sent yet": "Continue from where you stop: list never send",
@@ -1139,6 +1144,9 @@ export const PIDGIN: Record<string, string> = {
   "✓ Added": "✓ E don add",
   "✓ Location found on the map": "✓ We don find the place for map",
   "✓ Saved. You can leave and come back.": "✓ E don save. You fit comot and come back.",
+  "Order again": "Order am again",
+  "Start fresh": "Start new one",
+  "Couldn't copy that order. Try again, or start a new list.": "We no fit copy that order. Try again, or start new list.",
 };
 
 export const PIDGIN_PATTERNS: [string, string][] = [
@@ -1243,4 +1251,5 @@ export const PIDGIN_PATTERNS: [string, string][] = [
   ["at {}", "for {}"],
   ["{} km", "{} km"],
   ["{}of {}", "{}out of {}"],
+  ["Copied from order #{}. Change anything you like, then carry on.", "We don copy am from order #{}. Change anything wey you want, then continue."],
 ];

@@ -3,7 +3,7 @@ import { Platform, Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useColors } from '@/lib/theme';
 
 const PAD = 5;
@@ -44,10 +44,10 @@ export default function SegmentedToggle<T extends string>({ value, onChange, seg
         return (
           <Pressable key={s.id} onPress={() => onChange(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} className="flex-1 flex-row items-center justify-center gap-2 py-3">
             <Icon paths={s.icon} color={on ? colors.ink : colors.faint} />
-            <Text className={'text-sm font-bold ' + (on ? 'text-ink' : 'text-muted')}>{s.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className={'text-sm font-bold ' + (on ? 'text-ink' : 'text-muted')}>{s.label}</Text>
             {s.count ? (
               <View className={'min-w-[20px] items-center rounded-full px-1.5 py-0.5 ' + (on ? 'bg-ink' : 'bg-sunken')}>
-                <Text className={'text-[11px] font-bold ' + (on ? 'text-surface' : 'text-muted')}>{s.count}</Text>
+                <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className={'text-[11px] font-bold ' + (on ? 'text-surface' : 'text-muted')}>{s.count}</Text>
               </View>
             ) : null}
           </Pressable>

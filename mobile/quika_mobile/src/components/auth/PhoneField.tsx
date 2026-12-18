@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useColors } from '@/lib/theme';
 
 /** Keeps just the 10 digits after +234: drops a leading 0 or 234, and groups them as 801 234 5678. */
@@ -29,6 +29,7 @@ export default function PhoneField({ value, onChange, locked = false }: { value:
       </View>
       <View className="mx-3 h-5 w-px bg-line-strong" />
       <TextInput
+        maxFontSizeMultiplier={TEXT_GROWTH.body}
         value={value}
         editable={!locked}
         onChangeText={(t) => onChange(formatNgPhone(t))}

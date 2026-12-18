@@ -8,7 +8,7 @@ import GuestSheet from '@/components/GuestSheet';
 import DayBadge from '@/components/DayBadge';
 import Logo from '@/components/Logo';
 import Wallpaper from '@/components/Wallpaper';
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { Avatar } from '@/components/ui';
 import { useSignInPrompt } from '@/lib/signInPrompt';
 import { useNotifications, useNotificationSync } from '@/lib/notifications';
@@ -57,7 +57,7 @@ export default function AppHeader({ route, navigation }: Props) {
             </Svg>
             {unread > 0 ? (
               <View className="absolute -right-1 -top-1 min-w-[18px] items-center rounded-full bg-brand-orange px-1">
-                <Text className="text-[10px] font-extrabold text-[#1A1A1A]">{unread > 9 ? '9+' : unread}</Text>
+                <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className="text-[10px] font-extrabold text-[#1A1A1A]">{unread > 9 ? '9+' : unread}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -70,7 +70,7 @@ export default function AppHeader({ route, navigation }: Props) {
         >
           {user ? (
             <View className="rounded-full border border-line bg-surface px-2.5 py-1">
-              <Text className="text-xs font-bold text-muted">{guest ? 'Guest' : (ROLE_LABEL[user.role] ?? user.role)}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className="text-xs font-bold text-muted">{guest ? 'Guest' : (ROLE_LABEL[user.role] ?? user.role)}</Text>
             </View>
           ) : null}
           <Avatar uri={guest ? null : user?.avatar_url} name={guest ? 'Guest' : user?.full_name} className="h-9 w-9" />

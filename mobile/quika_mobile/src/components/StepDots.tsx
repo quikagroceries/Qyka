@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useColors } from '@/lib/theme';
 
 
@@ -21,7 +21,7 @@ export default function StepDots({ labels, index, onGo }: { labels: string[]; in
           />
         ))}
       </View>
-      <Text className="text-xs font-semibold text-muted">
+      <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className="text-xs font-semibold text-muted">
         Step {index + 1} of {labels.length} · {labels[index]}
       </Text>
     </View>

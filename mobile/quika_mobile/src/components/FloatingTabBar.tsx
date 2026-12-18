@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useColors } from '@/lib/theme';
 
 /**
@@ -56,7 +56,7 @@ export default function FloatingTabBar({ state, descriptors, emitter, navigateTo
           return (
             <Pressable key={route.key} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: focused }} accessibilityLabel={label} className="flex-1 items-center gap-0.5 py-2">
               {options.tabBarIcon?.({ focused, color: focused ? colors.ink : colors.faint, size: 22 })}
-              <Text className={'text-[10px] font-bold ' + (focused ? 'text-ink' : 'text-faint')}>{label}</Text>
+              <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className={'text-[10px] font-bold ' + (focused ? 'text-ink' : 'text-faint')}>{label}</Text>
             </Pressable>
           );
         })}

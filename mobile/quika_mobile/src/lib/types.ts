@@ -141,6 +141,9 @@ export type AgentOrder = {
   delivered_at: string | null;
   handover_code: string | null;
   delivery_address: string | null;
+  delivery_landmark?: string | null;
+  dropoff_latitude?: number | null;
+  dropoff_longitude?: number | null;
   /** The shopping list as a voice note, when the customer said it instead of typing it. */
   voice_note_url?: string | null;
   voice_note_seconds?: number | null;

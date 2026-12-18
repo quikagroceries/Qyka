@@ -4,7 +4,7 @@ import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
 import { Image } from '@/components/Image';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useT } from '@/lib/i18n';
 
 import AgentProfileSheet from '@/components/customer/AgentProfileSheet';
@@ -232,6 +232,7 @@ export default function ChatScreen({ orderId, backTo, who }: { orderId: string; 
               </View>
             </Pressable>
             <TextInput
+              maxFontSizeMultiplier={TEXT_GROWTH.body}
               value={text}
               onChangeText={setText}
               placeholder={t("Type a message")}

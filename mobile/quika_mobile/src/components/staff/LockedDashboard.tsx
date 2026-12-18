@@ -13,6 +13,7 @@ import { Text } from '@/components/Text';
 import { Button, SafeAreaView } from '@/components/ui';
 import { hasActiveRole, type Lock, type StaffRole } from '@/lib/home';
 import { useSession } from '@/lib/session';
+import { openWhatsApp } from '@/lib/whatsapp';
 import { useColors } from '@/lib/theme';
 
 const TITLE: Record<StaffRole, string> = { agent: 'Agent', rider: 'Rider' };
@@ -88,8 +89,8 @@ export default function LockedDashboard({ lock }: { lock: Lock }) {
       case 'suspended':
         return {
           title: `Your ${TITLE[role].toLowerCase()} account is paused`,
-          body: 'Qyka has paused this role on your account for now. Contact support to find out why and to get it restored.',
-          action: null,
+          body: 'Qyka has paused this role on your account for now. Message us on WhatsApp to find out why and to get it restored.',
+          action: { label: 'Message us on WhatsApp', onPress: () => openWhatsApp(`Hi Qyka, my ${TITLE[role].toLowerCase()} account is paused. `) },
         };
     }
   })();

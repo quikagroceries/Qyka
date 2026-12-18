@@ -1,7 +1,7 @@
 import Svg, { Circle, Path } from 'react-native-svg';
 import { ActivityIndicator, Pressable, TextInput, View, type ImageSourcePropType, type TextInputProps } from 'react-native';
 import { Image } from '@/components/Image';
-import { Text } from '@/components/Text';
+import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useT } from '@/lib/i18n';
 import { cssInterop } from 'nativewind';
 import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
@@ -221,6 +221,7 @@ export function Field({ onFocus, onBlur, ...props }: TextInputProps) {
   return (
     <TextInput
       placeholderTextColor={colors.faint}
+      maxFontSizeMultiplier={TEXT_GROWTH.body}
       {...props}
       placeholder={props.placeholder ? t(props.placeholder) : props.placeholder}
       onFocus={(e) => {
@@ -252,6 +253,7 @@ export function CodeInput({ value, onChange, length = 4 }: { value: string; onCh
       maxLength={length}
       placeholder={'0'.repeat(length)}
       placeholderTextColor={colors.faint}
+      maxFontSizeMultiplier={TEXT_GROWTH.headline}
       className="rounded-2xl bg-sunken py-3.5 text-center text-3xl font-extrabold tracking-[12px] text-ink"
     />
   );

@@ -335,6 +335,41 @@ Negative prompt (if the tool has one): `gradient, shading, 3d, realistic, photo,
 thin lines, faceless, blank face, blue, purple, pink, grey background, shadow, frame, border, text, watermark, logo,
 multiple views, sticker outline, white border`
 
+### 11.1 Fixing a picture that is almost right
+
+Use this when a drawing is good except for one or two things (a wrong colour, an extra object, a background that
+isn't transparent). Attach the picture to fix, plus `00-reference-sheet.png` and `99-palette.png`. Asking for a small
+edit keeps what is already right; asking for a redraw usually loses it.
+
+> Edit the attached illustration. Keep everything exactly the same (the pose, face, hair, clothing, colours, line
+> thickness, size and position on the canvas), except for these changes:
+>
+> - *(one line per change, saying what it is now and what it must become, for example: "The basket is filled brown:
+>   draw it as black outline on plain white, with the same shape and weave lines.")*
+>
+> Stay in the house style: a bold black outline (#1A1A1A) of the same thickness on every shape, flat fills only from
+> the attached palette, no gradients, shading, texture, glow or shadows, and skin left white. Fully transparent
+> background, with no white border or sticker edge. PNG, *(canvas size from the tables)*.
+
+### 11.2 A matching pose of a picture that already exists
+
+Use this for any picture that must line up with another one: the hero's agent and her wave, and any other pair or set
+that swaps in animation or sits side by side. Attach the **approved** base picture (after its fixes), plus
+`00-reference-sheet.png` and `99-palette.png`.
+
+> Using the attached illustration as the exact base, draw the same *(person or object)* in the same position, size
+> and style, with only this change: *(the new pose, for example: "the hand holding the phone is now raised in a
+> friendly wave, open palm facing the viewer, at about head height; no phone in this picture")*.
+>
+> Everything else must match the original exactly: the face and expression, hair, clothing and colours, everything
+> being carried, the line thickness, and where they stand on the canvas. Only the changed part may move. Bold black
+> outline (#1A1A1A) of the same thickness everywhere, flat fills only, no gradients, shading or shadows, skin left
+> white. Fully transparent background, with no white border or sticker edge. PNG, *(canvas size from the tables)*,
+> with the feet touching the bottom edge in the same place as the original.
+
+**Check a matching pose by laying it over the base picture:** everything except the changed part should line up
+exactly. If the face, body or anything being carried has shifted, ask again.
+
 ---
 
 ## 12. Quality checklist (reject and redraw if any answer is "no")

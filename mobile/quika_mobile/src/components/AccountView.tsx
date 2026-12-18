@@ -16,7 +16,7 @@ import MarketSheet from '@/components/agent/MarketSheet';
 import SwitchViewSheet from '@/components/SwitchViewSheet';
 import EmailReminder from '@/components/EmailReminder';
 import StatTiles from '@/components/StatTiles';
-import { Text } from '@/components/Text';
+import { Text, useBigText } from '@/components/Text';
 import { Avatar, Button, cardClass, MONEY_INK, MONEY_MUTED, MoneyCard, SafeAreaView, TINT } from '@/components/ui';
 import { naira } from '@/lib/format';
 import { LANGUAGES, useLanguage } from '@/lib/language';
@@ -29,6 +29,8 @@ import { hasActiveRole, openApplication, rejectedApplication } from '@/lib/home'
 import { useSession } from '@/lib/session';
 import { useSuggestedEmail } from '@/lib/useSuggestedEmail';
 import { useSignInPrompt } from '@/lib/signInPrompt';
+import { WHATSAPP_DISPLAY } from '@/lib/site';
+import { openWhatsApp } from '@/lib/whatsapp';
 
 const ICON = {
   phone: ['M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z'],
@@ -37,6 +39,7 @@ const ICON = {
   sun: ['M12 3v2', 'M12 19v2', 'M5.6 5.6l1.4 1.4', 'M17 17l1.4 1.4', 'M3 12h2', 'M19 12h2', 'M5.6 18.4 7 17', 'M17 7l1.4-1.4', 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'],
   globe: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z', 'M2 12h20', 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'],
   bell: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
+  whatsapp: ['M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21', 'M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1'],
   camera: ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z', 'M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'],
 };
 
@@ -55,15 +58,17 @@ const Glyph = ({ paths, color = '#D9702F', size = 20 }: { paths: string[]; color
 
 /** One settings line: a peach icon tile, a label, and a value, a switch or a chevron on the right. */
 function Row({ icon, label, value, onPress, right, first }: { icon: string[]; label: string; value?: string; onPress?: () => void; right?: ReactNode; first?: boolean }) {
+  // With big text there's no room for the label and its value side by side, so the value goes underneath.
+  const big = useBigText();
   const body = (
     <View className={'flex-row items-center gap-3 px-4 py-3.5 ' + (first ? '' : 'border-t border-dashed border-line-strong')}>
       <View className="h-10 w-10 items-center justify-center rounded-2xl bg-brand-orange/15">
         <Glyph paths={icon} />
       </View>
-      <Text className="text-base font-bold text-ink">{label}</Text>
-      <View className="flex-1 items-end">
+      <View className={big ? 'flex-1 gap-0.5' : 'flex-1 flex-row items-center gap-3'}>
+        <Text className="text-base font-bold text-ink">{label}</Text>
         {value ? (
-          <Text className="text-sm text-muted" numberOfLines={1}>
+          <Text className={big ? 'text-sm text-muted' : 'flex-1 text-right text-sm text-muted'} numberOfLines={big ? 2 : 1}>
             {value}
           </Text>
         ) : null}
@@ -309,6 +314,8 @@ export default function AccountView({ fallbackName }: { fallbackName: string }) 
               label="Notifications"
               onPress={() => router.push('/notifications')}
             />,
+            // A real person to talk to, on the app most people already use.
+            <Row key="help" icon={ICON.whatsapp} label="Help on WhatsApp" value={WHATSAPP_DISPLAY} onPress={() => openWhatsApp('Hi Qyka, I need help with ')} />,
           ]
             .filter((row): row is ReactElement<{ first?: boolean }> => !!row)
             .map((row, i) => (i === 0 ? cloneElement(row, { first: true }) : row))}

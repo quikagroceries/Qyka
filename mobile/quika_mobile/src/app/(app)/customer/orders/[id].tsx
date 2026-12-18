@@ -15,7 +15,7 @@ import { PROBLEM, Progress } from '@/components/customer/orderLook';
 import PaymentChooser from '@/components/customer/PaymentChooser';
 import { VoiceNotePlayer } from '@/components/VoiceNote';
 import { Avatar, Button, Card, Field, Float, ItemArt, SafeAreaView, SectionHeader, StatusBadge } from '@/components/ui';
-import { naira } from '@/lib/format';
+import { naira, shortId } from '@/lib/format';
 import { timeLeft, useNow } from '@/lib/notHere';
 import { api, type ProposedAgent } from '@/lib/api';
 import { useMarkets } from '@/lib/catalog';
@@ -24,6 +24,7 @@ import { useWallet, walletStore } from '@/lib/wallet';
 import { CHAT, EXCEPTION, ON_THE_MOVE, PAID_OR_LATER, RATEABLE, UNPRICED, summarize } from '@/lib/orderStatus';
 import type { AgentOrder, OrderItem, Purchase } from '@/lib/types';
 import { DEV_TOOLS } from '@/lib/devFlags';
+import { openWhatsApp } from '@/lib/whatsapp';
 
 // Short two-tone headline per stage; the longer sentence from summarize() sits under it.
 const HEADLINE: Record<string, [string, string]> = {
@@ -378,11 +379,16 @@ export default function CustomerOrderScreen() {
             <Text className="text-xs font-bold uppercase tracking-wide text-red-700">{order.status === 'disputed' ? 'Order under review' : 'Order cancelled'}</Text>
             <Text className="text-ink/80">
               {order.status === 'disputed'
-                ? 'Our team is looking into this order. If you have photos or details that could help, send them in chat or reach support.'
+                ? 'Our team is looking into this order. If you have photos or details that could help, send them in chat or message us on WhatsApp.'
                 : order.status === 'cancelled_unpaid'
                   ? "This order was cancelled after payment wasn't completed in time."
                   : 'This order was cancelled.'}
             </Text>
+            {order.status === 'disputed' ? (
+              <Button label="Message us on WhatsApp" variant="outline" className="mt-3" onPress={() => openWhatsApp(`Hi Qyka, about order #${shortId(order.id)}: `)} />
+            ) : (
+              <Button label="Order again" className="mt-3" onPress={() => router.push(`/customer/new-order?again=${order.id}&at=${Date.now()}`)} />
+            )}
           </View>
         ) : (
           <>
@@ -601,7 +607,10 @@ export default function CustomerOrderScreen() {
                   </View>
                 ) : null}
                 {order.status === 'delivered' || order.status === 'closed' ? (
-                  <Text className="mt-4 rounded-lg bg-brand-green/10 px-3 py-2 text-center text-sm font-semibold text-brand-army">Delivered. Thanks for shopping with Qyka!</Text>
+                  <>
+                    <Text className="mt-4 rounded-lg bg-brand-green/10 px-3 py-2 text-center text-sm font-semibold text-brand-army">Delivered. Thanks for shopping with Qyka!</Text>
+                    <Button label="Order again" className="mt-3" onPress={() => router.push(`/customer/new-order?again=${order.id}&at=${Date.now()}`)} />
+                  </>
                 ) : null}
               </Card>
             ) : null}

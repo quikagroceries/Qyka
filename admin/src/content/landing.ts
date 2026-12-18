@@ -305,7 +305,7 @@ export const LANDING = {
       { platform: "X", href: "https://x.com/qykagroceries", label: "Follow Qyka on X" },
       { platform: "TikTok", href: "https://tiktok.com/@qykagroceries", label: "Follow Qyka on TikTok" },
       { platform: "LinkedIn", href: "https://linkedin.com/company/qyka", label: "Follow Qyka on LinkedIn" },
-      { platform: "WhatsApp", href: "https://wa.me/2348000000000", label: "Chat with Qyka on WhatsApp" },
+      { platform: "WhatsApp", href: "https://wa.me/2349079292647", label: "Chat with Qyka on WhatsApp" },
     ],
     columns: {
       product: {
@@ -339,7 +339,7 @@ export const LANDING = {
         title: "Help",
         links: [
           { label: "FAQ", href: "/#faq" },
-          { label: "WhatsApp support", href: "https://wa.me/2348000000000" },
+          { label: "WhatsApp support", href: "https://wa.me/2349079292647" },
           { label: "Report a problem", href: mailto("Report a problem") },
         ],
       },
