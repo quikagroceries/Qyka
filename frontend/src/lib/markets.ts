@@ -102,6 +102,29 @@ export async function fetchMarkets(): Promise<Market[]> {
 
 /** One market by slug: null when it doesn't exist; throws if the API is down
  * (so an outage shows an error page, not a cached "not found"). */
+/** One line of a market's price guide (kept by Qyka staff and the market's hub): what an everyday item usually costs. */
+export type PriceLine = {
+  id: string;
+  item: string;
+  unit: string | null;
+  category: string;
+  price_low: string;
+  price_high: string | null;
+  updated_at: string | null;
+};
+
+/** A market's price guide, or [] if there is none yet or the API can't be reached (never breaks a page). */
+export async function fetchPriceGuide(marketId: string): Promise<PriceLine[]> {
+  try {
+    const res = await fetch(`${API_BASE}/price-guide/${marketId}`, { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.items) ? data.items : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchMarketBySlug(slug: string): Promise<Market | null> {
   const res = await fetch(`${API_BASE}/markets/slug/${encodeURIComponent(slug)}`, {
     next: { revalidate: REVALIDATE_SECONDS },

@@ -389,7 +389,27 @@ export type HubSetup = { hub_name: string; market_name: string; photo: boolean; 
 /** Signing in to an existing hub (or a registration in progress), or proving a phone number to apply. */
 export type HubPurpose = 'sign_in' | 'apply';
 
+/** One line of the market price guide (kept by Qyka staff and this hub): what an everyday item usually costs here. */
+export type PriceLine = {
+  id: string;
+  item: string;
+  unit: string | null;
+  category: string;
+  price_low: string;
+  price_high: string | null;
+  updated_at: string | null;
+  updated_by_role: string;
+  recent_paid: { description: string; price: string; paid_at: string | null } | null;
+};
+export type PriceGuide = { market_id: string; market_name: string; items: PriceLine[] };
+export type PriceBody = { item: string; unit: string | null; category: string; price_low: string; price_high: string | null };
+
 export const api = {
+  // The market price guide for this hub's market (see backend price_guide).
+  getHubPrices: () => request<PriceGuide>('/hubs/me/prices'),
+  addHubPrice: (body: PriceBody) => request<PriceLine>('/hubs/me/prices', { method: 'POST', body }),
+  changeHubPrice: (id: string, body: PriceBody) => request<PriceLine>(`/hubs/me/prices/${id}`, { method: 'PUT', body }),
+  removeHubPrice: (id: string) => request<null>(`/hubs/me/prices/${id}`, { method: 'DELETE' }),
   uploadImage,
   uploadKycPhoto,
   // `identifier` is a phone number (+234…) or an email; the backend tells them apart.

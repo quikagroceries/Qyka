@@ -20,6 +20,7 @@ import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import { VoiceNotePlayer, VoiceNoteRecorder, type RecordedNote } from '@/components/VoiceNote';
 import { notice } from '@/lib/dialog';
 import { pickPhoto } from '@/lib/pickPhoto';
+import { listDraft } from '@/lib/listDraft';
 import { clock, marketOpenNow, useMarkets, usePricing } from '@/lib/catalog';
 import { orderStore } from '@/lib/orderStore';
 import { useSession } from '@/lib/session';
@@ -55,6 +56,7 @@ const VOICE_ITEM = 'Everything in my voice note';
 // A photographed list works the same way: one budget item, and the agent reads the photos and writes the items up.
 const PHOTO_ITEM = 'Everything in my list photo';
 const MAX_LIST_PHOTOS = 3;
+const TAG = ['M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z', 'M7.5 7.5h.01'];
 const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z', 'M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'];
 
 // Each step opens with an illustration and a two-tone headline, like the intro and welcome pages.
@@ -98,6 +100,21 @@ export default function NewOrder() {
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [budget, setBudget] = useState('');
+  // Items added on the Prices screen: onto the typed list (or the detailed rows, if that's the one in use).
+  useEffect(() => {
+    const apply = () => {
+      const lines = listDraft.take();
+      if (lines.length === 0) return;
+      if (mode === 'detailed') {
+        setRows((cur) => [...cur.filter((r) => r.item.trim()), ...lines.map((l) => ({ item: l.item, price: l.price ? String(l.price) : '', qty: '', note: '' }))]);
+      } else {
+        setMode('freetext');
+        setText((cur) => [cur.trim(), ...lines.map((l) => (l.price ? `${l.item} ${l.price}` : l.item))].filter(Boolean).join('\n'));
+      }
+    };
+    apply();
+    return listDraft.subscribe(apply);
+  }, [mode]);
   const [pickedMarket, setMarket] = useState<Market | null>(null);
   // "Order again": which order this list was copied from, and its market (picked once the market list has loaded).
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
@@ -356,6 +373,23 @@ export default function NewOrder() {
                 </Pressable>
               </View>
             ) : null}
+            <Pressable
+              onPress={() => router.push(market ? `/customer/prices?market=${market.id}` : '/customer/prices')}
+              accessibilityRole="button"
+              className="flex-row items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 active:bg-sunken">
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-green/15">
+                <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#4F5B2E" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                  {TAG.map((d) => (
+                    <Path key={d} d={d} />
+                  ))}
+                </Svg>
+              </View>
+              <View className="flex-1">
+                <Text className="text-sm font-bold text-ink">Not sure what things cost?</Text>
+                <Text className="text-xs text-muted">See market prices and add items from there</Text>
+              </View>
+              <Text className="text-lg font-bold text-brand-orange-dark">›</Text>
+            </Pressable>
             <SegmentedToggle
               value={mode}
               onChange={setMode}

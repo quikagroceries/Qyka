@@ -3,7 +3,7 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { coverImageForMarket, fetchMarketBySlug, fetchMarkets, isOrderable, type Market } from "@/lib/markets";
+import { coverImageForMarket, fetchMarketBySlug, fetchMarkets, fetchPriceGuide, isOrderable, type Market, type PriceLine } from "@/lib/markets";
 import { illustrationForCategory } from "@/lib/foodVisuals";
 import MarketingHeader from "@/components/marketing/MarketingHeader";
 import MarketingFooter from "@/components/marketing/MarketingFooter";
@@ -30,6 +30,26 @@ function heroIllustrationFor(market: Market) {
   if (market.categories.includes("fish")) return vendorStallFish;
   if (market.categories.includes("produce")) return marketStallProduce;
   return marketCartVendor;
+}
+
+const PRICE_GROUPS: [string, string][] = [
+  ["produce", "Vegetables & fruit"],
+  ["grains", "Grains & beans"],
+  ["provisions", "Provisions"],
+  ["protein", "Meat & eggs"],
+  ["fish", "Fish"],
+  ["spices", "Spices & seasoning"],
+  ["household", "Household"],
+];
+const naira = (v: string) => "₦" + Math.round(Number(v)).toLocaleString("en-NG");
+const priceRange = (p: PriceLine) => (p.price_high ? `${naira(p.price_low)} – ${naira(p.price_high)}` : naira(p.price_low));
+/** "this week", "2 weeks ago", from when the price was last checked. */
+function checked(iso: string | null): string {
+  if (!iso) return "";
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (days < 7) return "this week";
+  const weeks = Math.floor(days / 7);
+  return weeks === 1 ? "last week" : `${weeks} weeks ago`;
 }
 
 interface PageProps {
@@ -71,6 +91,9 @@ export default async function MarketPage({ params }: PageProps) {
   if (!market) {
     notFound();
   }
+  const prices = await fetchPriceGuide(market.id);
+  const priceGroups = PRICE_GROUPS.map(([key, label]) => ({ key, label, lines: prices.filter((p) => p.category === key) })).filter((g) => g.lines.length > 0);
+  const lastChecked = prices.reduce<string | null>((max, p) => (p.updated_at && (!max || p.updated_at > max) ? p.updated_at : max), null);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -181,6 +204,45 @@ export default async function MarketPage({ params }: PageProps) {
             ))}
           </div>
         </Section>
+
+        {priceGroups.length > 0 ? (
+          <Section
+            id="prices"
+            bg="canvas"
+            eyebrow="Market prices"
+            title={`What things cost at ${market.name}`}
+            lede={`The usual prices, checked by Qyka and the market's hub${lastChecked ? ` (last checked ${checked(lastChecked)})` : ""}. Use them to plan your list and budget.`}
+          >
+            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {priceGroups.map((g) => (
+                <Reveal key={g.key}>
+                  <div className="rounded-[2rem] border border-line bg-surface p-6 shadow-sm">
+                    <h3 className="mb-3 flex items-center gap-3 font-display text-lg font-bold">
+                      <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-brand-orange/15">
+                        <Image src={illustrationForCategory(g.key)} alt="" aria-hidden className="h-7 w-7 object-contain" />
+                      </span>
+                      {g.label}
+                    </h3>
+                    <ul>
+                      {g.lines.map((p) => (
+                        <li key={p.id} className="flex items-baseline justify-between gap-4 border-t border-dashed border-line py-2.5 first:border-t-0">
+                          <span className="text-ink">
+                            <span className="font-semibold">{p.item}</span>
+                            {p.unit ? <span className="text-sm text-muted"> · {p.unit}</span> : null}
+                          </span>
+                          <span className="whitespace-nowrap font-bold text-brand-green">{priceRange(p)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
+            <p className="mt-8 max-w-2xl text-sm text-muted">
+              Prices change from day to day. Your Qyka agent bargains for you and tells you the real price before buying anything.
+            </p>
+          </Section>
+        ) : null}
 
         <Section
           bg="canvas-deep"

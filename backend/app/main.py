@@ -41,6 +41,7 @@ from app.riders.routes import router as riders_router
 from app.tracking.routes import router as tracking_router
 from app.stalls.routes import admin_router as stalls_admin_router, hub_router as stalls_hub_router
 from app.stalls.price_routes import staff_router as stall_prices_router, vendor_router
+from app.price_guide.routes import admin_router as price_guide_admin_router, hub_router as price_guide_hub_router, public_router as price_guide_router
 from app.wallet.routes import router as wallet_router
 
 
@@ -210,6 +211,9 @@ app.include_router(stalls_hub_router, prefix="/hubs", tags=["stalls"])
 app.include_router(stalls_admin_router, prefix="/admin/stalls", tags=["admin"])
 app.include_router(vendor_router, prefix="/vendor", tags=["vendors"])
 app.include_router(stall_prices_router, prefix="/stall-prices", tags=["vendors"])
+app.include_router(price_guide_router, prefix="/price-guide", tags=["price guide"])
+app.include_router(price_guide_admin_router, prefix="/admin/price-guide", tags=["admin"])
+app.include_router(price_guide_hub_router, prefix="/hubs", tags=["price guide"])
 app.include_router(calls_router, prefix="/calls", tags=["calls"])
 app.include_router(payouts_router, prefix="/payouts", tags=["payouts"])
 app.include_router(payouts_admin_router, prefix="/admin/payouts", tags=["admin"])

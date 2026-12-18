@@ -51,6 +51,7 @@ export const ADMIN_NAV = [
   { key: "orders", label: "Orders", icon: "basket", href: "/admin/orders", group: "Operations" },
   { key: "live", label: "Live map", icon: "bike", href: "/admin/live", group: "Operations" },
   { key: "markets", label: "Markets", icon: "store", href: "/admin/markets", group: "Operations" },
+  { key: "prices", label: "Market prices", icon: "trending", href: "/admin/prices", group: "Operations" },
   { key: "stalls", label: "New stalls", icon: "check", href: "/admin/stalls", group: "Operations" },
   { key: "hubs", label: "Hubs", icon: "pin", href: "/admin/hubs", group: "Operations" },
   { key: "agents", label: "Agents", icon: "user", href: "/admin/agents", group: "People" },

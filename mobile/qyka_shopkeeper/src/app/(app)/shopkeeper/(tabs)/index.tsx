@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { type Href, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View, type ImageSourcePropType } from 'react-native';
 import { Image } from '@/components/Image';
@@ -175,6 +175,17 @@ export default function HubHome() {
           );
         })}
 
+        <Pressable
+          onPress={() => router.push('/shopkeeper/prices' as Href)}
+          accessibilityRole="button"
+          className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface px-4 py-4 active:bg-sunken">
+          <Image source={require('../../../../../assets/illustrations/market-stall-produce.webp')} resizeMode="contain" style={{ width: 56, height: 44 }} />
+          <View className="flex-1 gap-0.5">
+            <Text className="text-base font-extrabold text-ink">Market prices</Text>
+            <Text className="text-sm leading-5 text-muted">Keep the usual prices in your market up to date. Customers see them before they order.</Text>
+          </View>
+          <Text className="text-xl font-bold text-brand-orange-dark">›</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );

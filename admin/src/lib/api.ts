@@ -448,6 +448,11 @@ export const api = {
     request(`/markets/${id}`, { method: "PATCH", body }),
   getAllMarkets: () => request("/markets?active_only=false"),
   // New stalls agents registered: waiting ones first. The hub normally confirms; admins step in when it can't.
+  // The market price guide: public to read, staff keep it (see backend price_guide).
+  getPriceGuide: (marketId: string) => request(`/price-guide/${marketId}`),
+  addPrice: (marketId: string, body: any) => request(`/admin/price-guide/${marketId}`, { method: "POST", body }),
+  changePrice: (id: string, body: any) => request(`/admin/price-guide/items/${id}`, { method: "PUT", body }),
+  removePrice: (id: string) => request(`/admin/price-guide/items/${id}`, { method: "DELETE" }),
   getAdminStalls: (marketId?: string) => request(`/admin/stalls${marketId ? `?market_id=${marketId}` : ""}`),
   confirmStall: (id: string) => request(`/admin/stalls/${id}/confirm`, { method: "POST" }),
   rejectStall: (id: string, note: string) => request(`/admin/stalls/${id}/reject`, { method: "POST", body: { note } }),

@@ -215,6 +215,20 @@ export const toUser = (u: ServerUser): User => ({
 
 export type Pricing = { service_fee_percent: string; delivery_fee: string; deposit_percent: string; add_item_fee: string };
 export type ServerMarket = Market & { is_active: boolean; status: string };
+/** One line of a market's price guide: what an everyday item usually costs there (kept by Qyka staff and the hub). */
+export type PriceLine = {
+  id: string;
+  item: string;
+  unit: string | null;
+  category: string;
+  price_low: string;
+  price_high: string | null;
+  updated_at: string | null;
+  updated_by_role: string;
+  /** The latest matching thing a Qyka agent actually bought there, as it was written on the list. */
+  recent_paid: { description: string; price: string; paid_at: string | null } | null;
+};
+export type PriceGuide = { market_id: string; market_name: string; items: PriceLine[] };
 /** The proposed agent includes a phone number; the assigned agent (after accepting) does not. */
 /** What a customer sees about an agent, before and after choosing them. Real figures; never a phone number. */
 export type AgentProfile = {
@@ -493,6 +507,10 @@ export const api = {
   // --- Catalogue ---
   getMarkets: () => request<ServerMarket[]>('/markets'),
   getPricing: () => request<Pricing>('/pricing'),
+  /** A market's price guide. Public: works for guests too. */
+  // {market_id: number of prices}, for markets that have a price guide yet.
+  pricedMarkets: () => request<Record<string, number>>('/price-guide'),
+  getPriceGuide: (marketId: string) => request<PriceGuide>(`/price-guide/${marketId}`),
 
   // --- A customer's orders ---
   myCustomerOrders: () => request<AgentOrder[]>('/orders/mine-customer'),
