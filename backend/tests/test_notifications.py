@@ -17,7 +17,7 @@ from app.notifications import service as notif_service
 from app.notifications.models import Notification
 from tests.test_admin import _login
 
-ALL_ON = {"order_updates": True, "agent_messages": True, "payment_reminders": True, "offers": True}
+ALL_ON = {"order_updates": True, "agent_messages": True, "payment_reminders": True, "offers": True, "whatsapp": None}
 
 
 from tests.conftest import add_user

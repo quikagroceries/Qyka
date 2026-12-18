@@ -4,9 +4,12 @@ trigger points (payment due, out for delivery, item unavailable...).
 Tiered delivery (rules in notifications/policy.py):
   - in-app: every notification the user wants becomes a row in their feed
     (the bell) - free, and covers them anywhere in the app while it's open.
+  - WhatsApp: a customer's order updates, if they said yes to WhatsApp
+    (notifications/whatsapp.py).
   - off-app: the critical kinds (payment_due, out_for_delivery) also go out
     by email and SMS (notifications/delivery.py), so they reach a user whose
-    app is closed.
+    app is closed. The SMS is held back when the update went on WhatsApp; if
+    WhatsApp then can't deliver it, the webhook sends the SMS after all.
 A user's Settings toggles silence non-critical kinds entirely; critical kinds
 ignore them - you can mute offers and chatter, never "your payment is due".
 """
@@ -17,7 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
-from app.notifications import delivery, policy
+from app.notifications import delivery, policy, whatsapp
 from app.notifications.models import Notification
 
 
@@ -39,8 +42,9 @@ async def send(
     db.add(note)
     await db.flush()
 
+    on_whatsapp = user is not None and await whatsapp.send(db, user, kind=kind, message=message, order_id=order_id)
     if user is not None and policy.is_critical(kind):
-        await delivery.send_off_app(user, kind, message)
+        await delivery.send_off_app(user, kind, message, sms=not on_whatsapp)
 
     return note
 

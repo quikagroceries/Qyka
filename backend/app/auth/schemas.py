@@ -151,6 +151,8 @@ class NotificationPreferences(BaseModel):
     agent_messages: bool = True
     payment_reminders: bool = True
     offers: bool = True
+    # Order updates on WhatsApp: None until the person has been asked (Meta needs their opt-in).
+    whatsapp: bool | None = None
 
 
 class NotificationPreferencesIn(BaseModel):
@@ -159,6 +161,7 @@ class NotificationPreferencesIn(BaseModel):
     agent_messages: bool | None = None
     payment_reminders: bool | None = None
     offers: bool | None = None
+    whatsapp: bool | None = None
 
 
 class RoleOut(BaseModel):

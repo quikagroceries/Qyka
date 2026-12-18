@@ -87,11 +87,17 @@ class User(Base):
     notify_agent_messages: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_payment_reminders: Mapped[bool] = mapped_column(Boolean, default=True)
     notify_offers: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Order updates on WhatsApp (notifications/whatsapp.py). Meta requires the person's say-so, so this starts
+    # None ("not asked yet"); the app asks once, and Settings can change it.
+    whatsapp_updates: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=None)
+    # When Meta last said this number can't get WhatsApp messages (not on WhatsApp): updates then go by SMS
+    # until they turn WhatsApp updates on again.
+    whatsapp_unreachable_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
     def notification_preferences(self) -> dict[str, bool]:
         """The toggles grouped by category, as the API (UserOut) shows them."""
-        return {cat: getattr(self, field) for cat, field in PREFERENCE_FIELDS.items()}
+        return {**{cat: getattr(self, field) for cat, field in PREFERENCE_FIELDS.items()}, "whatsapp": self.whatsapp_updates}
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

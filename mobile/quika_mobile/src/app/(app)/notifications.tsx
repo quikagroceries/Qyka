@@ -13,7 +13,9 @@ import { notificationStore, useNotifications } from '@/lib/notifications';
 import { useSession } from '@/lib/session';
 import { useColors } from '@/lib/theme';
 
-const PREFS: { key: keyof NotificationPrefs; label: string; hint: string }[] = [
+type Toggle = Exclude<keyof NotificationPrefs, 'whatsapp'>;
+
+const PREFS: { key: Toggle; label: string; hint: string }[] = [
   { key: 'order_updates', label: 'Order updates', hint: 'Shopping, delivery and changes to your order' },
   { key: 'agent_messages', label: 'Messages', hint: 'When someone writes to you in a chat' },
   { key: 'payment_reminders', label: 'Payment reminders', hint: 'Deposits and balances that are due' },
@@ -124,6 +126,21 @@ export default function Notifications() {
           </View>
           {prefError ? <Text className="ml-2 text-xs font-semibold text-red-700">{prefError}</Text> : <Text className="ml-2 text-xs text-faint">Payment due and out-for-delivery alerts are always sent.</Text>}
         </View>
+
+        {/* Customers only: agents' updates stay in the app. Meta needs the person's yes, so it starts off. */}
+        {user?.role !== 'agent' && user?.phone ? (
+          <View className="gap-2">
+            <Text className="ml-2 text-xs font-bold uppercase tracking-wide text-faint">On WhatsApp</Text>
+            <View className="flex-row items-center gap-3 rounded-3xl border border-line bg-surface px-4 py-3.5 ios:shadow-sm">
+              <View className="flex-1">
+                <Text className="text-base font-semibold text-ink">Order updates on WhatsApp</Text>
+                <Text className="text-xs text-muted">{`Sent to ${user.phone}: when your agent needs an answer, payment is due, or your order is on the way`}</Text>
+              </View>
+              <Switch value={!!prefs?.whatsapp} disabled={!prefs} onValueChange={(v) => void toggle('whatsapp', v)} trackColor={{ true: '#EE9A5A', false: colors['line-strong'] }} thumbColor="#FFFFFF" ios_backgroundColor={colors['line-strong']} />
+            </View>
+            <Text className="ml-2 text-xs text-faint">If WhatsApp can&apos;t reach you, the important ones come by text instead.</Text>
+          </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

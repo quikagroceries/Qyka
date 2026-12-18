@@ -373,7 +373,13 @@ async def update_notification_preferences(
 ) -> NotificationPreferences:
     """Settings' notification toggles. Critical kinds (payment due, out for
     delivery) still send whatever these say - see notifications/policy.py."""
-    for cat, value in body.model_dump(exclude_none=True).items():
+    changes = body.model_dump(exclude_none=True)
+    if "whatsapp" in changes:
+        current_user.whatsapp_updates = changes.pop("whatsapp")
+        # Turning it on again means "try WhatsApp again" (they may have installed it since).
+        if current_user.whatsapp_updates:
+            current_user.whatsapp_unreachable_at = None
+    for cat, value in changes.items():
         setattr(current_user, PREFERENCE_FIELDS[cat], value)
     await db.flush()
     return await get_notification_preferences(current_user)

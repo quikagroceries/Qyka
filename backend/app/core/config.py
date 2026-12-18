@@ -130,8 +130,20 @@ class Settings(BaseSettings):
     # cost or harass a number.
     otp_fallback_after_seconds: int = 45
     otp_resend_cooldown_seconds: int = 30
-    # WhatsApp Business API provider (e.g. 360dialog, Twilio) — add later.
-    whatsapp_api_key: str = ""
+    # WhatsApp order updates through Meta's WhatsApp Cloud API (see
+    # notifications/whatsapp.py and docs/whatsapp-setup.md). Leave the token
+    # empty in dev/tests: nothing is sent and the SMS fallback applies as before.
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    # The Meta app's secret: Meta signs every webhook call with it.
+    whatsapp_app_secret: str = ""
+    # Any long random string; typed into Meta's webhook setup so it can check it's us.
+    whatsapp_verify_token: str = ""
+    whatsapp_api_version: str = "v21.0"
+    whatsapp_base_url: str = "https://graph.facebook.com"
+    # The approved utility template every order update is sent with, and its language.
+    whatsapp_template: str = "qyka_order_update"
+    whatsapp_template_language: str = "en"
     # Transactional email through Resend (resend.com). Leave the key empty in
     # dev/tests: email codes are then returned as `dev_otp` instead of being
     # sent (see auth/otp_delivery.py). `email_from` must be on a domain verified

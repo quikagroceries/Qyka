@@ -75,10 +75,11 @@ async def send_sms(phone: str, kind: str, message: str) -> bool:
     return True
 
 
-async def send_off_app(user, kind: str, message: str) -> dict[str, bool]:
+async def send_off_app(user, kind: str, message: str, *, sms: bool = True) -> dict[str, bool]:
     """Every off-app channel the user can be reached on: email if they have
-    an address, SMS if they have a phone. Returns what actually went out."""
+    an address, SMS if they have a phone (unless `sms` is False: the update
+    already went on WhatsApp). Returns what actually went out."""
     return {
         "email": await send_email(user.email, kind, message) if user.email else False,
-        "sms": await send_sms(user.phone, kind, message) if user.phone else False,
+        "sms": await send_sms(user.phone, kind, message) if (sms and user.phone) else False,
     }

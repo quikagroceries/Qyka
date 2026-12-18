@@ -15,6 +15,7 @@ import { PROBLEM, Progress } from '@/components/customer/orderLook';
 import PaymentChooser from '@/components/customer/PaymentChooser';
 import { VoiceNotePlayer } from '@/components/VoiceNote';
 import ListPhotos from '@/components/ListPhotos';
+import WhatsAppOptIn from '@/components/customer/WhatsAppOptIn';
 import { Avatar, Button, Card, Field, Float, ItemArt, SafeAreaView, SectionHeader, StatusBadge } from '@/components/ui';
 import { naira, shortId } from '@/lib/format';
 import { timeLeft, useNow } from '@/lib/notHere';
@@ -373,6 +374,8 @@ export default function CustomerOrderScreen() {
             {canChat ? <Button label="Chat with agent" className="self-stretch" onPress={() => router.push(`/customer/chat/${id}`)} /> : null}
           </Animated.View>
         </View>
+
+        {!exception && order.status !== 'delivered' && order.status !== 'closed' ? <WhatsAppOptIn /> : null}
 
         {problem ? (
           <View className="rounded-2xl bg-red-50 px-4 py-3">

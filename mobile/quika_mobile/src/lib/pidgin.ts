@@ -6,6 +6,12 @@
 // A line with changing parts goes in PIDGIN_PATTERNS: {} stands for the part that changes.
 
 export const PIDGIN: Record<string, string> = {
+  "Yes please": "Yes o",
+  "Get order updates on WhatsApp?": "You want order update for WhatsApp?",
+  "No thanks": "No, thank you",
+  "On WhatsApp": "For WhatsApp",
+  "Order updates on WhatsApp": "Order update for WhatsApp",
+  "If WhatsApp can't reach you, the important ones come by text instead.": "If WhatsApp no fit reach you, the important ones go come as text message.",
   "Appearance": "How e go look",
   "System": "System",
   "Light": "Light",
@@ -1187,6 +1193,8 @@ export const PIDGIN: Record<string, string> = {
 };
 
 export const PIDGIN_PATTERNS: [string, string][] = [
+  ["We'll message {} when your agent needs an answer, when it's time to pay, and when your order is on the way. You can stop anytime in Notifications.", "We go message {} when your agent need answer, when e reach time to pay, and when your order dey road. You fit stop am anytime for Notifications."],
+  ["Sent to {}: when your agent needs an answer, payment is due, or your order is on the way", "We go send am to {}: when your agent need answer, when payment reach, or when your order dey road"],
   ["No prices for {} yet", "No price for {} yet"],
   ["Go to my list ({} added)", "Go to my list ({} don add)"],
   ["Last bought on Qyka: {} for \"{}\", {}", "Qyka last buy am: {} for \"{}\", {}"],

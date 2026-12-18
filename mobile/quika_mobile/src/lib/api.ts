@@ -407,7 +407,8 @@ export type DeliveryQuote = { deliverable: boolean; distance_km: number | null; 
 export type PlaceSuggestion = { place_id: string; title: string; subtitle: string };
 export type PlaceDetails = { place_id: string; address: string; latitude: number; longitude: number };
 export type AppNotification = { id: string; order_id: string | null; kind: string; message: string; is_read: boolean; created_at: string };
-export type NotificationPrefs = { order_updates: boolean; agent_messages: boolean; payment_reminders: boolean; offers: boolean };
+// whatsapp: order updates on WhatsApp; null until the person has been asked (Meta needs their yes).
+export type NotificationPrefs = { order_updates: boolean; agent_messages: boolean; payment_reminders: boolean; offers: boolean; whatsapp: boolean | null };
 export type Bank = { code: string; name: string };
 export type PayoutAccount = { bank_code: string; bank_name: string; account_number: string; account_name: string };
 export type PayoutSummary = {
