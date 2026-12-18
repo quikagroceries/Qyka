@@ -52,7 +52,9 @@ async def tokens_for(db: AsyncSession, user_id) -> list[str]:
     return list((await db.execute(select(PushToken.token).where(PushToken.user_id == user_id))).scalars())
 
 
-async def send_now(tokens: list[str], *, title: str, body: str, data: dict, channel: str = "default") -> None:
+async def send_now(
+    tokens: list[str], *, title: str, body: str, data: dict, channel: str = "default", category: str | None = None
+) -> None:
     """Push straight away, for the few things that can't wait for the worker's next round (an incoming call rings
     for under a minute). Run it after the response (a background task), with tokens read in the request. Never raises."""
     if not tokens:
@@ -61,6 +63,10 @@ async def send_now(tokens: list[str], *, title: str, body: str, data: dict, chan
     if settings.expo_access_token:
         headers["Authorization"] = f"Bearer {settings.expo_access_token}"
     msgs = [{"to": t, "title": title, "body": body, "sound": "default", "channelId": channel, "priority": "high", "data": data} for t in tokens]
+    if category:
+        # The buttons the app set up under this name (an incoming call's Answer and Decline).
+        for m in msgs:
+            m["categoryId"] = category
     try:
         async with httpx.AsyncClient(timeout=10, transport=_transport) as client:
             r = await client.post(EXPO_PUSH_URL, json=msgs, headers=headers)

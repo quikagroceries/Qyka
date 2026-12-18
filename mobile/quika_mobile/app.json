@@ -76,7 +76,8 @@
         {
           "icon": "./assets/images/android-icon-monochrome.png",
           "color": "#EE9A5A",
-          "defaultChannel": "default"
+          "defaultChannel": "default",
+          "sounds": ["./assets/sounds/ringtone.wav"]
         }
       ],
       [

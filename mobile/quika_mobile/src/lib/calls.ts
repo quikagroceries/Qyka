@@ -1,7 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { Platform, Vibration } from 'react-native';
 
+import { leaveLockScreen } from '../../modules/qyka-calls/src';
+
 import { api, type CallInfo, type CallJoin } from '@/lib/api';
+import { dismissCallNotifications } from '@/lib/push';
 
 /*
  * Voice calls between an order's customer and its agent.
@@ -48,7 +51,12 @@ const IDLE: State = {
 let state: State = IDLE;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
+  const was = state.phase;
   state = { ...state, ...patch };
+  // An incoming call may have opened the app over the lock screen (Android): once it's no longer ringing, the
+  // ringtone stops, and when it's over a locked phone is locked again.
+  if (was === 'incoming' && state.phase !== 'incoming') void dismissCallNotifications();
+  if (state.phase === 'idle' && was !== 'idle') leaveLockScreen();
   listeners.forEach((l) => l());
 };
 const subscribe = (l: () => void) => {
@@ -242,7 +250,13 @@ export const calls = {
     if (state.phase !== 'idle') return;
     try {
       const { call } = await api.incomingCall();
-      if (!call || state.phase !== 'idle') return;
+      if (!call) {
+        // Opened by a call that has already stopped ringing: nothing to show over the lock screen.
+        leaveLockScreen();
+        void dismissCallNotifications();
+        return;
+      }
+      if (state.phase !== 'idle') return;
       set({ ...IDLE, phase: 'incoming', call, person: call.other });
       ring(true);
       watch(2000);

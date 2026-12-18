@@ -1,0 +1,19 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Lets an incoming call take over the screen, even when the phone is locked. -->
+  <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
+  <application>
+    <!--
+      expo-notifications sends its work to whichever receiver of this action has the highest priority (its own is -1).
+      This one does everything it does, and adds the full-screen ring to incoming calls.
+    -->
+    <receiver
+      android:name="expo.modules.qykacalls.CallNotificationsService"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter android:priority="10">
+        <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

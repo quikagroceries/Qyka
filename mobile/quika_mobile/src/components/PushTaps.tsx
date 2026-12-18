@@ -26,13 +26,21 @@ export default function PushTaps() {
   useEffect(() => {
     const N = notifications();
     if (!N || !userId) return;
-    const open = (response: { notification: { request: { identifier: string; content: { data?: Record<string, unknown> } } } }) => {
+    const open = (response: { actionIdentifier: string; notification: { request: { identifier: string; content: { data?: Record<string, unknown> } } } }) => {
       const { identifier, content } = response.notification.request;
       if (opened.has(identifier)) return;
       opened.add(identifier);
       const data = content.data ?? {};
-      // An incoming call: bring up the call screen (if it's still ringing), don't open the order.
-      if (data.kind === 'call') return void calls.checkIncoming();
+      // An incoming call: bring up the call screen (if it's still ringing), don't open the order. The Answer and
+      // Decline buttons on the notification then answer or turn it down straight away.
+      if (data.kind === 'call') {
+        const button = response.actionIdentifier;
+        return void (async () => {
+          await calls.checkIncoming();
+          if (button === 'answer') await calls.answer();
+          else if (button === 'decline') calls.hangUp();
+        })();
+      }
       if (typeof data.notification_id === 'string') void notificationStore.markRead(data.notification_id);
       const orderId = typeof data.order_id === 'string' ? data.order_id : null;
     if (!orderId) return router.push('/notifications');

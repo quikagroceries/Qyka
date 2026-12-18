@@ -1,0 +1,33 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.qyka'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.qykacalls"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // Builds on expo-notifications: its notifications, with a full-screen ring added for incoming calls. Expo ships it
+  // prebuilt (its local-maven-repo), so it's found by name, at the version installed; built from source, it's a project.
+  // compileOnly: the app itself includes it.
+  if (findProject(':expo-notifications')) {
+    compileOnly project(':expo-notifications')
+  } else {
+    def notificationsVersion = new groovy.json.JsonSlurper().parse(new File(
+      providers.exec {
+        workingDir(projectDir)
+        commandLine("node", "--print", "require.resolve('expo-notifications/package.json')")
+      }.standardOutput.asText.get().trim()
+    )).version
+    compileOnly "host.exp.exponent:expo.modules.notifications:${notificationsVersion}"
+  }
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+}

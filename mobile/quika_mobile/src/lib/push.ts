@@ -59,7 +59,24 @@ export async function registerForPush(): Promise<void> {
         lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
         lightColor: '#EE9A5A',
       });
+      // Incoming calls that ring: the same, with a 30-second ringtone, so a locked phone keeps ringing (Android plays
+      // the whole sound). A new channel because Android never changes an existing channel's sound; 'calls' stays for
+      // older versions of the app.
+      await N.setNotificationChannelAsync('calls_ring', {
+        name: 'Incoming calls',
+        importance: N.AndroidImportance.MAX,
+        sound: 'ringtone.wav',
+        vibrationPattern: [0, 900, 1100, 900, 1100, 900, 1100, 900],
+        lockscreenVisibility: N.AndroidNotificationVisibility.PUBLIC,
+        lightColor: '#EE9A5A',
+      });
     }
+    // Answer and Decline buttons on an incoming call's notification (the server sends calls with this category).
+    // Both open the app: answering needs the call screen, and declining tells the server straight away.
+    await N.setNotificationCategoryAsync('call', [
+      { identifier: 'answer', buttonTitle: 'Answer', options: { opensAppToForeground: true } },
+      { identifier: 'decline', buttonTitle: 'Decline', options: { opensAppToForeground: true } },
+    ]);
     let { status } = await N.getPermissionsAsync();
     if (status !== 'granted') status = (await N.requestPermissionsAsync()).status;
     if (status !== 'granted') return;
@@ -76,4 +93,23 @@ export async function unregisterForPush(): Promise<void> {
   const token = registered;
   registered = null;
   if (token) await api.removePushToken(token).catch(() => undefined);
+}
+
+/**
+ * An incoming call's notification keeps ringing (its 30-second ringtone) until it's taken away: called once the call
+ * is answered, turned down or over. Never throws.
+ */
+export async function dismissCallNotifications(): Promise<void> {
+  const N = notifications();
+  if (!N) return;
+  try {
+    const shown = await N.getPresentedNotificationsAsync();
+    await Promise.all(
+      shown
+        .filter((n) => n.request.content.data?.kind === 'call')
+        .map((n) => N.dismissNotificationAsync(n.request.identifier)),
+    );
+  } catch {
+    /* nothing to take away */
+  }
 }

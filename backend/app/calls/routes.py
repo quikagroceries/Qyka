@@ -55,7 +55,7 @@ async def start_call(
         tokens = await push.tokens_for(db, call.callee_id)
         background.add_task(
             push.send_now, tokens, title=f"{first} is calling", body="Tap to answer the call on Qyka.",
-            data={"kind": "call", "call_id": str(call.id), "order_id": str(order.id)}, channel="calls",
+            data={"kind": "call", "call_id": str(call.id), "order_id": str(order.id)}, channel="calls_ring", category="call",
         )
     return {"call": await service.describe(db, call, user), **service.create_room_token(order_id=order.id, user=user)}
 
