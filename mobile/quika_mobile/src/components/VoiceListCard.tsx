@@ -3,13 +3,14 @@ import { Keyboard, View } from 'react-native';
 
 import { Text } from '@/components/Text';
 import { VoiceNotePlayer } from '@/components/VoiceNote';
+import ListPhotos from '@/components/ListPhotos';
 import { Button, Card, Field, ItemArt } from '@/components/ui';
 import { parseListLine } from '@/lib/parseListLine';
 import { naira } from '@/lib/format';
 import type { AgentOrder } from '@/lib/types';
 
 /*
- * For the agent, on an order whose list was said as a voice note: play it, and (before buying anything) write it up as
+ * For the agent, on an order whose list was said as a voice note or sent as photos of a handwritten list: play or read it, and (before buying anything) write it up as
  * list items, one per line, so each can be bought, paid for and photographed like a typed list. Once written up, the
  * note stays here to listen to again while shopping.
  *
@@ -73,16 +74,25 @@ export default function VoiceListCard({
     [text],
   );
 
-  if (!order.voice_note_url) return null;
+  const photos = order.list_photos ?? [];
+  if (!order.voice_note_url && photos.length === 0) return null;
+  const heard = !!order.voice_note_url;
   return (
     <Card accent={canWrite}>
-      <Text className="text-base font-extrabold text-ink">{canWrite ? 'Listen, then write up the list' : 'The customer’s voice note'}</Text>
+      <Text className="text-base font-extrabold text-ink">
+        {canWrite ? (heard ? 'Listen, then write up the list' : 'Read the photo, then write up the list') : heard ? 'The customer’s voice note' : 'The customer’s list photo'}
+      </Text>
       <Text className="text-sm leading-5 text-muted">
         {canWrite
-          ? 'The customer said their list. Write each thing on its own line, like "2 paint of garri" (add a price if they said one). Then you can buy and pay for them one by one.'
-          : 'Play it again any time while you shop.'}
+          ? heard
+            ? 'The customer said their list. Write each thing on its own line, like "2 paint of garri" (add a price if they said one). Then you can buy and pay for them one by one.'
+            : 'The customer sent a photo of their list. Write each thing on its own line, like "2 paint of garri" (add a price if they wrote one). If you can’t read something, ask them in the chat.'
+          : heard
+            ? 'Play it again any time while you shop.'
+            : 'Look at it again any time while you shop.'}
       </Text>
-      <VoiceNotePlayer source={order.voice_note_url} seconds={order.voice_note_seconds} label="Voice list" />
+      {heard ? <VoiceNotePlayer source={order.voice_note_url!} seconds={order.voice_note_seconds} label="Voice list" /> : null}
+      <ListPhotos photos={photos} />
       {canWrite ? (
         <>
           <View ref={box}>

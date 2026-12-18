@@ -64,6 +64,8 @@ class CreateOrderIn(BaseModel):
     # The list as a voice note (see Order.voice_note_url): uploaded from the phone, so it must be on our account.
     voice_note_url: str | None = Field(default=None, max_length=500)
     voice_note_seconds: int | None = Field(default=None, ge=1, le=600)
+    # The list as photos of a handwritten list (see Order.list_photos): taken on the phone, so they must be on our account.
+    list_photos: list[str] | None = Field(default=None, max_length=3)
     # Delivering to someone else: their name and phone (both, or neither). They get the drop-off code by text.
     recipient_name: str | None = Field(default=None, max_length=80)
     recipient_phone: str | None = Field(default=None, max_length=20)
@@ -72,6 +74,13 @@ class CreateOrderIn(BaseModel):
     @classmethod
     def _voice_note_is_ours(cls, v: str | None) -> str | None:
         return None if v is None else require_our_image_url(v, "Voice note must be recorded in the Qyka app")
+
+    @field_validator("list_photos")
+    @classmethod
+    def _list_photos_are_ours(cls, v: list[str] | None) -> list[str] | None:
+        if not v:
+            return None
+        return [require_our_image_url(u, "List photos must be taken in the Qyka app") for u in v]
 
     @field_validator("recipient_name")
     @classmethod
@@ -102,7 +111,7 @@ class VoiceListItemIn(BaseModel):
 
 
 class WriteUpVoiceListIn(BaseModel):
-    """The agent's written-up version of a spoken list (see service.write_up_voice_list)."""
+    """The agent's written-up version of a spoken or photographed list (see service.write_up_voice_list)."""
 
     items: list[VoiceListItemIn] = Field(..., min_length=1, max_length=60)
 
@@ -196,6 +205,7 @@ class OrderOut(BaseModel):
     recipient_phone: str | None = None
     voice_note_url: str | None = None
     voice_note_seconds: int | None = None
+    list_photos: list[str] | None = None
     dropoff_latitude: float | None
     dropoff_longitude: float | None
     created_at: datetime

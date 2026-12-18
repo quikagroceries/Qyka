@@ -244,6 +244,8 @@ export type NewOrderBody = {
   /** The list as a voice note: its link on our storage (from uploadAudio) and its length. */
   voice_note_url?: string;
   voice_note_seconds?: number;
+  /** The list as photos of a handwritten list: their links on our storage (from uploadImage), up to 3. */
+  list_photos?: string[];
   /** Delivering to someone else: their name and phone (+234...). Both, or neither. */
   recipient_name?: string;
   recipient_phone?: string;

@@ -134,6 +134,7 @@ async def create_order(
     dropoff_longitude: float | None = None,
     voice_note_url: str | None = None,
     voice_note_seconds: int | None = None,
+    list_photos: list[str] | None = None,
     recipient_name: str | None = None,
     recipient_phone: str | None = None,
 ) -> Order:
@@ -193,6 +194,7 @@ async def create_order(
         recipient_phone=recipient_phone,
         voice_note_url=voice_note_url,
         voice_note_seconds=voice_note_seconds if voice_note_url else None,
+        list_photos=list_photos or None,
         dropoff_latitude=dropoff_latitude,
         dropoff_longitude=dropoff_longitude,
         estimated_value=estimated_value,
@@ -937,19 +939,19 @@ async def get_bargained_list(db: AsyncSession, order_id: uuid.UUID) -> dict:
 async def write_up_voice_list(
     db: AsyncSession, *, order_id: uuid.UUID, agent_id: uuid.UUID, items: list[dict]
 ) -> Order:
-    """The agent turns the customer's voice note into list items, so each can be bought, paid for and
-    photographed like a typed list.
+    """The agent turns the customer's voice note, or photos of their handwritten list, into list items, so
+    each can be bought, paid for and photographed like a typed list.
 
-    A spoken list arrives as one budget item ("Everything in my voice note"), and paying a stall ticks
+    A spoken or photographed list arrives as one budget item, and paying a stall ticks
     items off one by one, so it has to be written up before anything is bought. Only the order's own
-    agent can do it, only for an order that has a voice note, only while nothing has been bought yet,
+    agent can do it, only for an order that has a voice note or list photos, only while nothing has been bought yet,
     and only while the agent is assigned or shopping. The new items carry no price: they all share the
     customer's budget, so the estimate, the deposit and the spending limit stay exactly as they were.
     The customer sees the written-up list on their order, next to their voice note."""
     order = await _load(db, order_id)
     if order.agent_id != agent_id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This isn't your order")
-    if not order.voice_note_url:
+    if not order.voice_note_url and not order.list_photos:
         raise HTTPException(status.HTTP_409_CONFLICT, "This order has a written list already")
     if order.status not in (OrderStatus.AGENT_ASSIGNED, OrderStatus.SHOPPING):
         raise HTTPException(status.HTTP_409_CONFLICT, "The list can only be written up before paying")

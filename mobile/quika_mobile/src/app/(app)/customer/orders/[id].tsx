@@ -14,6 +14,7 @@ import OrderBackdrop from '@/components/customer/OrderBackdrop';
 import { PROBLEM, Progress } from '@/components/customer/orderLook';
 import PaymentChooser from '@/components/customer/PaymentChooser';
 import { VoiceNotePlayer } from '@/components/VoiceNote';
+import ListPhotos from '@/components/ListPhotos';
 import { Avatar, Button, Card, Field, Float, ItemArt, SafeAreaView, SectionHeader, StatusBadge } from '@/components/ui';
 import { naira, shortId } from '@/lib/format';
 import { timeLeft, useNow } from '@/lib/notHere';
@@ -524,6 +525,7 @@ export default function CustomerOrderScreen() {
                 <Card>
                   <SectionHeader title={`Your list (${items.length})`} />
                   {order.voice_note_url ? <VoiceNotePlayer source={order.voice_note_url} seconds={order.voice_note_seconds} label="Your voice note" /> : null}
+                  {order.list_photos?.length ? <ListPhotos photos={order.list_photos} label="Your list photo" /> : null}
                   {items.map((it) => (
                     <View key={it.id} className="flex-row items-center gap-3 border-t border-dashed border-line-strong py-2.5">
                       <ItemArt name={it.description} />

@@ -173,6 +173,10 @@ class Order(Base):
     # while shopping. The order still carries its items: a spoken list arrives as one budget item.
     voice_note_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     voice_note_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The shopping list as photos of a handwritten list (a JSON array of links on our Cloudinary account, up to 3
+    # pages). Works like the voice note: the order arrives as one budget item and the agent reads the photos and
+    # writes the list up before buying (see service.write_up_voice_list).
+    list_photos: Mapped[list | None] = mapped_column(JSON, nullable=True)
     # Packing photos (proof the full order was assembled and handed to courier).
     # A JSON array of storage refs — never the bytes. Uploads must NEVER block
     # the money or the handover; they attach best-effort.

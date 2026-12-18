@@ -55,8 +55,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Qyka uses your photos so you can send a picture in a chat.",
-          "cameraPermission": "Qyka uses your camera so you can take a picture to send in a chat."
+          "photosPermission": "Qyka uses your photos so you can send a picture of your shopping list, or a picture in a chat.",
+          "cameraPermission": "Qyka uses your camera so you can take a picture of your shopping list, or a picture to send in a chat."
         }
       ],
       [
@@ -98,7 +98,7 @@
         "@config-plugins/react-native-webrtc",
         {
           "microphonePermission": "Qyka uses the microphone for calls with your agent or customer, and so you can record your shopping list as a voice note.",
-          "cameraPermission": "Qyka uses your camera so you can take a picture to send in a chat."
+          "cameraPermission": "Qyka uses your camera so you can take a picture of your shopping list, or a picture to send in a chat."
         }
       ]
     ],

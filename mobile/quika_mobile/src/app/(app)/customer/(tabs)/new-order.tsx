@@ -19,6 +19,7 @@ import EditProfileSheet from '@/components/EditProfileSheet';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import { VoiceNotePlayer, VoiceNoteRecorder, type RecordedNote } from '@/components/VoiceNote';
 import { notice } from '@/lib/dialog';
+import { pickPhoto } from '@/lib/pickPhoto';
 import { clock, marketOpenNow, useMarkets, usePricing } from '@/lib/catalog';
 import { orderStore } from '@/lib/orderStore';
 import { useSession } from '@/lib/session';
@@ -37,7 +38,7 @@ const blank = (): Row => ({ item: '', price: '', qty: '', note: '' });
  */
 function rowsFrom(order: AgentOrder): Row[] {
   return order.items
-    .filter((it) => it.description !== VOICE_ITEM)
+    .filter((it) => it.description !== VOICE_ITEM && it.description !== PHOTO_ITEM)
     .map((it) => {
       const paid = Number(it.confirmed_price ?? it.listed_price ?? 0);
       return { item: it.description, qty: it.quantity != null ? String(it.quantity) : '', price: paid > 0 ? String(Math.round(paid)) : '', note: it.requested_note ?? '' };
@@ -51,6 +52,10 @@ const GIFT = ['M20 12v10H4V12', 'M2 7h20v5H2z', 'M12 22V7', 'M12 7H7.5a2.5 2.5 0
 const MIC = ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'];
 // A spoken list reaches the server as one budget item; the agent writes up the real items as they shop.
 const VOICE_ITEM = 'Everything in my voice note';
+// A photographed list works the same way: one budget item, and the agent reads the photos and writes the items up.
+const PHOTO_ITEM = 'Everything in my list photo';
+const MAX_LIST_PHOTOS = 3;
+const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z', 'M15 13a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z'];
 
 // Each step opens with an illustration and a two-tone headline, like the intro and welcome pages.
 const COPY: Record<FlowStepKey, { art: ImageSourcePropType; top: string; accent: string }> = {
@@ -79,8 +84,17 @@ export default function NewOrder() {
   const { markets, loading: marketsLoading, error: marketsError, retry: retryMarkets } = useMarkets();
 
   const [step, setStep] = useState<FlowStepKey>('list');
-  const [mode, setMode] = useState<'freetext' | 'voice' | 'detailed'>('freetext');
+  const [mode, setMode] = useState<'freetext' | 'voice' | 'photo' | 'detailed'>('freetext');
   const [note, setNote] = useState<RecordedNote | null>(null);
+  // Photos of a handwritten list, on this phone until the order is placed (up to three pages).
+  const [listPhotos, setListPhotos] = useState<string[]>([]);
+  const [pickingPhoto, setPickingPhoto] = useState<'camera' | 'library' | null>(null);
+  const addListPhoto = async (source: 'camera' | 'library') => {
+    setPickingPhoto(source);
+    const uri = await pickPhoto(source, { devFallback: true });
+    setPickingPhoto(null);
+    if (uri) setListPhotos((cur) => [...cur, uri].slice(0, MAX_LIST_PHOTOS));
+  };
   const [text, setText] = useState('');
   const [rows, setRows] = useState<Row[]>([blank()]);
   const [budget, setBudget] = useState('');
@@ -121,8 +135,15 @@ export default function NewOrder() {
         ? note
           ? [{ item: VOICE_ITEM, price: '', qty: '', note: '' }]
           : []
-        : rows;
+        : mode === 'photo'
+          ? listPhotos.length > 0
+            ? [{ item: PHOTO_ITEM, price: '', qty: '', note: '' }]
+            : []
+          : rows;
   const spoken = mode === 'voice' && !!note;
+  const photographed = mode === 'photo' && listPhotos.length > 0;
+  // A spoken or photographed list is one budget item that the agent writes up: it needs a rough total.
+  const asOne = spoken || photographed;
   const filled = entries.filter((r) => r.item.trim());
   const priced = filled.filter((r) => Number(r.price) > 0);
   const unpriced = filled.filter((r) => !(Number(r.price) > 0));
@@ -187,6 +208,7 @@ export default function NewOrder() {
     setText('');
     setRows([blank()]);
     setNote(null);
+    setListPhotos([]);
     setBudget('');
     setMarket(null);
     setCopiedMarketId(null);
@@ -209,14 +231,22 @@ export default function NewOrder() {
       setAskingName(true);
       return;
     }
-    if (spoken && !(Number(budget) > 0)) return setStep('list');
+    if (asOne && !(Number(budget) > 0)) return setStep('list');
     setPlacing(true);
     setProblem('');
     try {
       // The voice note goes up first; the order only carries its link.
       const voice = spoken && note ? { voice_note_url: await api.uploadAudio(note.uri), voice_note_seconds: note.seconds } : {};
+      // So do the list photos, one page at a time.
+      const photos: { list_photos?: string[] } = {};
+      if (photographed) {
+        const urls: string[] = [];
+        for (const uri of listPhotos) urls.push(await api.uploadImage(uri));
+        photos.list_photos = urls;
+      }
       const placed = await api.createOrder({
         ...voice,
+        ...photos,
         market_id: market.id,
         delivery_address: address.trim(),
         ...(place_.landmark.trim() ? { delivery_landmark: place_.landmark.trim() } : {}),
@@ -332,6 +362,7 @@ export default function NewOrder() {
               segments={[
                 { id: 'freetext', label: 'Type it', icon: PENCIL, count: parsedLines.length },
                 { id: 'voice', label: 'Say it', icon: MIC },
+                { id: 'photo', label: 'Photo', icon: CAMERA, count: listPhotos.length },
                 { id: 'detailed', label: 'Detailed', icon: LIST, count: rows.filter((r) => r.item.trim()).length },
               ]}
             />
@@ -376,6 +407,38 @@ export default function NewOrder() {
                 </Text>
                 <VoiceNoteRecorder value={note} onChange={setNote} />
               </Card>
+            ) : mode === 'photo' ? (
+              <Card>
+                <Text className="text-sm text-muted">
+                  Got your list on paper? Take a clear photo of it. <Text className="font-semibold text-ink">Your agent reads it and writes it up before shopping.</Text>
+                </Text>
+                {listPhotos.length > 0 ? (
+                  <View className="flex-row flex-wrap gap-3 pt-1">
+                    {listPhotos.map((uri, i) => (
+                      <View key={uri}>
+                        <Image source={{ uri }} className="h-28 w-24 rounded-xl bg-sunken" accessibilityLabel={`List photo ${i + 1}`} />
+                        <Pressable
+                          onPress={() => setListPhotos((cur) => cur.filter((u) => u !== uri))}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove photo ${i + 1}`}
+                          className="absolute -right-2 -top-2 h-7 w-7 items-center justify-center rounded-full border border-line-strong bg-surface">
+                          <Text className="text-xs font-extrabold text-red-700">✕</Text>
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+                {listPhotos.length < MAX_LIST_PHOTOS ? (
+                  <View className="gap-2">
+                    <Button label={pickingPhoto === 'camera' ? 'Opening camera…' : listPhotos.length ? 'Take another page' : 'Take a photo of your list'} disabled={!!pickingPhoto} onPress={() => void addListPhoto('camera')} />
+                    <Button label={pickingPhoto === 'library' ? 'Opening your photos…' : 'Choose from your photos'} variant="outline" disabled={!!pickingPhoto} onPress={() => void addListPhoto('library')} />
+                  </View>
+                ) : (
+                  <Text className="text-center text-xs text-faint">That&apos;s the most pages for one order.</Text>
+                )}
+                <Text className="text-xs leading-4 text-faint">Write clearly, one item per line, and add a price if you know it. Lay the paper flat in good light.</Text>
+              </Card>
             ) : (
               <>
                 {rows.map((r, i) => (
@@ -414,8 +477,8 @@ export default function NewOrder() {
             {unpriced.length > 0 ? (
               <Card>
                 <SectionHeader
-                  title={spoken ? 'About how much will it all cost?' : 'Budget for unpriced items'}
-                  subtitle={spoken ? 'A rough total is fine. Your agent tells you the real prices before buying.' : `${unpriced.length} item${unpriced.length === 1 ? ' has' : 's have'} no price. About how much should they cost in total?`}
+                  title={asOne ? 'About how much will it all cost?' : 'Budget for unpriced items'}
+                  subtitle={asOne ? 'A rough total is fine. Your agent tells you the real prices before buying.' : `${unpriced.length} item${unpriced.length === 1 ? ' has' : 's have'} no price. About how much should they cost in total?`}
                 />
                 <Field placeholder="Total budget ₦" value={budget} onChangeText={setBudget} keyboardType="decimal-pad" />
               </Card>
@@ -423,7 +486,7 @@ export default function NewOrder() {
 
             <Card>
               <View className="flex-row items-center justify-between">
-                <Text className="text-muted">{spoken ? 'Your estimate · voice note' : `Your estimate · ${filled.length} item${filled.length === 1 ? '' : 's'}`}</Text>
+                <Text className="text-muted">{spoken ? 'Your estimate · voice note' : photographed ? `Your estimate · list photo${listPhotos.length === 1 ? '' : 's'}` : `Your estimate · ${filled.length} item${filled.length === 1 ? '' : 's'}`}</Text>
                 <Text className="text-xl font-extrabold text-ink">{naira(goodsTotal)}</Text>
               </View>
               {problem ? <Text className="text-center text-sm font-semibold text-red-700">{problem}</Text> : null}
@@ -431,8 +494,9 @@ export default function NewOrder() {
                 label="Continue"
                 onPress={() => {
                   if (mode === 'voice' && !note) return setProblem('Record your list first.');
+                  if (mode === 'photo' && listPhotos.length === 0) return setProblem('Take a photo of your list first.');
                   if (filled.length === 0) return setProblem('Add at least one item to your list first.');
-                  if (spoken && !(Number(budget) > 0)) return setProblem('Add a rough total, so we can work out your deposit.');
+                  if (asOne && !(Number(budget) > 0)) return setProblem('Add a rough total, so we can work out your deposit.');
                   setProblem('');
                   setStep(market ? 'address' : 'market');
                 }}
@@ -535,9 +599,16 @@ export default function NewOrder() {
         {step === 'quote' && market ? (
           <>
             <Card>
-              <SectionHeader title="Your list" subtitle={spoken ? 'Your agent listens to this while shopping.' : 'What your agent will shop for.'} />
+              <SectionHeader title="Your list" subtitle={spoken ? 'Your agent listens to this while shopping.' : photographed ? 'Your agent reads this and writes it up before shopping.' : 'What your agent will shop for.'} />
               {spoken && note ? <VoiceNotePlayer source={note.uri} seconds={note.seconds} label="Your voice note" /> : null}
-              {spoken ? null : filled.map((r, i) => (
+              {photographed ? (
+                <View className="flex-row flex-wrap gap-3">
+                  {listPhotos.map((uri, i) => (
+                    <Image key={uri} source={{ uri }} className="h-28 w-24 rounded-xl bg-sunken" accessibilityLabel={`List photo ${i + 1}`} />
+                  ))}
+                </View>
+              ) : null}
+              {asOne ? null : filled.map((r, i) => (
                 <View key={i} className="flex-row items-center gap-3 border-t border-dashed border-line-strong py-2.5">
                   <ItemArt name={r.item} />
                   <Text className="flex-1 text-sm font-semibold text-ink" numberOfLines={1}>

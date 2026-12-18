@@ -150,6 +150,8 @@ export type AgentOrder = {
   /** The shopping list as a voice note, when the customer said it instead of typing it. */
   voice_note_url?: string | null;
   voice_note_seconds?: number | null;
+  /** The shopping list as photos of a handwritten list, when the customer took a picture instead of typing it. */
+  list_photos?: string[] | null;
   /** When the balance has to be paid by, or the order is cancelled and the deposit is lost. */
   payment_window_expires_at?: string | null;
   proposed_agent_id?: string | null;

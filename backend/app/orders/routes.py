@@ -46,6 +46,7 @@ async def create_order(
         dropoff_longitude=body.dropoff_longitude,
         voice_note_url=body.voice_note_url,
         voice_note_seconds=body.voice_note_seconds,
+        list_photos=body.list_photos,
         recipient_name=body.recipient_name,
         recipient_phone=body.recipient_phone,
     )
@@ -281,7 +282,7 @@ async def write_up_voice_list(
     db: AsyncSession = Depends(get_db),
     agent: User = Depends(require_role(UserRole.AGENT)),
 ) -> OrderOut:
-    """The order's agent writes the customer's voice note up as list items (see service.write_up_voice_list)."""
+    """The order's agent writes the customer's voice note or list photos up as list items (see service.write_up_voice_list)."""
     return await service.write_up_voice_list(
         db, order_id=order_id, agent_id=agent.id, items=[i.model_dump() for i in body.items]
     )

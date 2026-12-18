@@ -1155,6 +1155,19 @@ export const PIDGIN: Record<string, string> = {
   "Order again": "Order am again",
   "Start fresh": "Start new one",
   "Couldn't copy that order. Try again, or start a new list.": "We no fit copy that order. Try again, or start new list.",
+  "Photo": "Photo",
+  "Opening your photos…": "Your photos dey open…",
+  "Take a photo of your list": "Snap your list",
+  "Take another page": "Snap another page",
+  "Choose from your photos": "Pick from your photos",
+  "Take a photo of your list first.": "Snap your list first.",
+  "That's the most pages for one order.": "Na the most pages be that for one order.",
+  "Write clearly, one item per line, and add a price if you know it. Lay the paper flat in good light.": "Write am clear, one thing for each line, and put price if you know am. Lay the paper flat for where light dey.",
+  "Your agent reads this and writes it up before shopping.": "Your agent go read am and write am out before e start to buy.",
+  "Tap a page to see it bigger.": "Touch one page to see am big.",
+  "Read the photo, then write up the list": "Read the photo, then write the list",
+  "The customer’s list photo": "The customer list photo",
+  "Look at it again any time while you shop.": "Look am again anytime as you dey buy.",
 };
 
 export const PIDGIN_PATTERNS: [string, string][] = [

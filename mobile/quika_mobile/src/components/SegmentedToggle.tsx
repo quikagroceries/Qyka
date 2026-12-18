@@ -32,6 +32,8 @@ export default function SegmentedToggle<T extends string>({ value, onChange, seg
     x.value = withTiming(idx * segW, { duration: 150, easing: Easing.out(Easing.cubic) });
   }, [idx, segW, x]);
   const capsule = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  // Four or more options don't fit side by side on a phone, so each icon sits above its label.
+  const stacked = segments.length > 3;
 
   return (
     <View
@@ -42,11 +44,11 @@ export default function SegmentedToggle<T extends string>({ value, onChange, seg
       {segments.map((s) => {
         const on = s.id === value;
         return (
-          <Pressable key={s.id} onPress={() => onChange(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} className="flex-1 flex-row items-center justify-center gap-2 py-3">
+          <Pressable key={s.id} onPress={() => onChange(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} className={stacked ? 'flex-1 items-center justify-center gap-1 py-2.5' : 'flex-1 flex-row items-center justify-center gap-2 py-3'}>
             <Icon paths={s.icon} color={on ? colors.ink : colors.faint} />
-            <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className={'text-sm font-bold ' + (on ? 'text-ink' : 'text-muted')}>{s.label}</Text>
+            <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} numberOfLines={1} className={'text-sm font-bold ' + (on ? 'text-ink' : 'text-muted')}>{s.label}</Text>
             {s.count ? (
-              <View className={'min-w-[20px] items-center rounded-full px-1.5 py-0.5 ' + (on ? 'bg-ink' : 'bg-sunken')}>
+              <View className={'min-w-[20px] items-center rounded-full px-1.5 py-0.5 ' + (on ? 'bg-ink' : 'bg-sunken') + (stacked ? ' absolute right-1.5 top-1' : '')}>
                 <Text maxFontSizeMultiplier={TEXT_GROWTH.bar} className={'text-[11px] font-bold ' + (on ? 'text-surface' : 'text-muted')}>{s.count}</Text>
               </View>
             ) : null}
