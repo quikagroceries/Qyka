@@ -22,7 +22,7 @@ def notification_email(kind: str, message: str) -> tuple[str, str, str]:
     text = (
         f"{heading}\n\n{message}\n\n"
         "Open the Qyka app to see your order.\n\n"
-        f"Qyka Groceries · Ibadan, Nigeria\n© {year} Qyka Technologies Ltd"
+        f"Qyka Groceries · Abuja, Nigeria\n© {year} Qyka Technologies Ltd"
     )
     body = f"""      <p style="margin:0 0 16px;font-size:20px;line-height:1.35;font-weight:700;">{escape(heading)}</p>
       <p style="margin:0 0 20px;">{m}</p>

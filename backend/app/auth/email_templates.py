@@ -28,7 +28,7 @@ _LOGO_SIZE = 40
 
 
 def _footer_text(year: int) -> str:
-    return f"Qyka Groceries · Ibadan, Nigeria\n© {year} Qyka Technologies Ltd"
+    return f"Qyka Groceries · Abuja, Nigeria\n© {year} Qyka Technologies Ltd"
 
 
 def layout(title: str, preview: str, body: str) -> str:
@@ -61,7 +61,7 @@ def layout(title: str, preview: str, body: str) -> str:
 {body}
     </td></tr>
     <tr><td style="padding:40px 0 0;font-family:{FONT};font-size:12px;line-height:1.6;color:{MUTED};">
-      Qyka Groceries &middot; Ibadan, Nigeria<br>&copy; {year} Qyka Technologies Ltd
+      Qyka Groceries &middot; Abuja, Nigeria<br>&copy; {year} Qyka Technologies Ltd
     </td></tr>
   </table>
 </td></tr>

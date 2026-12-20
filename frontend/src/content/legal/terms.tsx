@@ -21,12 +21,12 @@ export const TERMS: LegalDoc = {
     {
       id: "who-we-are",
       title: "Who we are",
-      short: "Qyka is run by Qyka Technologies Ltd in Ibadan. Using the app or website means you accept these terms.",
+      short: "Qyka is run by Qyka Technologies Ltd in Abuja. Using the app or website means you accept these terms.",
       body: (
         <>
           <p>
             Qyka (&ldquo;Qyka&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) is operated by <strong>Qyka Technologies Ltd</strong>, a
-            company in Nigeria based in Ibadan. {/* LEGAL-CHECK: add RC number and registered address. */}
+            company in Nigeria based in Abuja. {/* LEGAL-CHECK: add RC number and registered address. */}
             These terms cover the Qyka app, the Qyka Rider app and this website.
           </p>
           <p>

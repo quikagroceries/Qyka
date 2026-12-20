@@ -69,7 +69,7 @@ export default function MarketingFooter() {
             ))}
           </div>
           <div className="mt-12 flex flex-col gap-3 border-t border-dashed border-white/15 pt-6 text-sm text-black/60 sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} Qyka Technologies Ltd · Ibadan, Nigeria</p>
+            <p>© {new Date().getFullYear()} Qyka Technologies Ltd · Abuja, Nigeria</p>
             <div className="flex flex-wrap items-center gap-5">
               <LanguageSwitcher />
               <Link href="/legal/terms" className="hover:text-black">Terms</Link>

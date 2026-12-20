@@ -30,7 +30,7 @@ export const PRIVACY: LegalDoc = {
       body: (
         <>
           <p>
-            <strong>Qyka Technologies Ltd</strong>, Ibadan, Nigeria, is the data controller for the personal data described
+            <strong>Qyka Technologies Ltd</strong>, Abuja, Nigeria, is the data controller for the personal data described
             here. {/* LEGAL-CHECK: RC number and registered address. */} You can reach us, including our data protection
             contact, at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
           </p>

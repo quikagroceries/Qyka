@@ -344,7 +344,7 @@ export const LANDING = {
     },
     legal: {
       businessName: "Qyka Technologies Ltd",
-      address: "Ibadan, Nigeria",
+      address: "Abuja, Nigeria",
       links: [
         { label: "Terms", href: "/legal/terms" },
         { label: "Privacy", href: "/legal/privacy" },

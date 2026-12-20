@@ -196,7 +196,7 @@ export const LANDING = {
   testimonials: [
     {
       name: "Funke",
-      area: "Bodija, Ibadan",
+      area: "Wuse 2, Abuja",
       orderType: "Weekly groceries",
       quote: "I used to spend my whole Saturday at the market. Now I send my list and it arrives before lunch.",
       rating: 5,
@@ -346,7 +346,7 @@ export const LANDING = {
     },
     legal: {
       businessName: "Qyka Technologies Ltd",
-      address: "Ibadan, Nigeria",
+      address: "Abuja, Nigeria",
       links: [
         { label: "Terms", href: "/legal/terms" },
         { label: "Privacy", href: "/legal/privacy" },
