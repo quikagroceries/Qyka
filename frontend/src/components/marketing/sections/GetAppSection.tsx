@@ -54,7 +54,7 @@ function Phone({ active, still }: { active: number; still: boolean }) {
     <div className="relative mx-auto w-[270px] sm:w-[300px] lg:w-[320px]">
       <div className="rounded-[2.6rem] border-[9px] border-ink bg-ink shadow-[0_40px_70px_-30px_rgba(33,26,20,0.55)]">
         <div className="relative aspect-[1206/2622] overflow-hidden rounded-[2rem] bg-canvas">
-          <Image src={appScreen} alt="The Qyka app showing an order being shopped at Mile 12 Market" fill sizes="320px" className="object-cover object-top" />
+          <Image src={appScreen} alt="The Qyka app showing an order being shopped at Wuse Market" fill sizes="320px" className="object-cover object-top" />
 
           {/* the ring round the feature that's picked, with its number */}
           <AnimatePresence>
