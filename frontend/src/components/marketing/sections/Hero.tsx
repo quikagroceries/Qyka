@@ -114,7 +114,19 @@ function Pop({ still, delay, className, children }: { still: boolean; delay: num
   );
 }
 
-/** The name on the gate's board: the live market, taking turns if there are several; Qyka until there's one. */
+/*
+ * We launch in Abuja, so the gate only ever names Abuja markets: the live ones from the server first, then well-known
+ * Abuja markets, so the board keeps changing even while only one market is live.
+ */
+const ABUJA_MARKETS = ["Wuse Market", "Garki Market", "Utako Market", "Kado Fish Market", "Kubwa Village Market", "Nyanya Market"];
+const isAbuja = (m: { city?: string | null; state?: string | null }) => /abuja|fct/i.test(`${m.city ?? ""} ${m.state ?? ""}`);
+
+/** The names for the gate: live Abuja markets, then the well-known ones, each once. */
+export function gateMarkets(live: { name: string; city?: string | null; state?: string | null }[]): string[] {
+  return [...new Set([...live.filter(isAbuja).map((m) => m.name), ...ABUJA_MARKETS])];
+}
+
+/** The name on the gate's board, taking turns through the Abuja markets. */
 function GateName({ markets, dark }: { markets: string[]; dark: boolean }) {
   const [i, setI] = useState(0);
   useEffect(() => {

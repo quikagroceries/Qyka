@@ -12,7 +12,7 @@ import LanguagePrompt from "@/components/marketing/LanguagePrompt";
 import { useT } from "@/lib/locale";
 import { scrollToSection } from "@/lib/scrollToSection";
 
-import Hero from "@/components/marketing/sections/Hero";
+import Hero, { gateMarkets } from "@/components/marketing/sections/Hero";
 import HowItWorksSection from "@/components/marketing/sections/HowItWorksSection";
 import GetAppSection from "@/components/marketing/sections/GetAppSection";
 import WaitlistSection from "@/components/marketing/sections/WaitlistSection";
@@ -77,7 +77,7 @@ export default function MarketingPage() {
               cream, the patterned waitlist, white, (green markets), cream, white, cream. Keep it that way when adding
               or moving a section. */}
           <Band tone="cream">
-            <Hero markets={(liveMarkets || []).map((m) => m.name)} />
+            <Hero markets={gateMarkets(liveMarkets || [])} />
           </Band>
           <Band tone="paper">
             <HowItWorksSection caption={t.rider[1]} />
