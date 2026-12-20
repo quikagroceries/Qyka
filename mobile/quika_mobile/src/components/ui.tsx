@@ -4,8 +4,8 @@ import { Image } from '@/components/Image';
 import { Text, TEXT_GROWTH } from '@/components/Text';
 import { useT } from '@/lib/i18n';
 import { cssInterop } from 'nativewind';
-import Animated, { Easing, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import { Children, useEffect, useState } from 'react';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { Children, useState } from 'react';
 import { illustrationForItem } from '@/lib/foodVisuals';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { ReactNode } from 'react';
@@ -305,16 +305,7 @@ export function ItemArt({ name, className }: { name: string; className?: string 
   );
 }
 
-/** A gentle up-and-down drift, so illustrations feel alive instead of pasted on. */
+/** Holds an illustration still. Kept as a wrapper (it used to bob up and down) so the screens using it need no change. */
 export function Float({ children, className }: { children: ReactNode; className?: string }) {
-  const y = useSharedValue(0);
-  useEffect(() => {
-    y.value = withRepeat(withSequence(withTiming(-6, { duration: 1800, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1800, easing: Easing.inOut(Easing.sin) })), -1);
-  }, [y]);
-  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
-  return (
-    <Animated.View style={style} className={className}>
-      {children}
-    </Animated.View>
-  );
+  return <View className={className}>{children}</View>;
 }

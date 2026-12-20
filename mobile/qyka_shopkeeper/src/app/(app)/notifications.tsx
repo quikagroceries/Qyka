@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Switch, View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
+import { Image } from '@/components/Image';
 import PageHeader from '@/components/PageHeader';
 import { Text } from '@/components/Text';
 import { SafeAreaView } from '@/components/ui';
@@ -82,6 +83,13 @@ export default function Notifications() {
 
         {days.length === 0 ? (
           <View className="items-center rounded-3xl border border-line bg-surface px-6 py-8">
+            {loaded ? (
+              <Image
+                source={error ? require('../../../assets/illustrations/offline.webp') : require('../../../assets/illustrations/empty-notifications.webp')}
+                resizeMode="contain"
+                className="mb-3 h-32 w-48"
+              />
+            ) : null}
             <Text className="text-base font-bold text-ink">{loaded && error ? "Couldn't load notifications" : loaded ? 'Nothing yet' : 'Loading…'}</Text>
             <Text className="text-center text-sm text-muted">{loaded && error ? error : 'Updates about your orders and money show up here.'}</Text>
           </View>

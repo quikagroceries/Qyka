@@ -18,7 +18,7 @@ import type { HubOrder } from '@/lib/types';
 // the agent brought, bag it, hand it to the rider who comes.
 const LANES: { status: string; title: string; subtitle: string; hint: string; art: ImageSourcePropType; tint: string }[] = [
   { status: 'dropped_at_hub', title: 'Just dropped', subtitle: 'Check what the agent brought against the list.', hint: 'Check in', art: require('../../../../../assets/illustrations/market-cart-vendor.webp'), tint: 'bg-brand-orange/15' },
-  { status: 'received_by_hub', title: 'Checked in', subtitle: 'Bag it up and mark it ready for a rider.', hint: 'Mark ready', art: require('../../../../../assets/illustrations/produce-crate.webp'), tint: 'bg-gold/40' },
+  { status: 'received_by_hub', title: 'Checked in', subtitle: 'Bag it up and mark it ready for a rider.', hint: 'Mark ready', art: require('../../../../../assets/illustrations/bag-checked-in.webp'), tint: 'bg-gold/40' },
   { status: 'ready_for_pickup', title: 'Ready for riders', subtitle: 'A rider will show you a code when they arrive.', hint: 'Waiting for a rider', art: require('../../../../../assets/illustrations/rider-bicycle.webp'), tint: 'bg-brand-green/15' },
 ];
 
@@ -91,7 +91,7 @@ export default function HubHome() {
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>
               <Float>
-                <Image source={require('../../../../../assets/illustrations/produce-crate.webp')} resizeMode="contain" style={{ width: 190, height: 140 }} />
+                <Image source={require('../../../../../assets/illustrations/hub-shopkeeper.webp')} resizeMode="contain" style={{ width: 210, height: 160 }} />
               </Float>
             </Animated.View>
             <Animated.View entering={FadeInDown.delay(100).duration(500)} className="items-center gap-2">
@@ -109,7 +109,7 @@ export default function HubHome() {
               delay={80}
               items={[
                 { value: toCheckIn, label: 'Just dropped', art: require('../../../../../assets/illustrations/market-cart-vendor.webp'), tint: 'bg-brand-orange/15', hot: toCheckIn > 0, onPress: () => pick('dropped_at_hub'), selected: only === 'dropped_at_hub' },
-                { value: checkedIn, label: 'Checked in', art: require('../../../../../assets/illustrations/produce-crate.webp'), tint: 'bg-gold/40', hot: checkedIn > 0, onPress: () => pick('received_by_hub'), selected: only === 'received_by_hub' },
+                { value: checkedIn, label: 'Checked in', art: require('../../../../../assets/illustrations/bag-checked-in.webp'), tint: 'bg-gold/40', hot: checkedIn > 0, onPress: () => pick('received_by_hub'), selected: only === 'received_by_hub' },
                 { value: ready, label: 'Ready', art: require('../../../../../assets/illustrations/rider-bicycle.webp'), tint: 'bg-brand-green/15', hot: riderWaiting > 0, onPress: () => pick('ready_for_pickup'), selected: only === 'ready_for_pickup' },
               ]}
             />

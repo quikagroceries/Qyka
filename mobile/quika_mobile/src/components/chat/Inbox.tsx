@@ -36,7 +36,7 @@ export default function Inbox({ chatHref, agent }: { chatHref: (orderId: string)
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>
               <Float>
-                <Image source={require('../../../assets/illustrations/agent-customer-conversation.webp')} resizeMode="contain" style={{ width: 190, height: 140 }} />
+                <Image source={require('../../../assets/illustrations/empty-messages.webp')} resizeMode="contain" style={{ width: 220, height: 150 }} />
               </Float>
             </Animated.View>
             <Animated.View entering={FadeInDown.delay(100).duration(500)} className="items-center gap-2">
@@ -80,7 +80,7 @@ export default function Inbox({ chatHref, agent }: { chatHref: (orderId: string)
 
         {shown.length === 0 ? (
           <Animated.View entering={FadeInDown.duration(400)} className="items-center gap-1 rounded-3xl border border-line bg-surface px-6 py-8">
-            <Image source={require('../../../assets/illustrations/agent-customer-conversation.webp')} resizeMode="contain" className="h-24 w-32" />
+            <Image source={require('../../../assets/illustrations/empty-messages.webp')} resizeMode="contain" className="h-28 w-40" />
             <Text className="mt-1 text-base font-bold text-ink">{filter === 'unread' ? "You're all caught up" : 'No conversations yet'}</Text>
             <Text className="text-center text-sm text-muted">{filter === 'unread' ? 'New messages will show up here.' : 'They start once an order has an agent.'}</Text>
           </Animated.View>

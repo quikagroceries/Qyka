@@ -20,9 +20,15 @@ FEE POLICY:
   EMTL     : ₦50 govt stamp duty per transfer >= EMTL_THRESHOLD. Pass-through.
   Transfer : provider fee per transfer. Pass-through. (OPay->OPay = 0.)
 
-DEPOSIT POLICY:
-  Every order pays DEPOSIT_RATE of the goods estimate up front, before
-  shopping starts. Flagged/prepay customers pay 100% of the estimate instead.
+PAYMENT POLICY (pay in full up front):
+  Every order pays its WHOLE estimate up front, before shopping starts: the
+  listed goods, the service fee on them, delivery, and the most stamp duty the
+  stall payments could attract (emtl_allowance). The money goes into
+  Qyka's float pool and the agent pays stalls from it. When shopping is done
+  the real bill is worked out: anything left over goes back to the customer's
+  wallet at once; only if the real bill came in higher (an approved price rise,
+  an added item) is there anything more to pay. The order's `deposit_*` fields
+  hold this up-front payment - the names predate paying in full.
 
 All money is Decimal, quantized to 2 places.
 """
@@ -51,8 +57,10 @@ DEFAULT_HUB_FEE = Decimal("500.00")
 EMTL_PER_TRANSFER = Decimal("50.00")
 EMTL_THRESHOLD = Decimal("10000.00")     # applies to transfers >= this
 
-# --- Deposit policy ---
-DEPOSIT_RATE = Decimal("0.30")           # 30% of the goods estimate, every order
+# --- Old deposit rate ---
+# Orders now pay their whole estimate up front (see required_deposit). The rate
+# is kept only so pricing snapshots on older orders still load.
+DEPOSIT_RATE = Decimal("1.00")
 
 # --- Mid-order additions ---
 # Flat platform fee for adding a new item to an order that's already being
@@ -176,18 +184,34 @@ def calculate_fees(
     }
 
 
+def emtl_allowance(goods_estimate: Decimal, cfg: PricingConfig = DEFAULT_PRICING) -> Decimal:
+    """The most stamp duty an order's stall payments can attract, so paying up front covers it.
+
+    Stamp duty is charged per transfer at or above the threshold, and how the agent splits the
+    shopping across stalls isn't known in advance. But the agent can only spend the goods
+    estimate (the spending cap), so at most one transfer can reach the threshold for every full
+    threshold's worth of goods. Whatever isn't charged comes back with the rest of the change."""
+    if cfg.emtl_threshold <= 0 or goods_estimate <= 0:
+        return Decimal("0.00")
+    return _money(cfg.emtl_per_transfer * int(goods_estimate // cfg.emtl_threshold))
+
+
 def estimate_order_value(
     listed_items_total: Decimal,
     delivery_fee: Decimal | None = None,
     cfg: PricingConfig = DEFAULT_PRICING,
 ) -> Decimal:
-    """Pre-shopping estimate: listed goods + delivery + the service fee on them.
+    """Pre-shopping estimate: listed goods + delivery + the service fee on them + the most stamp
+    duty the stall payments could attract (emtl_allowance).
 
-    Used for a must_prepay customer's 100% deposit. The spending authorization
-    cap is sourced from the goods estimate alone, never from this.
+    This is what every order pays up front, so an order bought at its estimate never needs a
+    top-up. The spending authorization cap is sourced from the goods estimate alone, never from this.
     """
     delivery = cfg.delivery_fee if delivery_fee is None else delivery_fee
-    return _money(listed_items_total + delivery + service_fee(listed_items_total, cfg))
+    return _money(
+        listed_items_total + delivery + service_fee(listed_items_total, cfg)
+        + emtl_allowance(listed_items_total, cfg)
+    )
 
 
 def required_deposit(
@@ -197,14 +221,12 @@ def required_deposit(
     must_prepay: bool = False,
     cfg: PricingConfig = DEFAULT_PRICING,
 ) -> Decimal:
-    """Deposit due up front, before shopping starts.
-
-    - must_prepay (flagged customer): 100% of the estimate.
-    - everyone else, every order: the configured deposit rate of the GOODS estimate.
-    """
-    if must_prepay:
-        return _money(estimated_value)
-    return _money(listed_items_total * cfg.deposit_rate)
+    """What's paid up front, before shopping starts: the whole estimate, for
+    every order (goods + service fee + delivery). Whatever isn't spent goes back
+    to the customer's wallet when shopping is done (orders.service.finish_shopping).
+    `listed_items_total`, `must_prepay` and `cfg` are kept for callers; paying in
+    full makes them no longer change the amount."""
+    return _money(estimated_value)
 
 
 def pricing_summary(cfg: PricingConfig = DEFAULT_PRICING) -> dict:
@@ -214,7 +236,8 @@ def pricing_summary(cfg: PricingConfig = DEFAULT_PRICING) -> dict:
         "service_fee_percent": str((cfg.service_fee_rate * 100).quantize(Decimal("0.1"))),
         "delivery_fee": str(cfg.delivery_fee),
         "delivery_fee_is_placeholder": False,
-        "deposit_percent": str((cfg.deposit_rate * 100).quantize(Decimal("1"))),
+        "deposit_percent": "100",  # the whole estimate is paid up front
+        "pay_in_full": True,
         "add_item_fee": str(cfg.add_item_fee),
         "emtl_per_transfer": str(cfg.emtl_per_transfer),
         "emtl_threshold": str(cfg.emtl_threshold),

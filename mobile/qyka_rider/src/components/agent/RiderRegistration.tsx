@@ -10,6 +10,7 @@ import RegistrationDone from '@/components/agent/RegistrationDone';
 import SignStep, { validateSign } from '@/components/agent/SignStep';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
+import { Image } from '@/components/Image';
 import StepDots from '@/components/StepDots';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
@@ -391,6 +392,7 @@ function RiderForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
 
         {step === 0 ? (
           <>
+            <Image source={require('../../../assets/illustrations/rider-apply.webp')} resizeMode="contain" className="h-44 w-full" />
             {heading('Become a delivery', 'rider', 'Read each section carefully before you complete it. This sets out the terms on which you will deliver for Qyka customers.')}
 
             <FormCard title="About you">

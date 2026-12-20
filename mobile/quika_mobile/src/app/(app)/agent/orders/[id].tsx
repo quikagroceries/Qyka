@@ -49,7 +49,7 @@ const HEADLINE: Record<string, string> = {
   out_for_delivery: 'Out for delivery',
   delivered: 'Delivered',
   closed: 'Delivered',
-  cancelled_unpaid: 'Balance not paid',
+  cancelled_unpaid: 'Not paid',
 };
 const BODY: Record<string, string> = {
   agent_assigned: "Start shopping when you're ready: bargain live, buy, and keep proof of purchase.",
@@ -58,7 +58,7 @@ const BODY: Record<string, string> = {
   dropped_at_hub: 'The shopkeeper will check it in against the list.',
   received_by_hub: "You're done here. The hub hands it to a rider.",
   ready_for_pickup: "You're done here. The hub hands it to a rider.",
-  cancelled_unpaid: 'The balance window lapsed. Return any goods you already bought.',
+  cancelled_unpaid: "The difference wasn't paid in time. Return any goods you already bought.",
 };
 const AT_HUB_NOTE: Record<string, string> = {
   dropped_at_hub: 'Dropped at the hub. Waiting for the shopkeeper to check it in.',
@@ -112,9 +112,10 @@ function DropAtHub({ order, place }: { order: AgentOrder; place?: Place }) {
 
   return (
     <Card accent>
+      <Image source={require('../../../../../assets/illustrations/hub-dropoff.webp')} resizeMode="contain" className="h-32 w-full" />
       <Text className="text-lg font-bold text-ink">Take it to the hub</Text>
       <Text className="mb-2 text-sm text-muted">
-        Balance paid. Carry everything to the hub in the market and drop it with the shopkeeper. They check it in and hand it to a rider.
+        Paid. Carry everything to the hub in the market and drop it with the shopkeeper. They check it in and hand it to a rider.
       </Text>
       {hubs === null ? (
         <Text className="rounded-2xl bg-sunken px-4 py-3 text-sm text-muted">Finding the hub…</Text>
@@ -401,8 +402,10 @@ export default function AgentOrderScreen() {
     if (!wantsMap || !marketId || edges.length) return;
     api.getMarketEdges(marketId).then(setEdges).catch(() => undefined);
   }, [wantsMap, marketId, edges.length]);
-  // Only a confirmed stall can be paid (to the account kept on it); ones the hub hasn't confirmed yet are shown as waiting.
-  const payable = vendors.filter((v) => v.status === 'confirmed');
+  // Only a confirmed stall with an account on record can be paid (the server refuses the rest); ones the hub hasn't
+  // confirmed yet are shown as waiting, and confirmed ones with no account are named so the agent can re-register them.
+  const payable = vendors.filter((v) => v.status === 'confirmed' && v.account_last4);
+  const noAccount = vendors.filter((v) => v.status === 'confirmed' && !v.account_last4);
   const waiting = vendors.filter((v) => v.status === 'pending');
   const payStall = payable.find((v) => v.id === vendorId) ?? null;
   const boughtCount = found ? found.items.filter((it) => it.confirmed_price != null).length : 0;
@@ -680,9 +683,9 @@ export default function AgentOrderScreen() {
 
         {status === 'cancelled_unpaid' ? (
           <View className="rounded-2xl border-2 border-red-400 bg-red-50 p-4">
-            <Text className="font-bold text-red-700">Balance not paid in time</Text>
+            <Text className="font-bold text-red-700">Not paid in time</Text>
             <Text className="mt-1 text-sm text-red-600">
-              The customer didn&apos;t pay the remaining balance within the window, so this order is cancelled and the deposit is forfeited. Please return any goods you already bought.
+              The customer didn&apos;t pay the difference within the window, so this order is cancelled. Please return any goods you already bought.
             </Text>
           </View>
         ) : null}
@@ -891,9 +894,12 @@ export default function AgentOrderScreen() {
 
         {isShopping && selected.length > 0 ? (
           <View className="gap-3 rounded-3xl bg-brand-orange/[0.12] p-4">
-            <Text className="text-lg font-bold text-ink">
-              Pay for {selected.length} item{selected.length === 1 ? '' : 's'} from this stall
-            </Text>
+            <View className="flex-row items-center gap-3">
+              <Text className="flex-1 text-lg font-bold text-ink">
+                Pay for {selected.length} item{selected.length === 1 ? '' : 's'} from this stall
+              </Text>
+              <Image source={require('../../../../../assets/illustrations/pay-stall.webp')} resizeMode="contain" style={{ width: 84, height: 64 }} />
+            </View>
             <View className="gap-1.5">
               <Text className="ml-1 text-xs font-bold uppercase tracking-wide text-faint">Which stall?</Text>
               {payable.length > 0 ? (
@@ -909,11 +915,16 @@ export default function AgentOrderScreen() {
                     </Pressable>
                   ))}
                 </View>
-              ) : (
+              ) : noAccount.length === 0 ? (
                 <Text className="text-sm text-muted">No stall here can be paid yet. Register the stall you bought from, and pay once the hub confirms it.</Text>
-              )}
+              ) : null}
               {waiting.length > 0 ? (
                 <Text className="ml-1 text-xs text-muted">Waiting for the hub: {waiting.map((v) => v.name).join(', ')}</Text>
+              ) : null}
+              {noAccount.length > 0 ? (
+                <Text className="ml-1 text-xs text-muted">
+                  {`No account on record, so they can't be paid yet: ${noAccount.map((v) => v.name).join(', ')}. Register the stall again with the owner's account.`}
+                </Text>
               ) : null}
             </View>
             {payStall ? (

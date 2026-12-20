@@ -68,7 +68,8 @@ async def _drive_order_to_awaiting_payment(client, db_session_factory, monkeypat
         "items": [{"description": "500 naira pepper"}, {"description": "1000 naira rice"}],
     })
     oid = r.json()["id"]
-    await pay_deposit(client, admin_h, oid)
+    # Paid N1,000 less than the final bill, so there's a balance to pay.
+    await pay_deposit(client, admin_h, oid, short_by="1000", db=db_session_factory)
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]
@@ -99,7 +100,8 @@ async def test_checkout_and_webhook_paid_and_recycle(client, db_session_factory,
     settings.paystack_secret_key = "sk_test_dummy"
 
     oid, cust_token, final, market_id = await _drive_order_to_awaiting_payment(client, db_session_factory, monkeypatch)
-    grand_total = Decimal(final["grand_total"])
+    # What the bank payment covers: only the balance left after the up-front payment.
+    grand_total = Decimal(final["grand_total"]) - Decimal(final["deposit_amount"])
     assert final["status"] == "awaiting_payment"
 
     # Customer starts checkout
@@ -164,7 +166,8 @@ async def test_checkout_verify_on_return_pays_and_is_idempotent(client, db_sessi
     settings.paystack_secret_key = "sk_test_dummy"
 
     oid, cust_token, final, market_id = await _drive_order_to_awaiting_payment(client, db_session_factory, monkeypatch)
-    grand_total = Decimal(final["grand_total"])
+    # What the bank payment covers: only the balance left after the up-front payment.
+    grand_total = Decimal(final["grand_total"]) - Decimal(final["deposit_amount"])
     cust_h = {"Authorization": f"Bearer {cust_token}"}
 
     r = await client.post(
@@ -251,7 +254,7 @@ async def test_deposit_checkout_verify_on_return(client, db_session_factory, mon
 
     cust_h = {"Authorization": f"Bearer {cust_token}"}
 
-    # Goods total 78,000 -> a 23,400 deposit (30%).
+    # Goods 78,000 -> pays the whole estimate up front: 78,000 + 5,850 service fee + 1,500 delivery = 85,350.
     r = await client.post("/orders", headers=cust_h, json={
         "market_id": str(market_id),
         "listed_items_total": "78000.00",
@@ -259,7 +262,7 @@ async def test_deposit_checkout_verify_on_return(client, db_session_factory, mon
     })
     oid = r.json()["id"]
     deposit = Decimal(r.json()["deposit_amount"])
-    assert deposit == Decimal("23400.00")
+    assert deposit == Decimal("85700.00")
 
     r = await client.post(
         f"/payments/orders/{oid}/deposit/checkout", headers=cust_h,

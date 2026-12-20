@@ -12,6 +12,7 @@ import { FixList, useSentBack } from '@/components/apply/SentBack';
 import SignStep, { validateSign } from '@/components/apply/SignStep';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
+import { Image } from '@/components/Image';
 import StepDots from '@/components/StepDots';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
@@ -294,6 +295,7 @@ function HubForm({ initial, draft, onExit, onDone }: { initial: ServerForm; draf
 
         {step === 0 ? (
           <>
+            <Image source={require('../../../assets/illustrations/hub-apply.webp')} resizeMode="contain" className="h-44 w-full" />
             <View className="gap-1">
               <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-ink">
                 Run a Qyka <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-brand-orange-dark">hub</Text>

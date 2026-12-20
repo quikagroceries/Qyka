@@ -195,11 +195,16 @@ async def seed_float():
     return None
 
 
-async def pay_deposit(client, headers, order_id):
-    """Every order now takes a deposit before an agent can be accepted or
-    shopping can start (orders.fees.required_deposit). Fund the customer's
-    wallet with exactly the deposit and pay it, the way a real customer
-    would - for tests whose subject is something later in the flow."""
+async def pay_deposit(client, headers, order_id, *, short_by=None, db=None):
+    """Every order pays its whole estimate up front before an agent can be
+    accepted or shopping can start (orders.fees.required_deposit). Fund the
+    customer's wallet with exactly that and pay it, the way a real customer
+    would - for tests whose subject is something later in the flow.
+
+    short_by (with db, the session factory) records the up-front payment that
+    much lower, so the final bill comes in above what was paid - the same as an
+    approved price rise or an added item. That's the only way an order still
+    owes money after shopping, so tests of the balance path use it."""
     from decimal import Decimal
 
     r = await client.get(f"/orders/{order_id}", headers=headers)
@@ -207,6 +212,14 @@ async def pay_deposit(client, headers, order_id):
     deposit = Decimal(r.json()["deposit_amount"])
     if deposit <= 0 or r.json().get("deposit_paid_at"):
         return
+    if short_by:
+        import uuid as _uuid
+        from app.orders.models import Order
+        async with db() as s:
+            o = await s.get(Order, _uuid.UUID(str(order_id)))
+            o.deposit_amount = deposit - Decimal(str(short_by))
+            await s.commit()
+            deposit = o.deposit_amount
     r = await client.post("/wallet/fund", headers=headers, json={"amount": str(deposit)})
     assert r.status_code == 200, r.text
     r = await client.post(f"/payments/orders/{order_id}/deposit/pay-from-wallet", headers=headers)

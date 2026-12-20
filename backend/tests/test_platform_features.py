@@ -72,6 +72,10 @@ async def test_order_auto_assigns_available_agent(client, db_session_factory):
     r = await client.get("/orders/mine", headers={"Authorization": f"Bearer {agent_token}"})
     assert oid not in [o["id"] for o in r.json()]
 
+    # Every order is paid for before its agent is accepted. With no prices on
+    # the list, the up-front payment is the delivery fee; the goods are paid
+    # after shopping.
+    await pay_deposit(client, admin_h, oid)
     r = await client.post(f"/orders/{oid}/accept-agent", headers=admin_h)
     assert r.status_code == 200, r.text
     assert r.json()["agent_id"] == str(agent_uid)
@@ -151,11 +155,12 @@ async def test_customer_notified_when_shopping_done(client, db_session_factory, 
         "items": [{"item_id": items[0]["id"], "price": "500.00"}]})
     await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
 
-    # customer should have a payment_due notification
+    # Paid in full up front, so the customer hears shopping is done (and gets
+    # the change back) rather than being asked to pay.
     r = await client.get("/notifications", headers=admin_h)
     assert r.status_code == 200
     kinds = [n["kind"] for n in r.json()]
-    assert "payment_due" in kinds
+    assert "shopping_done" in kinds and "payment_due" not in kinds
 
 
 @pytest.mark.asyncio

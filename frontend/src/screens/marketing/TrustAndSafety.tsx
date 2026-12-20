@@ -10,7 +10,13 @@ import MarketingHeader from "@/components/marketing/MarketingHeader";
 import { EASE, HeroIn, Reveal, Stagger, StaggerItem, ClipReveal } from "@/components/marketing/motion";
 import SplitReveal from "@/components/marketing/SplitReveal";
 import StickyCta from "@/components/marketing/StickyCta";
-import { CAT_PRODUCE, CAT_PROTEIN, HERO_PERSON, TRUST_BASKET } from "@/lib/cdnImages";
+import Image, { type StaticImageData } from "next/image";
+import trustVideoCheck from "@/assets/illustrations/trust-video-check.webp";
+import payStall from "@/assets/illustrations/pay-stall.webp";
+import bagCheckedIn from "@/assets/illustrations/bag-checked-in.webp";
+import customerCheckingPhone from "@/assets/illustrations/customer-checking-phone.webp";
+import deliveryCode from "@/assets/illustrations/delivery-code.webp";
+import handshake from "@/assets/illustrations/handshake.webp";
 
 const TRAIL = [
   {
@@ -45,26 +51,26 @@ const TRAIL = [
   },
 ];
 
-const PILLARS = [
+const PILLARS: { title: string; body: string; img: StaticImageData }[] = [
   {
     title: "Transfer pay, not pocket cash",
     body: "Agents pay stalls by bank transfer. No unauthorized cash handling — every spend leaves a trail you can follow.",
-    img: CAT_PRODUCE,
+    img: payStall,
   },
   {
     title: "Checked at a market hub",
     body: "Purchases are photographed, then checked against your list by a shopkeeper at a hub in the market before a rider ever touches them - so you can see what left the market before it reaches your door.",
-    img: TRUST_BASKET,
+    img: bagCheckedIn,
   },
   {
     title: "Deposit or balance first",
     body: "Orders move when payment is clear. Float recycles through the system instead of sitting in someone's pocket.",
-    img: HERO_PERSON,
+    img: customerCheckingPhone,
   },
   {
     title: "Codes at both ends, and you confirm",
     body: "A rider can only collect an order with the right code, and gives it to you at your door with your own. The run isn't done until you confirm. Issues can be raised against the order trail — list, transfers, photos, and the hub's check-in.",
-    img: CAT_PROTEIN,
+    img: deliveryCode,
   },
 ];
 
@@ -121,12 +127,13 @@ export default function TrustAndSafety() {
           </div>
 
           <HeroIn y={36} delay={0.15} className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <ClipReveal delay={0.3} className="overflow-hidden rounded-[2rem] shadow-[0_24px_50px_rgba(33,26,20,0.14)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={TRUST_BASKET}
-                alt="Market basket ready for delivery"
-                className="aspect-[4/5] w-full object-cover sm:aspect-square"
+            <ClipReveal delay={0.3}>
+              <Image
+                src={trustVideoCheck}
+                alt="A Qyka agent holding a tomato up to her phone's camera so the customer can see it"
+                priority
+                sizes="(min-width: 1024px) 40rem, 90vw"
+                className="h-auto w-full"
               />
             </ClipReveal>
           </HeroIn>
@@ -185,11 +192,9 @@ export default function TrustAndSafety() {
               <div key={item.title} className="grid items-center gap-8 lg:grid-cols-2 lg:gap-14">
                 <Reveal y={40} scale={0.96} className={flip ? "lg:order-2" : ""}>
                   <div className="transition hover:-translate-y-1">
-                    <div className="relative overflow-hidden rounded-[1.75rem] shadow-[0_1px_2px_rgba(33,26,20,0.06)]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={item.img} alt="" className="aspect-[16/11] w-full object-cover" />
-                      <div className="absolute bottom-0 left-0 right-0 h-1/3 bg-gradient-to-t from-ink/40 to-transparent" />
-                      <span className="absolute bottom-4 left-5 font-display text-5xl font-extrabold text-white/30">
+                    <div className="relative overflow-hidden rounded-[1.75rem] bg-canvas-deep/70 p-6 ring-1 ring-line">
+                      <Image src={item.img} alt="" sizes="(min-width: 1024px) 36rem, 90vw" className="aspect-[16/11] h-auto w-full object-contain" />
+                      <span className="absolute bottom-4 left-5 font-display text-5xl font-extrabold text-ink/15">
                         0{i + 1}
                       </span>
                     </div>
@@ -298,11 +303,11 @@ export default function TrustAndSafety() {
               </a>
             </div>
           </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={TRUST_BASKET}
-            alt="Market basket packed for delivery"
-            className="mx-auto aspect-[4/3] w-full max-w-md rounded-[1.25rem] object-cover lg:max-w-none"
+          <Image
+            src={handshake}
+            alt=""
+            sizes="(min-width: 1024px) 32rem, 90vw"
+            className="mx-auto h-auto w-full max-w-md object-contain lg:max-w-none"
           />
         </Reveal>
       </section>

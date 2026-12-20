@@ -213,7 +213,7 @@ export const toUser = (u: ServerUser): User => ({
   has_customer_side: u.has_customer_side,
 });
 
-export type Pricing = { service_fee_percent: string; delivery_fee: string; deposit_percent: string; add_item_fee: string };
+export type Pricing = { service_fee_percent: string; delivery_fee: string; deposit_percent: string; add_item_fee: string; emtl_per_transfer?: string; emtl_threshold?: string };
 export type ServerMarket = Market & { is_active: boolean; status: string };
 /** One line of a market's price guide: what an everyday item usually costs there (kept by Qyka staff and the hub). */
 export type PriceLine = {

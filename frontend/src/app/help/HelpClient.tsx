@@ -38,7 +38,7 @@ const groupId = (name: string) => "topic-" + name.toLowerCase().replace(/[^a-z0-
 type Topic = { title: string; body: string; groups: string[]; art: StaticImageData; tint: string; more?: { label: string; href: string } };
 const TOPICS: Topic[] = [
   { title: "Orders & tracking", body: "Sending your list, what each step means, and where your order is.", groups: ["Ordering", "Delivery"], art: routeArt, tint: "#FBE7D5" },
-  { title: "Payments & deposits", body: "Your deposit, the final bill, fees and refunds.", groups: ["Payment"], art: walletArt, tint: "#F6EBD0" },
+  { title: "Payments & refunds", body: "Paying upfront, the final bill, fees and your change.", groups: ["Payment"], art: walletArt, tint: "#F6EBD0" },
   { title: "Become an agent", body: "What you need, how runs work and how you're paid.", groups: ["For agents"], art: agentArt, tint: "#FBE7D5", more: { label: "The agent page", href: "/for-agents" } },
   { title: "Become a rider", body: "Claiming deliveries, pickup codes and how riders are paid.", groups: ["For riders"], art: riderArt, tint: "#E4ECDC", more: { label: "The rider page", href: "/for-riders" } },
   { title: "Trust & safety", body: "How agents are vetted and every naira is accounted for.", groups: ["Safety"], art: trustArt, tint: "#E4ECDC", more: { label: "Trust & safety", href: "/trust-and-safety" } },

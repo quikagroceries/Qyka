@@ -78,7 +78,8 @@ async def test_full_delivery_and_payout(client, db_session_factory, monkeypatch)
         "market_id": str(market_id), "listed_items_total": "2000.00",
         "items": [{"description": "500 naira pepper"}, {"description": "1000 naira rice"}]})
     oid = r.json()["id"]
-    await pay_deposit(client, admin_h, oid)
+    # Paid N1,000 short of the bill, so the balance is paid by bank below.
+    await pay_deposit(client, admin_h, oid, short_by="1000", db=db_session_factory)
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]

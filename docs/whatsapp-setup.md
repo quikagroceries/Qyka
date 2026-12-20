@@ -1,5 +1,17 @@
 # WhatsApp order updates: setting up Meta
 
+> **If you're an AI assistant helping with this:** the code is already built and deployed. Only the Meta and Render
+> setup below is left. Work through steps 1 to 6 in order with the person, in their own browser sessions.
+> - **Never ask for, repeat or write down** the access token, app secret or verify token in chat or in any file. The
+>   person pastes each one straight from Meta into Render's environment settings.
+> - **Don't change** the template name (`qyka_order_update`), its language (`en`) or its body text. The server sends
+>   exactly those, and a mismatch means Meta rejects every message.
+> - Step 1's business verification and step 2's template approval can take hours or days. Carry on with steps 3 to 5
+>   while you wait.
+> - **When done, report:** whether the template shows "Approved", whether the webhook verified and "messages" is
+>   subscribed, which four Render settings were added (names only, never the values), and whether the step 6 test
+>   message arrived.
+
 Qyka sends customers' order updates on WhatsApp through Meta's **WhatsApp Cloud API**. Until the settings below are
 filled in on Render, nothing is sent on WhatsApp and SMS works as before.
 

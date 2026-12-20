@@ -31,6 +31,9 @@ function receiverOf(job: RiderJob): { name: string; phone: string | null } {
 }
 
 const customerArt = require('../../../../assets/illustrations/step-doorstep-handoff.webp');
+const waitingArt = require('../../../../assets/illustrations/rider-waiting.webp');
+const pickupArt = require('../../../../assets/illustrations/hub-pickup.webp');
+const codeArt = require('../../../../assets/illustrations/delivery-code.webp');
 
 // Google Maps' directions link: it opens with the route from where the rider is already planned (one tap to Start).
 const mapsUrl = (j: RiderJob) =>
@@ -69,6 +72,7 @@ function Pickup({ job, photos, onPhotos }: { job: RiderJob; photos: ProofPhoto[]
   return (
     <>
       <View className="items-center gap-1 rounded-3xl bg-brand-orange/20 px-5 py-5">
+        <Image source={pickupArt} resizeMode="contain" className="mb-1 h-32 w-full" />
         <Text className="text-sm font-semibold text-ink/70">Show this code to the shopkeeper</Text>
         <Text className="text-[56px] font-extrabold leading-[64px] tracking-[10px] text-ink">{job.pickup_code}</Text>
         <Text className="text-center text-xs leading-4 text-ink/70">They enter it to hand you the order. Don&apos;t share it with anyone else.</Text>
@@ -156,6 +160,7 @@ function Deliver({
         <GoodsPhotos photos={photos} onChange={onPhotos} place={dropoff} max={3} error={tried && photos.length === 0 ? 'Add a photo at the door to confirm.' : undefined} hint="Take a photo of the order at the customer's door as you hand it over. It shows it was delivered, and when and where." />
       </View>
       <View className="items-stretch gap-3 rounded-3xl border-2 border-brand-orange/60 bg-surface p-5 ios:shadow-sm">
+        <Image source={codeArt} resizeMode="contain" className="h-28 w-full" />
         <View className="gap-0.5">
           <Text className="text-center text-lg font-extrabold tracking-tight text-ink">Customer&apos;s code</Text>
           <Text className="text-center text-sm leading-5 text-muted">Ask for the 4-digit code on their phone before you hand anything over.</Text>
@@ -277,7 +282,7 @@ export default function Jobs() {
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>
               <Float>
-                <Image source={riderArt} resizeMode="contain" style={{ width: 190, height: 140 }} />
+                <Image source={waitingArt} resizeMode="contain" style={{ width: 210, height: 160 }} />
               </Float>
             </Animated.View>
             <Animated.View entering={FadeInDown.delay(100).duration(500)} className="items-center gap-2">

@@ -86,7 +86,6 @@ async def pricing(db: AsyncSession) -> fees.PricingConfig:
         included_minutes=int(v["agent_included_minutes"]),
         per_minute=Decimal(v["agent_per_minute"]),
         delivery_fee=Decimal(v["delivery_fee"]),
-        deposit_rate=Decimal(v["deposit_percent"]) / 100,
         add_item_fee=Decimal(v["add_item_fee"]),
         emtl_per_transfer=Decimal(v["emtl_per_transfer"]),
         emtl_threshold=Decimal(v["emtl_threshold"]),

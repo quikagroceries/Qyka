@@ -12,7 +12,7 @@ const ART = {
   proposed: require('../../../assets/illustrations/shopper-agent.webp'),
   shopping: require('../../../assets/illustrations/agent-customer-conversation.webp'),
   moving: require('../../../assets/illustrations/dispatch-rider.webp'),
-  done: require('../../../assets/illustrations/final-door-handoff.webp'),
+  done: require('../../../assets/illustrations/order-delivered.webp'),
 };
 
 /** Which illustration and tint an order gets, by how far along it is. */

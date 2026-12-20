@@ -29,7 +29,7 @@ type Tone = 'ready' | 'progress' | 'drop' | 'attention' | 'waiting';
 const LOOK: Record<Tone, { art: ImageSourcePropType; tint: string; cta?: string }> = {
   ready: { art: require('../../../../../assets/illustrations/shopper-agent.webp'), tint: 'bg-brand-orange/15', cta: 'Start shopping' },
   progress: { art: require('../../../../../assets/illustrations/step-produce-check.webp'), tint: 'bg-brand-orange/15', cta: 'Keep shopping' },
-  drop: { art: require('../../../../../assets/illustrations/map-pin-storefront.webp'), tint: 'bg-brand-orange/15', cta: 'Take to the hub' },
+  drop: { art: require('../../../../../assets/illustrations/hub-dropoff.webp'), tint: 'bg-brand-orange/15', cta: 'Take to the hub' },
   attention: { art: require('../../../../../assets/illustrations/market-stall-produce.webp'), tint: 'bg-red-50' },
   waiting: { art: require('../../../../../assets/illustrations/wallet.webp'), tint: 'bg-sunken' },
 };
@@ -63,7 +63,7 @@ function TaskCard({ order, market, tone, index, onOpen }: { order: AgentOrder; m
         </View>
         {tone === 'attention' ? (
           <View className="rounded-2xl bg-red-50 px-3 py-2.5">
-            <Text className="text-sm font-semibold text-red-700">Balance wasn&apos;t paid. Please return these goods to the market or vendor.</Text>
+            <Text className="text-sm font-semibold text-red-700">The difference wasn&apos;t paid. Please return these goods to the market or vendor.</Text>
           </View>
         ) : look.cta ? (
           <Text className="text-sm font-bold text-brand-orange-dark">{look.cta} ›</Text>
@@ -137,7 +137,7 @@ export default function AgentHome() {
           <View className="items-center gap-2">
             <Animated.View entering={FadeInDown.duration(500)}>
               <Float>
-                <Image source={require('../../../../../assets/illustrations/shopping-cart.webp')} resizeMode="contain" style={{ width: 190, height: 140 }} />
+                <Image source={require('../../../../../assets/illustrations/agent-waiting.webp')} resizeMode="contain" style={{ width: 200, height: 160 }} />
               </Float>
             </Animated.View>
             <Animated.View entering={FadeInDown.delay(100).duration(500)} className="items-center gap-2">
@@ -155,7 +155,7 @@ export default function AgentHome() {
             <StatTiles
               delay={80}
               items={[
-                { value: drop.length, label: 'To hub', art: require('../../../../../assets/illustrations/map-pin-storefront.webp'), tint: 'bg-brand-orange/15', hot: drop.length > 0 },
+                { value: drop.length, label: 'To hub', art: require('../../../../../assets/illustrations/hub-dropoff.webp'), tint: 'bg-brand-orange/15', hot: drop.length > 0 },
                 { value: ready.length, label: 'Ready', art: require('../../../../../assets/illustrations/shopper-agent.webp'), tint: 'bg-brand-orange/15', hot: ready.length > 0 },
                 { value: going.length, label: 'Shopping', art: require('../../../../../assets/illustrations/shopping-cart.webp'), tint: 'bg-brand-green/15', hot: going.length > 0 },
               ]}
@@ -191,11 +191,11 @@ export default function AgentHome() {
           </View>
         ) : null}
 
-        {section('Needs attention', "The customer didn't pay the balance in time. The deposit is forfeited. Return the goods you already bought.", attention, 'attention')}
+        {section('Needs attention', "The customer didn't pay the difference in time. Return the goods you already bought.", attention, 'attention')}
         {section('Take to the hub', 'Paid and bought. Drop these at the hub in the market.', drop, 'drop')}
         {section('Ready to shop', 'Start shopping now.', ready, 'ready')}
         {section('In progress', "You're actively shopping these.", going, 'progress')}
-        {section('Waiting for the customer', "You've finished shopping. They're paying the balance.", waiting, 'waiting')}
+        {section('Waiting for the customer', "You've finished shopping. They're paying the difference.", waiting, 'waiting')}
       </ScrollView>
     </SafeAreaView>
   );

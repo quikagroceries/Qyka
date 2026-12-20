@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
 
 import { useTabBarClearance } from '@/components/FloatingTabBar';
+import { Image } from '@/components/Image';
 import PageHeader from '@/components/PageHeader';
 import { Text } from '@/components/Text';
 import { Button, SafeAreaView } from '@/components/ui';
@@ -105,7 +106,10 @@ export default function HubHistory() {
         ) : orders === null ? (
           <Text className="text-center text-muted">Loading…</Text>
         ) : orders.length === 0 ? (
-          <Text className="text-center text-base text-muted">Nothing yet. Orders show here once they leave with a rider.</Text>
+          <View className="items-center gap-2">
+            <Image source={require('../../../../../assets/illustrations/empty-history.webp')} resizeMode="contain" style={{ width: 210, height: 160 }} />
+            <Text className="text-center text-base text-muted">Nothing yet. Orders show here once they leave with a rider.</Text>
+          </View>
         ) : (
           groups.map((g) => (
             <View key={g.day} className="gap-2">

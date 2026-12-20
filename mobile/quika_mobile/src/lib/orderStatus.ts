@@ -24,7 +24,7 @@ export function summarize(o: AgentOrder, marketName?: string | null): string {
       const bought = o.items.filter((it) => it.confirmed_price != null).length;
       return `Agent is shopping${at}: ${bought} of ${o.items.length} bought`;
     }
-    case 'awaiting_payment': return 'Shopping done: pay the balance';
+    case 'awaiting_payment': return 'Shopping done: pay the difference';
     case 'paid': return 'Paid: your agent is taking it to the hub';
     case 'dropped_at_hub': return 'At the market hub: waiting for check-in';
     case 'received_by_hub': return 'Checked in at the hub';

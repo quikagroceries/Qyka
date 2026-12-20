@@ -159,7 +159,10 @@ export default function HubStalls() {
           all === null ? (
             <Text className="text-center text-muted">Loading…</Text>
           ) : all.length === 0 ? (
-            <Text className="text-center text-base text-muted">No stalls registered in your market yet.</Text>
+            <View className="items-center gap-2">
+              <Image source={require('../../../../../assets/illustrations/empty-stalls.webp')} resizeMode="contain" style={{ width: 210, height: 160 }} />
+              <Text className="text-center text-base text-muted">No stalls registered in your market yet.</Text>
+            </View>
           ) : (
             <View className="overflow-hidden rounded-3xl border border-line bg-surface ios:shadow-sm">
               {all.map((s, i) => (

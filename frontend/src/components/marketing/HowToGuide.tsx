@@ -57,7 +57,7 @@ export const SEND_LIST_GUIDE: Guide = {
     },
     {
       title: "Check the estimate and place it",
-      body: "You see the total before anything is charged. A 30% deposit starts the shopping.",
+      body: "You see the total before anything is charged. You pay the estimate to start, and whatever isn't spent comes back to your wallet.",
       at: 20.1,
       shot: estimateShot,
     },
@@ -196,7 +196,7 @@ export default function HowToGuide({ guide = SEND_LIST_GUIDE }: { guide?: Guide 
 /** Guides still to be recorded, listed in the library as coming soon. */
 export const UPCOMING: { title: string }[] = [
   { title: "Approve a swap from your agent" },
-  { title: "Pay your balance" },
+  { title: "See your final bill and change" },
   { title: "Give the rider your PIN" },
   { title: "Report a problem with an order" },
 ];

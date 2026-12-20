@@ -51,7 +51,9 @@ const HEADLINE: Record<string, [string, string]> = {
 const art = {
   shopping: require('../../../../../assets/illustrations/agent-customer-conversation.webp'),
   moving: require('../../../../../assets/illustrations/dispatch-rider.webp'),
-  done: require('../../../../../assets/illustrations/final-door-handoff.webp'),
+  done: require('../../../../../assets/illustrations/order-delivered.webp'),
+  // Sent to someone else ("Deliver to someone else"): the receiver at her door instead of the customer.
+  doneForSomeone: require('../../../../../assets/illustrations/deliver-to-someone.webp'),
   default: require('../../../../../assets/illustrations/shopper-agent.webp'),
 };
 
@@ -62,7 +64,7 @@ type Row = { key: string; label: string; ts: (o: AgentOrder) => string | null };
 const ROWS: Row[] = [
   { key: 'placed', label: 'Order placed', ts: (o) => o.created_at },
   { key: 'agent', label: 'Agent assigned & accepted', ts: (o) => o.agent_assigned_at },
-  { key: 'paid', label: 'Balance paid', ts: (o) => o.paid_at },
+  { key: 'paid', label: 'Final bill settled', ts: (o) => o.paid_at },
   { key: 'at_hub', label: 'Dropped at the market hub', ts: (o) => o.dropped_at_hub_at },
   { key: 'checked_in', label: 'Checked in at the hub', ts: (o) => o.hub_received_at },
   { key: 'ready', label: 'Ready for a rider', ts: (o) => o.packed_at },
@@ -73,7 +75,7 @@ const ROWS: Row[] = [
 const LEGACY_ROWS: Row[] = [
   { key: 'placed', label: 'Order placed', ts: (o) => o.created_at },
   { key: 'agent', label: 'Agent assigned & accepted', ts: (o) => o.agent_assigned_at },
-  { key: 'paid', label: 'Balance paid', ts: (o) => o.paid_at },
+  { key: 'paid', label: 'Final bill settled', ts: (o) => o.paid_at },
   { key: 'packed', label: 'Packed', ts: (o) => o.packed_at },
   { key: 'out', label: 'Out for delivery', ts: (o) => o.dispatched_at },
   { key: 'delivered', label: 'Delivered', ts: (o) => o.delivered_at },
@@ -293,7 +295,7 @@ export default function CustomerOrderScreen() {
   const canChat = CHAT.has(order.status);
   const riderSaysDelivered = order.status === 'out_for_delivery' && !!order.rider_delivered_at;
   const purchaseFor = (it: OrderItem) => purchases.find((p) => p.id === it.vendor_transfer_id);
-  const image = order.status === 'delivered' || order.status === 'closed' ? art.done : ON_THE_MOVE.has(order.status) ? art.moving : showFeed ? art.shopping : art.default;
+  const image = order.status === 'delivered' || order.status === 'closed' ? (order.recipient_name ? art.doneForSomeone : art.done) : ON_THE_MOVE.has(order.status) ? art.moving : showFeed ? art.shopping : art.default;
   const fees = Number(order.combined_fee) + Number(order.emtl_total) + Number(order.transfer_fees_total);
   // Pays from the wallet, then reloads the order (the server answers a payment with just a receipt) and the balance.
   const payFromWallet = (pay: () => Promise<unknown>) => async () => {
@@ -450,13 +452,11 @@ export default function CustomerOrderScreen() {
 
             {needsDeposit ? (
               <View className="gap-3 rounded-3xl bg-brand-orange/[0.12] p-5">
-                <Text className="text-xs font-bold uppercase tracking-wide text-brand-orange-dark">Deposit required</Text>
+                <Text className="text-xs font-bold uppercase tracking-wide text-brand-orange-dark">Pay for your order</Text>
                 <Text className="text-sm text-ink/80">
-                  {Number(order.goods_estimate) > 0 && Number(order.deposit_amount) / Number(order.goods_estimate) >= 0.99
-                    ? "Full payment upfront (a previous order wasn't paid) "
-                    : 'A deposit upfront '}
-                  {order.status === 'proposed' ? 'before you can see and accept your shopping agent.' : 'before shopping can start.'}
+                  {order.status === 'proposed' ? 'Pay the estimate before you can see and accept your shopping agent.' : 'Pay the estimate before shopping can start.'}
                 </Text>
+                <Text className="text-sm text-ink/80">Your agent pays the stalls from it. Whatever isn&apos;t spent goes back to your wallet when shopping is done.</Text>
                 <PaymentChooser amountDue={Number(order.deposit_amount)} walletBalance={wallet} onPayWallet={payFromWallet(() => api.payDeposit(order.id))} onTopUp={topUp} />
               </View>
             ) : null}
@@ -474,7 +474,7 @@ export default function CustomerOrderScreen() {
                   <>
                     <Text className="text-lg font-bold text-ink">No agent is free right now</Text>
                     <Text className="text-sm text-muted">
-                      {`Every agent at this market is busy. We can tell you the moment one is free, or you can cancel${depositPaid ? ' and your deposit goes back to your wallet' : ''}.`}
+                      {`Every agent at this market is busy. We can tell you the moment one is free, or you can cancel${depositPaid ? ' and your money goes back to your wallet' : ''}.`}
                     </Text>
                     <Button label="Tell me when an agent is free" disabled={busy} onPress={() => act(() => api.waitForAgent(order.id))} />
                   </>
@@ -543,8 +543,8 @@ export default function CustomerOrderScreen() {
                   <SectionHeader title="Order estimate" />
                   <View className="flex-row justify-between"><Text className="text-muted">Goods estimate</Text><Text className="font-semibold text-muted">{naira(order.goods_estimate)}</Text></View>
                   <View className="flex-row justify-between"><Text className="text-muted">Delivery quote</Text><Text className="font-semibold text-muted">{naira(order.delivery_quote ?? 0)}</Text></View>
-                  {depositPaid ? <View className="flex-row justify-between"><Text className="text-muted">Deposit</Text><Text className="font-semibold text-muted">{naira(order.deposit_amount)} (paid)</Text></View> : null}
-                  <Text className="text-xs text-faint">Final fees and total are set once shopping is finished.</Text>
+                  {depositPaid ? <View className="flex-row justify-between"><Text className="text-muted">Paid upfront</Text><Text className="font-semibold text-muted">{naira(order.deposit_amount)}</Text></View> : null}
+                  <Text className="text-xs text-faint">The final bill is set once shopping is finished. Whatever isn&apos;t spent goes back to your wallet.</Text>
                 </Card>
               </>
             ) : null}
@@ -570,10 +570,11 @@ export default function CustomerOrderScreen() {
 
             {order.status === 'awaiting_payment' ? (
               <Card>
-                <SectionHeader title="Pay balance" />
+                <SectionHeader title="Pay the difference" />
+                <Text className="text-sm leading-5 text-muted">Your final bill came in above what you paid upfront, after a price rise you approved or an item you added.</Text>
                 {order.payment_window_expires_at ? (
                   <Text className="text-sm leading-5 text-muted">
-                    Pay by <Text className="font-bold text-ink">{new Date(order.payment_window_expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Text>, or the order is cancelled and your deposit is lost.
+                    Pay by <Text className="font-bold text-ink">{new Date(order.payment_window_expires_at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</Text>, or the order is cancelled.
                   </Text>
                 ) : null}
                 <PaymentChooser amountDue={amountDue} walletBalance={wallet} onPayWallet={payFromWallet(() => api.payBalance(order.id))} onTopUp={topUp} />
@@ -586,8 +587,9 @@ export default function CustomerOrderScreen() {
                 <View className="flex-row justify-between"><Text className="text-muted">Items</Text><Text className="font-semibold text-ink">{naira(order.items_total)}</Text></View>
                 <View className="flex-row justify-between"><Text className="text-muted">Service &amp; fees</Text><Text className="font-semibold text-ink">{naira(fees)}</Text></View>
                 <View className="flex-row justify-between"><Text className="text-muted">Delivery</Text><Text className="font-semibold text-ink">{naira(order.delivery_fee)}</Text></View>
-                {depositPaid ? <View className="flex-row justify-between"><Text className="text-muted">Deposit paid</Text><Text className="font-semibold text-ink">-{naira(order.deposit_amount)}</Text></View> : null}
+                {depositPaid && !paidOrLater ? <View className="flex-row justify-between"><Text className="text-muted">Paid upfront</Text><Text className="font-semibold text-ink">-{naira(order.deposit_amount)}</Text></View> : null}
                 <View className="flex-row justify-between border-t border-line pt-2"><Text className="font-bold text-ink">{paidOrLater ? 'Total' : 'Amount due'}</Text><Text className="font-bold text-ink">{naira(paidOrLater ? order.grand_total : amountDue)}</Text></View>
+                {paidOrLater && depositPaid ? <Text className="text-xs text-faint">Paid upfront. Anything not spent went back to your wallet.</Text> : null}
               </Card>
             ) : null}
 

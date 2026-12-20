@@ -14,22 +14,19 @@ import WavyDivider from "@/components/ui/WavyDivider";
 import { HeroIn, Reveal, Stagger, StaggerItem } from "@/components/marketing/motion";
 import NotifyMarketForm from "@/components/marketing/NotifyMarketForm";
 
-import marketCartVendor from "@/assets/illustrations/market-cart-vendor.webp";
-import marketStallProduce from "@/assets/illustrations/market-stall-produce.webp";
-import vendorStallFish from "@/assets/illustrations/vendor-stall-fish.webp";
-import squiggle1 from "@/assets/illustrations/decorative-squiggle-1.webp";
-import badgeFreshGuarantee from "@/assets/illustrations/badge-fresh-guarantee.webp";
-import badgeRealTimeUpdates from "@/assets/illustrations/badge-real-time-updates.webp";
-import produceCrate from "@/assets/illustrations/produce-crate.webp";
+import marketOpen from "@/assets/illustrations/market-open.webp";
+import marketSupermarket from "@/assets/illustrations/market-supermarket.webp";
+import agentTomatoApprove from "@/assets/illustrations/landing/agent-tomato-approve.webp";
+import agentCustomerConversation from "@/assets/illustrations/agent-customer-conversation.webp";
+import orderHandoff from "@/assets/illustrations/order-handoff-vendor-customer.webp";
 
 // Same "pick an illustration for this market" idea as MarketArt.tsx on the
 // shop side, simplified to the categories already on the directory entry -
 // a fish market gets the fish-stall art, otherwise produce or the general
 // cart vendor, rather than every market page reusing one single image.
+// Open-air markets get the row of stalls; supermarkets get Ada with a trolley.
 function heroIllustrationFor(market: Market) {
-  if (market.categories.includes("fish")) return vendorStallFish;
-  if (market.categories.includes("produce")) return marketStallProduce;
-  return marketCartVendor;
+  return market.venue_type === "supermarket" ? marketSupermarket : marketOpen;
 }
 
 const PRICE_GROUPS: [string, string][] = [
@@ -122,16 +119,10 @@ export default async function MarketPage({ params }: PageProps) {
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 overflow-hidden">
             <div className="pointer-events-none absolute -right-16 -top-16 h-80 w-80 rounded-full bg-brand-orange/15 blur-3xl" aria-hidden />
             <Image
-              src={squiggle1}
-              alt=""
-              aria-hidden
-              className="pointer-events-none absolute right-[8%] top-4 hidden w-14 rotate-[8deg] opacity-[0.3] lg:block"
-            />
-            <Image
               src={heroIllustrationFor(market)}
               alt=""
               aria-hidden
-              className="pointer-events-none absolute -right-4 bottom-0 hidden w-40 lg:block xl:w-48"
+              className="pointer-events-none absolute -right-6 bottom-0 hidden w-72 lg:block xl:w-80"
             />
             <div className="flex flex-col lg:flex-row gap-12 items-start">
               <div className="w-full lg:w-1/2 rounded-[2rem] overflow-hidden aspect-[4/3] relative shadow-sm border border-line bg-canvas-deep">
@@ -252,15 +243,13 @@ export default async function MarketPage({ params }: PageProps) {
         >
           <Stagger className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-12">
             {[
-              { title: "Careful Selection", desc: "Agents check for freshness and quality just like you would, picking the best produce.", art: badgeFreshGuarantee },
-              { title: "Real-time Chat", desc: "If an item is out of stock, they message you directly in the app to find a replacement.", art: badgeRealTimeUpdates },
-              { title: "Safe Packaging", desc: "Items are packed carefully so nothing gets crushed or spoiled on the way to your door.", art: produceCrate },
+              { title: "Careful Selection", desc: "Agents check for freshness and quality just like you would, picking the best produce.", art: agentTomatoApprove },
+              { title: "Real-time Chat", desc: "If an item is out of stock, they message you directly in the app to find a replacement.", art: agentCustomerConversation },
+              { title: "Safe Packaging", desc: "Items are packed carefully so nothing gets crushed or spoiled on the way to your door.", art: orderHandoff },
             ].map((step, i) => (
               <StaggerItem key={i}>
                 <MarketingCard className="h-full">
-                  <div className="w-14 h-14 rounded-2xl bg-surface ring-1 ring-line flex items-center justify-center mb-4">
-                    <Image src={step.art} alt="" aria-hidden className="h-9 w-9 object-contain" />
-                  </div>
+                  <Image src={step.art} alt="" aria-hidden className="mb-4 h-36 w-full object-contain" />
                   <h3 className="font-display font-bold text-xl mb-2">{step.title}</h3>
                   <p className="text-muted">{step.desc}</p>
                 </MarketingCard>

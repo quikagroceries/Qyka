@@ -16,10 +16,10 @@ import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } fro
 import { formatHour, skyAt, smoothstep } from "@/lib/skyTime";
 import { HERO_STREET_SKY } from "@/lib/cdnImages";
 
-import cloudRound from "@/assets/illustrations/sky-cloud-round.webp";
-import cloudFlat from "@/assets/illustrations/sky-cloud-flat.webp";
-import cloudSmall from "@/assets/illustrations/sky-cloud-small.webp";
-import cloudPuffy from "@/assets/illustrations/sky-cloud-puffy.webp";
+import cloudRound from "@/assets/illustrations/landing/hero/cloud-1.webp";
+import cloudFlat from "@/assets/illustrations/landing/hero/cloud-3.webp";
+import cloudSmall from "@/assets/illustrations/landing/hero/cloud-4.webp";
+import cloudPuffy from "@/assets/illustrations/landing/hero/cloud-2.webp";
 
 // x/y are % of the street scene; w is in cqw (% of the scene's width).
 // Clouds drift across the whole width, behind the street and behind the hero

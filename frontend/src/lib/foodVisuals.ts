@@ -29,6 +29,27 @@ import roastChicken from "@/assets/illustrations/roast-chicken.webp";
 import tomatoesImg from "@/assets/illustrations/tomatoes.webp";
 import wholeFish from "@/assets/illustrations/whole-fish.webp";
 import yamImg from "@/assets/illustrations/yam.webp";
+import tatasheImg from "@/assets/illustrations/tatashe.webp";
+import stockfishImg from "@/assets/illustrations/stockfish.webp";
+import seasoningImg from "@/assets/illustrations/seasoning-cubes.webp";
+import palmOilImg from "@/assets/illustrations/palm-oil.webp";
+import groundnutOilImg from "@/assets/illustrations/groundnut-oil.webp";
+import watermelonImg from "@/assets/illustrations/watermelon.webp";
+import egusiImg from "@/assets/illustrations/egusi.webp";
+import ogbonoImg from "@/assets/illustrations/ogbono.webp";
+import uguImg from "@/assets/illustrations/ugu.webp";
+import kpomoImg from "@/assets/illustrations/kpomo.webp";
+import chickenRawImg from "@/assets/illustrations/chicken.webp";
+import beefImg from "@/assets/illustrations/beef.webp";
+import cabbageImg from "@/assets/illustrations/cabbage.webp";
+import cucumberImg from "@/assets/illustrations/cucumber.webp";
+import potatoesImg from "@/assets/illustrations/irish-potatoes.webp";
+import gingerImg from "@/assets/illustrations/ginger.webp";
+import orangesImg from "@/assets/illustrations/oranges.webp";
+import sugarImg from "@/assets/illustrations/sugar.webp";
+import saltImg from "@/assets/illustrations/salt.webp";
+import noodlesImg from "@/assets/illustrations/noodles.webp";
+import semovitaImg from "@/assets/illustrations/semovita.webp";
 import groceryBasket from "@/assets/illustrations/grocery-basket.webp";
 import netBag from "@/assets/illustrations/net-bag.webp";
 
@@ -38,6 +59,29 @@ const KEYWORD_MAP: Array<{ regex: RegExp; image: StaticImageData }> = [
   // through to a lookalike (rice bag for beans/garri, whole fish for
   // crayfish, broccoli for okra) or the plain basket fallback (tomatoes,
   // pepper, yam, eggs had no image at all before).
+  // Nigerian staples drawn in the hero style (Dec 2026): ahead of everything, so tatashe is not "pepper",
+  // stockfish is not "fish", vegetable oil is not "vegetable" and egusi ("melon") gets its own picture.
+  { regex: /tatashe|bell\s*pepper/i, image: tatasheImg },
+  { regex: /stock\s*fish|okporoko|panla/i, image: stockfishImg },
+  { regex: /seasoning|maggi|knorr|onga|\bcubes?\b/i, image: seasoningImg },
+  { regex: /palm\s*oil|red\s*oil/i, image: palmOilImg },
+  { regex: /groundnut\s*oil|vegetable\s*oil|cooking\s*oil|kings\s*oil|power\s*oil|\boil\b/i, image: groundnutOilImg },
+  { regex: /water\s*melon/i, image: watermelonImg },
+  { regex: /egusi|melon/i, image: egusiImg },
+  { regex: /ogbono/i, image: ogbonoImg },
+  { regex: /\bugu\b|pumpkin\s*lea|spinach|\befo\b|waterleaf|bitter\s*lea|greens/i, image: uguImg },
+  { regex: /kpomo|ponmo|cow\s*skin/i, image: kpomoImg },
+  { regex: /chicken|turkey|poultry/i, image: chickenRawImg },
+  { regex: /beef|goat|meat|suya|\bram\b|offal|shaki/i, image: beefImg },
+  { regex: /cabbage|lettuce/i, image: cabbageImg },
+  { regex: /cucumber/i, image: cucumberImg },
+  { regex: /irish|potato/i, image: potatoesImg },
+  { regex: /ginger/i, image: gingerImg },
+  { regex: /orange|tangerine/i, image: orangesImg },
+  { regex: /sugar/i, image: sugarImg },
+  { regex: /\bsalt\b/i, image: saltImg },
+  { regex: /noodle|indomie/i, image: noodlesImg },
+  { regex: /semovita|semolina|\bsemo\b|poundo/i, image: semovitaImg },
   { regex: /tomato/i, image: tomatoesImg },
   { regex: /pepper/i, image: pepperImg },
   { regex: /\byam\b/i, image: yamImg },

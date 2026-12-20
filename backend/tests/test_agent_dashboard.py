@@ -161,7 +161,8 @@ async def test_agent_earnings_reflect_paid_orders_with_correct_share(client, db_
         "items": [{"description": "pepper", "listed_price": "500.00"}],
     })
     oid = r.json()["id"]
-    await pay_deposit(client, cust_h, oid)
+    # Paid N1,000 short of the bill, so a balance is owed after shopping.
+    await pay_deposit(client, cust_h, oid, short_by="1000", db=db_session_factory)
     assert r.json()["proposed_agent_id"] == str(agent_id)
     r = await client.post(f"/orders/{oid}/accept-agent", headers=cust_h)
     assert r.status_code == 200, r.text
@@ -253,7 +254,8 @@ async def test_availability_toggle_and_guard(client, db_session_factory):
         "items": [{"description": "pepper"}],
     })
     oid = r.json()["id"]
-    await pay_deposit(client, cust_h, oid)
+    # Paid N1,000 short of the bill, so a balance is owed after shopping.
+    await pay_deposit(client, cust_h, oid, short_by="1000", db=db_session_factory)
     r = await client.post(f"/orders/{oid}/accept-agent", headers=cust_h)
     assert r.status_code == 200, r.text
     await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)

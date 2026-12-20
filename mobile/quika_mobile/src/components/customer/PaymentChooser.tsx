@@ -6,7 +6,7 @@ import { Text } from '@/components/Text';
 import { Button } from '@/components/ui';
 import { naira } from '@/lib/format';
 
-// Both payment moments (deposit before shopping, balance after) are paid from the wallet. If it is short, the customer adds money on the
+// Both payment moments (the estimate before shopping, and any difference after) are paid from the wallet. If it is short, the customer adds money on the
 // wallet screen (card, through Paystack); in development builds there is also an instant dev top-up here.
 export default function PaymentChooser({
   amountDue,

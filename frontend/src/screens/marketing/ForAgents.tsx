@@ -2,8 +2,9 @@ import EarnPage, { type EarnConfig } from "@/components/marketing/EarnPage";
 import { AGENT_FAQ } from "@/content/earnFaq";
 import agent from "@/assets/illustrations/landing/hero/agent.webp";
 import trader from "@/assets/illustrations/landing/hero/trader.webp";
-import approve from "@/assets/illustrations/landing/agent-tomato-approve.webp";
-import handoff from "@/assets/illustrations/order-handoff-vendor-customer.webp";
+import hubDropoff from "@/assets/illustrations/hub-dropoff.webp";
+import agentWaiting from "@/assets/illustrations/agent-waiting.webp";
+import payStall from "@/assets/illustrations/pay-stall.webp";
 import earnPayoutMoment from "@/assets/illustrations/earn-payout-moment.webp";
 import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
 
@@ -16,16 +17,16 @@ const CFG: EarnConfig = {
   hero: { character: agent, motion: "stand" },
   perksTitle: "Your hours. Your market. Never your money.",
   perks: [
-    { title: "Your hours", body: "Switch on when you're free. You only see runs for the markets you registered for, and accept the ones you want.", demo: "hours" },
+    { title: "Your hours", body: "Switch on when you're free and new orders from your market come to you. Switch off and none do.", demo: "hours" },
     { title: "Paid per completed run", body: "You earn when your customer confirms their order arrived. Earnings are tracked in the app and paid to your linked account.", demo: "paid" },
     { title: "No cash out of pocket", body: "You shop with transfer float authorised for that run, with a photo for every payment. Never your own money.", demo: "float" },
   ],
   dayTitle: "A run, start to finish.",
   day: [
-    { title: "Accept a run", body: "A customer list lands for your market. You accept only what you can shop well.", art: agent },
+    { title: "Accept a run", body: "A customer list lands for your market. You accept only what you can shop well.", art: agentWaiting },
     { title: "Bargain the stalls", body: "Shop the way you already do: weight, freshness, fair price.", art: trader },
-    { title: "Transfer and prove", body: "Pay vendors by transfer and snap photo proof. No unauthorised cash.", art: approve },
-    { title: "Drop it at the hub", body: "Once the customer has paid, take the haul to the hub in your market. The shopkeeper checks it against the list and a rider takes it from there. You're done.", art: handoff },
+    { title: "Transfer and prove", body: "Pay vendors by transfer and snap photo proof. No unauthorised cash.", art: payStall },
+    { title: "Drop it at the hub", body: "Once the customer has paid, take the haul to the hub in your market. The shopkeeper checks it against the list and a rider takes it from there. You're done.", art: hubDropoff },
   ],
   fit: [
     {

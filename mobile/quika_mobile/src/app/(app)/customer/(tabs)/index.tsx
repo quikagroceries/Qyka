@@ -48,7 +48,7 @@ function TrackList() {
             <View className="items-center gap-2">
               <Animated.View entering={FadeInDown.duration(500)}>
                 <Float>
-                  <Image source={require('../../../../../assets/illustrations/app-tracking-screen.webp')} resizeMode="contain" style={{ width: 190, height: 140 }} />
+                  <Image source={require('../../../../../assets/illustrations/empty-orders.webp')} resizeMode="contain" style={{ width: 220, height: 160 }} />
                 </Float>
               </Animated.View>
               <Animated.View entering={FadeInDown.delay(100).duration(500)} className="items-center gap-2">
@@ -100,7 +100,7 @@ function TrackList() {
 
         {shown.length === 0 ? (
           <EmptyState
-            art={filter === 'active' ? require('../../../../../assets/illustrations/app-tracking-screen.webp') : require('../../../../../assets/illustrations/final-door-handoff.webp')}
+            art={filter === 'active' ? require('../../../../../assets/illustrations/app-tracking-screen.webp') : require('../../../../../assets/illustrations/empty-orders.webp')}
             title={filter === 'active' ? 'No active orders' : 'No past orders yet'}
             body={filter === 'active' ? 'Orders you place show up here.' : 'Delivered and cancelled orders land here.'}
           />
@@ -147,6 +147,7 @@ function TrackList() {
                     accessibilityRole="button"
                     accessibilityLabel={`Order again: ${market || 'this order'}`}
                     className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-brand-orange px-5 active:opacity-80">
+                    <Image source={require('../../../../../assets/illustrations/order-again.webp')} resizeMode="contain" style={{ width: 28, height: 28 }} />
                     <Text className="text-base font-extrabold text-[#1A1A1A]">Order again</Text>
                   </Pressable>
                 ) : null}

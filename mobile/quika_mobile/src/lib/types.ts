@@ -152,7 +152,7 @@ export type AgentOrder = {
   voice_note_seconds?: number | null;
   /** The shopping list as photos of a handwritten list, when the customer took a picture instead of typing it. */
   list_photos?: string[] | null;
-  /** When the balance has to be paid by, or the order is cancelled and the deposit is lost. */
+  /** When a bill that came in above what was paid upfront has to be settled by, or the order is cancelled. */
   payment_window_expires_at?: string | null;
   proposed_agent_id?: string | null;
   /** Set while the customer is waiting to be told an agent is free. */

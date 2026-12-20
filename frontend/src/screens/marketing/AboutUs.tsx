@@ -11,7 +11,9 @@ import { HeroIn, Reveal, Stagger, StaggerItem, ClipReveal } from "@/components/m
 import SplitReveal from "@/components/marketing/SplitReveal";
 import StickyCta from "@/components/marketing/StickyCta";
 import { hashFromHref, scrollToSection } from "@/lib/scrollToSection";
+import Image from "next/image";
 import { CAT_PRODUCE, TRUST_BASKET } from "@/lib/cdnImages";
+import aboutMarketMorning from "@/assets/illustrations/about-market-morning.webp";
 
 const BELIEFS = [
   {
@@ -139,6 +141,13 @@ export default function AboutUs() {
             </ClipReveal>
           </HeroIn>
         </div>
+      </section>
+
+      {/* THE MARKET — a wide morning at Wuse Market: stalls, a porter, Ada walking in, the Qyka hub kiosk. */}
+      <section aria-hidden className="px-4 pb-4 pt-2 sm:px-6">
+        <Reveal y={24} className="mx-auto max-w-6xl">
+          <Image src={aboutMarketMorning} alt="" sizes="(min-width: 1152px) 72rem, 100vw" className="h-auto w-full" />
+        </Reveal>
       </section>
 
       {/* MISSION */}

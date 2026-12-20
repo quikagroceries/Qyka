@@ -1,9 +1,9 @@
 import EarnPage, { type EarnConfig } from "@/components/marketing/EarnPage";
 import { RIDER_FAQ } from "@/content/earnFaq";
 import rider from "@/assets/illustrations/landing/hero/rider.webp";
-import tracking from "@/assets/illustrations/landing/app-tracking-screen.webp";
-import handoff from "@/assets/illustrations/order-handoff-vendor-customer.webp";
-import doorHandoff from "@/assets/illustrations/landing/final-door-handoff.webp";
+import hubPickup from "@/assets/illustrations/hub-pickup.webp";
+import riderWaiting from "@/assets/illustrations/rider-waiting.webp";
+import deliveryCode from "@/assets/illustrations/delivery-code.webp";
 import earnPayoutMoment from "@/assets/illustrations/earn-payout-moment.webp";
 import shopperAgent from "@/assets/illustrations/landing/shopper-agent.webp";
 
@@ -22,10 +22,10 @@ const CFG: EarnConfig = {
   ],
   dayTitle: "A delivery, start to finish.",
   day: [
-    { title: "Claim a delivery", body: "Ready orders from your market appear in the app. Claim one - first to claim gets it, and you take one at a time.", art: tracking },
-    { title: "Collect it at the hub", body: "Go to the market hub and show the shopkeeper your 4-digit code. They check it and hand you the order.", art: handoff },
+    { title: "Claim a delivery", body: "Ready orders from your market appear in the app. Claim one - first to claim gets it, and you take one at a time.", art: riderWaiting },
+    { title: "Collect it at the hub", body: "Go to the market hub and show the shopkeeper your 4-digit code. They check it and hand you the order.", art: hubPickup },
     { title: "Ride it to the door", body: "Bike, keke or car - whatever fits your route. The customer's address and number are in the app.", art: rider },
-    { title: "Get their code, then earn", body: "Ask the customer for their 4-digit code and enter it to confirm the drop-off. When they confirm receipt, your earnings land.", art: doorHandoff },
+    { title: "Get their code, then earn", body: "Ask the customer for their 4-digit code and enter it to confirm the drop-off. When they confirm receipt, your earnings land.", art: deliveryCode },
   ],
   fit: [
     {

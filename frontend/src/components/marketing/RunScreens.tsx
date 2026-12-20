@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
@@ -348,7 +348,46 @@ const SCREENS: Record<Role, ((p: { active: boolean }) => React.ReactElement)[]> 
 };
 
 /** The phone, showing step `step`'s screen for `role`. */
+/*
+ * Real screen recordings from the app, one per step, where we have them (public/videos, made on the simulator with
+ * demo accounts and a local test order). A role listed here plays its clips in the phone instead of the drawn screens.
+ */
+const CLIPS: Partial<Record<Role, string[]>> = {
+  agent: ["/videos/agent-run-1", "/videos/agent-run-2", "/videos/agent-run-3", "/videos/agent-run-4"],
+};
+
+/** One step's recording: plays from the start whenever its step comes on, loops, and rests on its poster when still. */
+function Clip({ src, active }: { src: string; active: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const still = !!useReducedMotion();
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || still) return;
+    if (active) {
+      v.currentTime = 0;
+      void v.play().catch(() => {});
+    } else v.pause();
+  }, [active, still, src]);
+  return (
+    <video ref={ref} className="h-full w-full object-cover" poster={`${src}.webp`} muted playsInline loop preload="metadata" aria-hidden>
+      <source src={`${src}.webm`} type="video/webm" />
+      <source src={`${src}.mp4`} type="video/mp4" />
+    </video>
+  );
+}
+
 export function RunPhone({ role, step, active, className = "" }: { role: Role; step: number; active: boolean; className?: string }) {
+  const clips = CLIPS[role];
+  if (clips) {
+    const src = clips[Math.min(step, clips.length - 1)];
+    return (
+      <div className={"rounded-[2.4rem] border-[8px] border-ink bg-ink shadow-[0_40px_70px_-30px_rgba(33,26,20,0.6)] " + className}>
+        <div className="relative aspect-[1206/2622] overflow-hidden rounded-[1.9rem] bg-canvas">
+          <Clip key={src} src={src} active={active} />
+        </div>
+      </div>
+    );
+  }
   const Screen = SCREENS[role][Math.min(step, SCREENS[role].length - 1)];
   return (
     <div className={"rounded-[2.4rem] border-[8px] border-ink bg-ink shadow-[0_40px_70px_-30px_rgba(33,26,20,0.6)] " + className}>

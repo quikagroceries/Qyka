@@ -66,12 +66,12 @@ async def test_nonpayment_sets_must_prepay(client, db_session_factory, monkeypat
 
     admin_h, agent_h, agent_id, cust_id, market_id = await _setup(client, db_session_factory)
 
-    # small order, no deposit
+    # Paid N2,000 short of the bill, so there's a balance left to go unpaid.
     r = await client.post("/orders", headers=admin_h, json={
         "market_id": str(market_id), "listed_items_total": "2000.00",
         "items": [{"description": "pepper"}]})
     oid = r.json()["id"]
-    await pay_deposit(client, admin_h, oid)
+    await pay_deposit(client, admin_h, oid, short_by="2000", db=db_session_factory)
     r = await client.post(f"/orders/{oid}/accept-agent", headers=admin_h)
     assert r.status_code == 200, r.text
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)

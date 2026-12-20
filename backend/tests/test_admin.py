@@ -245,9 +245,11 @@ async def test_admin_sees_forfeited_deposits_as_losses(client, db_session_factor
         "market_id": str(market_id), "listed_items_total": "78000.00",
         "items": [{"description": "bulk rice bags"}]})
     oid = r.json()["id"]
-    await pay_deposit(client, cust_h, oid)
-    deposit = Decimal(r.json()["deposit_amount"])
-    assert deposit == Decimal("23400.00")
+    assert Decimal(r.json()["deposit_amount"]) == Decimal("85700.00")  # the whole estimate
+    # Paid N1,000 short of the bill (as after an approved price rise), so a
+    # difference is owed after shopping - and then goes unpaid.
+    await pay_deposit(client, cust_h, oid, short_by="1000", db=db_session_factory)
+    deposit = Decimal("84700.00")
 
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     async with db_session_factory() as s:
@@ -275,10 +277,10 @@ async def test_admin_sees_forfeited_deposits_as_losses(client, db_session_factor
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["count"] == 1
-    assert body["total_deposit_forfeited"] == "23400.00"
+    assert body["total_deposit_forfeited"] == "84700.00"
     row = body["orders"][0]
     assert row["id"] == oid
-    assert row["deposit_forfeited"] == "23400.00"
+    assert row["deposit_forfeited"] == "84700.00"
     assert row["agent_id"] == str(agent_id)
 
 

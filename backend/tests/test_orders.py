@@ -140,18 +140,19 @@ async def test_full_order_lifecycle(client, db_session_factory, seed_float, monk
         after = await float_service.get_pool_balance(s, market_id)
     assert before - after == Decimal("1500.00"), f"float not debited: {before}->{after}"
 
-    # --- agent finishes shopping: fees computed, payment window opens ---
+    # --- agent finishes shopping: fees computed. The whole estimate was paid
+    # up front and covers the bill, so the order is settled straight away. ---
     r = await client.post(
         f"/orders/{order_id}/finish-shopping", headers=agent_headers
     )
     assert r.status_code == 200, r.text
     final = r.json()
-    assert final["status"] == "awaiting_payment"
+    assert final["status"] == "paid"
     assert Decimal(final["items_total"]) == Decimal("1500.00")
     # items 1500 + service fee 112.50 (7.5%) + delivery 1500 + emtl 0 = 3112.50
     assert Decimal(final["combined_fee"]) == Decimal("112.50"), final
     assert Decimal(final["grand_total"]) == Decimal("3112.50"), final
-    assert final["payment_window_expires_at"] is not None
+    assert final["payment_window_expires_at"] is None  # nothing left to pay
 
     # --- agent can list their own assigned orders ---
     r = await client.get("/orders/mine", headers=agent_headers)
@@ -255,10 +256,10 @@ async def test_itemized_prices_drive_estimate_deposit_and_cap(client, db_session
     order = r.json()
     order_id = order["id"]
 
-    # estimate = 40000 (goods) + 1500 (delivery) + 3000 (7.5% fee) = 44500
-    assert Decimal(order["estimated_value"]) == Decimal("44500.00"), order
-    # deposit = 30% of the GOODS total (40000), not the grand estimate.
-    assert Decimal(order["deposit_amount"]) == Decimal("12000.00"), order
+    # estimate = 40000 (goods) + 1500 (delivery) + 3000 (7.5% fee) + 200 (stamp duty allowance, 4 x 50) = 44700
+    assert Decimal(order["estimated_value"]) == Decimal("44700.00"), order
+    # Paid up front: the whole estimate.
+    assert Decimal(order["deposit_amount"]) == Decimal("44700.00"), order
 
     # No Market row exists for this random market_id, so auto-assign can't
     # fire - assign manually via the same public endpoint the admin UI uses.
@@ -272,7 +273,7 @@ async def test_itemized_prices_drive_estimate_deposit_and_cap(client, db_session
     # Pay the deposit (dev wallet-fund shortcut) so start-shopping's gate
     # doesn't block this check.
     r = await client.post(
-        "/wallet/fund", headers=admin_headers, json={"amount": "12000.00"}
+        "/wallet/fund", headers=admin_headers, json={"amount": "44700.00"}
     )
     assert r.status_code == 200, r.text
     r = await client.post(
@@ -284,7 +285,7 @@ async def test_itemized_prices_drive_estimate_deposit_and_cap(client, db_session
     assert r.status_code == 200, r.text
 
     # The whole point: the JIT cap is sourced from the real GOODS estimate
-    # (40000 = 25000 + 15000) - never the combined estimated_value (44500),
+    # (40000 = 25000 + 15000) - never the combined estimated_value (44700),
     # which also includes delivery + fee that are never paid through this
     # authorization at all.
     r = await client.get(f"/jit/orders/{order_id}/authorization", headers=admin_headers)

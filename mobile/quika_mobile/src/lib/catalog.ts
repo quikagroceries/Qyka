@@ -5,14 +5,15 @@ import { api, type Pricing, type ServerMarket } from '@/lib/api';
 // What the server says about markets and prices. Fetched once and kept, so every screen shares it.
 
 /** Used until the server answers (and if it can't be reached), so the order flow still has numbers to show. */
-const DEFAULT_PRICING = { serviceFeeRate: 0.075, deliveryFee: 1500, depositRate: 0.3, addItemFee: 500 };
+const DEFAULT_PRICING = { serviceFeeRate: 0.075, deliveryFee: 1500, addItemFee: 500, emtlPerTransfer: 50, emtlThreshold: 10000 };
 export type PricingView = typeof DEFAULT_PRICING;
 
 const fromServer = (p: Pricing): PricingView => ({
   serviceFeeRate: Number(p.service_fee_percent) / 100,
   deliveryFee: Number(p.delivery_fee),
-  depositRate: Number(p.deposit_percent) / 100,
   addItemFee: Number(p.add_item_fee),
+  emtlPerTransfer: Number(p.emtl_per_transfer ?? 50),
+  emtlThreshold: Number(p.emtl_threshold ?? 10000),
 });
 
 let pricingCache: PricingView | null = null;

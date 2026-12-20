@@ -613,13 +613,13 @@ async def finish_shopping(
                 order.customer_id,
                 order.deposit_amount,
                 order_id=order.id,
-                note="Full deposit refund - no items available",
+                note="Full refund - none of your items were available",
             )
         await assignment.set_agent_availability(db, agent_id, available=True)
         await notif_service.send(
             db, user_id=order.customer_id, order_id=order.id,
             kind="order_cancelled",
-            message="None of your items were available. Your deposit has been refunded to your wallet.",
+            message="None of your items were available. Everything you paid is back in your wallet.",
         )
         await _transition(db, order, OrderStatus.CANCELLED)
         return order
@@ -662,36 +662,56 @@ async def finish_shopping(
     order.emtl_total = breakdown["emtl_total"]
     order.grand_total = breakdown["grand_total"]
 
-    # --- Refund case A: partial shortfall ---
-    # Items were unavailable and the real total came in BELOW the deposit
-    # already taken. The difference goes back to the customer's wallet.
+    # --- The change: the real bill came in below what was paid up front ---
+    # Orders pay their whole estimate up front (fees.required_deposit), so this
+    # is the usual case: bargaining, cheaper prices or items not found. The
+    # difference goes straight back to the customer's wallet.
     collected_deposit = (
         order.deposit_amount if order.deposit_paid_at is not None else Decimal("0.00")
     )
+    refunded = Decimal("0.00")
     if collected_deposit > order.grand_total:
-        difference = collected_deposit - order.grand_total
+        refunded = collected_deposit - order.grand_total
         await wallet_service.credit(
             db,
             order.customer_id,
-            difference,
+            refunded,
             order_id=order.id,
-            note="Partial deposit refund - final total below deposit",
+            note="Change from your order - the final bill came in below what you paid",
         )
         order.deposit_amount = order.grand_total
 
+    await assignment.set_agent_availability(db, agent_id, available=True)
+
+    # --- Already covered: no second payment, straight on to delivery ---
+    if order.deposit_paid_at is not None and order.deposit_amount >= order.grand_total:
+        await _transition(db, order, OrderStatus.AWAITING_PAYMENT)
+        await _transition(db, order, OrderStatus.PAID)
+        order.paid_at = datetime.now(timezone.utc)
+        from app.auth.models import User as _User
+        cust = (await db.execute(select(_User).where(_User.id == order.customer_id))).scalar_one_or_none()
+        if cust is not None and cust.must_prepay:
+            cust.must_prepay = False
+        change = f" N{refunded} you didn't spend is back in your wallet." if refunded > 0 else ""
+        await notif_service.send(
+            db, user_id=order.customer_id, order_id=order.id,
+            kind="shopping_done",
+            message=f"Shopping done. Your final bill is N{order.grand_total}.{change} "
+                    f"Your order is on its way to the hub.",
+        )
+        return order
+
+    # --- The real bill came in higher (an approved price rise, an added item) ---
     order.payment_window_expires_at = datetime.now(timezone.utc) + timedelta(
         minutes=await platform.get(db, "payment_window_minutes")
     )
-
-    await assignment.set_agent_availability(db, agent_id, available=True)
     collected = order.deposit_amount if order.deposit_paid_at is not None else Decimal("0.00")
     amount_due = order.grand_total - collected
     await notif_service.send(
         db, user_id=order.customer_id, order_id=order.id,
         kind="payment_due",
-        message=f"Shopping done. Your total is N{order.grand_total}. "
-                f"Amount due now: N{amount_due if amount_due > 0 else 0}. "
-                f"Review your bargained list and pay to start delivery.",
+        message=f"Shopping done. Your final bill is N{order.grand_total}, "
+                f"N{amount_due} more than you paid. Pay the difference to start delivery.",
     )
     await _transition(db, order, OrderStatus.AWAITING_PAYMENT)
     return order

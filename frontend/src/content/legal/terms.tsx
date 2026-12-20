@@ -4,7 +4,7 @@ import { CONTACT_EMAIL } from "@/lib/contact";
 
 /*
  * Terms of use. Written to match what the product actually does (see backend/app/orders, payments, wallet):
- * the 30% deposit (100% after a missed payment), the 7.5% service fee, the payment window, cancelling before
+ * paying the whole estimate upfront, the 7.5% service fee, the change back to the wallet, the payment window, cancelling before
  * shopping starts, refunds to the wallet, handover codes, and transfers to stalls.
  * Before launch, have a Nigerian lawyer review this page. Points to confirm are marked "LEGAL-CHECK".
  */
@@ -58,12 +58,12 @@ export const TERMS: LegalDoc = {
     {
       id: "how-a-run-works",
       title: "How an order works",
-      short: "You send a list, pay a deposit, a real agent shops the market for you, and a rider brings it to your door.",
+      short: "You send a list and pay the estimate, a real agent shops the market for you, and a rider brings it to your door.",
       body: (
         <>
           <p>
-            You write your list (or say it as a voice note), choose a market and an address, and see an estimate. Once your
-            deposit is paid, an agent who knows that market shops for you. The agent pays the stalls by bank transfer and
+            You write your list (or say it as a voice note), choose a market and an address, and see an estimate. Once you&rsquo;ve
+            paid the estimate, an agent who knows that market shops for you. The agent pays the stalls by bank transfer and
             photographs what they buy. Purchases are checked against your list at a market hub, then a rider brings them to
             you.
           </p>
@@ -96,12 +96,15 @@ export const TERMS: LegalDoc = {
               <strong>Delivery fee:</strong> shown in the app before you order. It depends on how far you are from the market.
             </li>
             <li>
-              <strong>Deposit:</strong> usually 30% of the estimate, paid before shopping starts. If a past order of yours went
-              unpaid, you&rsquo;ll be asked to pay the full estimate upfront on your next order.
+              <strong>Paying upfront:</strong> you pay the whole estimate before shopping starts: your list, the service fee,
+              delivery, and the most bank stamp duty the stall payments could attract. It is held in Qyka&rsquo;s account, and your agent pays the stalls from it.
+              {/* LEGAL-CHECK: confirm how customer money held before delivery should be described, and whether it needs a licensed partner. */}
             </li>
             <li>
-              <strong>Balance:</strong> after shopping, you pay what was bought, plus the fees, minus your deposit. Pay it within
-              the time shown in the app. Your order leaves the market once it&rsquo;s paid.
+              <strong>Your final bill:</strong> after shopping, your bill is what was bought, plus the fees. Anything you paid
+              beyond that goes back to your Qyka wallet straight away. If the bill came to more (for example, a price rise you
+              approved or an item you added), you pay the difference within the time shown in the app. Your order leaves the
+              market once it&rsquo;s fully paid.
             </li>
           </ul>
           <p>
@@ -118,8 +121,8 @@ export const TERMS: LegalDoc = {
       body: (
         <>
           <ul>
-            <li>If your agent spends less than your deposit, the rest goes back to your Qyka wallet.</li>
-            <li>If nothing on your list could be bought, your whole deposit goes back to your wallet.</li>
+            <li>If your final bill is less than what you paid upfront, the rest goes back to your Qyka wallet.</li>
+            <li>If nothing on your list could be bought, everything you paid goes back to your wallet.</li>
             <li>Wallet money can be used for future Qyka orders. It isn&rsquo;t a bank account and doesn&rsquo;t earn interest.</li>
             <li>
               If you close your account with money in your wallet, contact us and we&rsquo;ll arrange to return it to you.
@@ -132,11 +135,11 @@ export const TERMS: LegalDoc = {
     {
       id: "cancelling",
       title: "Cancelling an order",
-      short: "You can cancel until shopping starts and get your deposit back to your wallet. After that, the run goes ahead.",
+      short: "You can cancel until shopping starts and get your money back to your wallet. After that, the run goes ahead.",
       body: (
         <>
           <p>
-            You can cancel in the app any time before your agent starts shopping. If you&rsquo;d already paid a deposit, it goes
+            You can cancel in the app any time before your agent starts shopping. If you&rsquo;d already paid, the money goes
             back to your wallet in full.
           </p>
           <p>

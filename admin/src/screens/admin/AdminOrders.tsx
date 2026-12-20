@@ -366,7 +366,7 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
               ) : cancelling ? (
                 <div className="space-y-2">
                   <p className="text-sm text-muted">
-                    For a stuck or disputed order. Enter what the customer actually paid — deposit and/or full payment — so it&apos;s refunded correctly.
+                    For a stuck or disputed order. Enter what the customer actually paid — upfront and any difference after shopping — so it&apos;s refunded correctly.
                   </p>
                   <label className="block">
                     <span className="mb-1 block text-xs font-semibold text-ink/70">Refund to wallet (₦)</span>

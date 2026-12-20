@@ -80,11 +80,17 @@ async def start_checkout(
             "Order is not awaiting payment",
         )
 
+    # Only what's still owed: the up-front payment already covers the rest.
+    collected = order.deposit_amount if order.deposit_paid_at is not None else Decimal("0.00")
+    amount_due = max(order.grand_total - collected, Decimal("0.00"))
+    if amount_due <= 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Nothing left to pay on this order")
+
     reference = f"qyka_{order.id.hex[:12]}_{uuid.uuid4().hex[:8]}"
     txn = Transaction(
         order_id=order.id,
         paystack_reference=reference,
-        amount=order.grand_total,
+        amount=amount_due,
         status=TransactionStatus.PENDING,
     )
     db.add(txn)
@@ -98,13 +104,13 @@ async def start_checkout(
         f"{origin}/orders/{order.id}?order_ref={reference}" if origin else None
     )
     data = await paystack.initialize_transaction(
-        email=email, amount_naira=order.grand_total, reference=reference,
+        email=email, amount_naira=amount_due, reference=reference,
         callback_url=callback_url,
     )
     return {
         "authorization_url": data.get("authorization_url"),
         "reference": reference,
-        "amount": order.grand_total,
+        "amount": amount_due,
     }
 
 
@@ -279,9 +285,10 @@ async def expire_stale_orders(db: AsyncSession, *, batch: int = 200) -> int:
 
         order.status = OrderStatus.CANCELLED_UNPAID
         # The customer let the window lapse after the agent already shopped -
-        # this is the expensive non-payment. Flag them to prepay in full next
-        # time. (Every order already paid its 30% deposit up front - see
-        # orders.fees.required_deposit - and that deposit is forfeited here.)
+        # this is the expensive non-payment. Every order paid its whole estimate
+        # up front (orders.fees.required_deposit), so this only happens when the
+        # bill came in higher and the difference went unpaid. The goods were
+        # bought with what they paid; the order is cancelled and they're flagged.
         cust = (await db.execute(select(User).where(User.id == order.customer_id))).scalar_one_or_none()
         if cust is not None:
             cust.must_prepay = True
@@ -309,6 +316,10 @@ async def pay_from_wallet(
     if order.customer_id != customer.id:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not your order")
     if order.status is not OrderStatus.AWAITING_PAYMENT:
+        # Paid in full up front and settled when shopping finished: nothing to
+        # do. An older app may still show a Pay button, so this isn't an error.
+        if order.paid_at is not None:
+            return {"paid": "0.00", "status": order.status.value}
         raise HTTPException(status.HTTP_409_CONFLICT, "Order is not awaiting payment")
 
     collected = order.deposit_amount if order.deposit_paid_at is not None else Decimal("0.00")
@@ -461,7 +472,7 @@ async def pay_deposit_from_wallet(
     try:
         await wallet_service.debit(
             db, customer.id, order.deposit_amount, order_id=order.id,
-            note=f"Deposit for order {order.id}",
+            note=f"Up-front payment for order {order.id}",
         )
     except ValueError:
         raise HTTPException(

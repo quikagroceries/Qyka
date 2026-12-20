@@ -1,4 +1,4 @@
-"""Tests for the settled Qyka money model: fees, deposit, refunds, wallet."""
+"""Tests for the settled Qyka money model: fees, paying in full up front, the change back, wallet."""
 
 import uuid
 from decimal import Decimal
@@ -116,19 +116,20 @@ def test_agent_plus_company_always_equals_the_fee_exactly():
             assert sp["agent"] + sp["company"] == sp["total"], (goods, minutes, sp)
 
 
-def test_deposit_is_30_percent_of_goods_on_every_order():
+def test_every_order_pays_its_whole_estimate_up_front():
     from app.orders.fees import estimate_order_value, required_deposit
 
     def dep(goods, must_prepay=False):
         g = Decimal(goods)
         return required_deposit(g, estimate_order_value(g), must_prepay=must_prepay)
 
-    assert dep("5000.00") == Decimal("1500.00")       # small orders pay too now
-    assert dep("2000.00") == Decimal("600.00")
-    assert dep("80000.00") == Decimal("24000.00")
-    assert dep("200000.00") == Decimal("60000.00")
-    # must_prepay: 100% of the whole estimate (goods + delivery + 7.5% fee)
-    assert dep("5000.00", must_prepay=True) == Decimal("6875.00")   # 5000 + 1500 + 375
+    # goods + 7.5% service fee + 1,500 delivery + N50 stamp duty per full N10,000 of goods
+    assert dep("5000.00") == Decimal("6875.00")       # 5000 + 375 + 1500, no stamp duty possible
+    assert dep("2000.00") == Decimal("3650.00")
+    assert dep("80000.00") == Decimal("87900.00")
+    assert dep("200000.00") == Decimal("217500.00")
+    # a flagged customer pays the same: everyone pays in full now
+    assert dep("5000.00", must_prepay=True) == Decimal("6875.00")
 
 
 def test_delivery_placeholder_and_add_item_fee():
@@ -146,7 +147,8 @@ async def test_public_pricing_endpoint_matches_the_fee_rules(client):
         "service_fee_percent": "7.5",
         "delivery_fee": "1500.00",
         "delivery_fee_is_placeholder": False,
-        "deposit_percent": "30",
+        "deposit_percent": "100",
+        "pay_in_full": True,
         "add_item_fee": "500.00",
         "emtl_per_transfer": "50.00",
         "emtl_threshold": "10000.00",
@@ -215,10 +217,10 @@ async def test_overtime_shopping_raises_fee_and_agent_share(client, db_session_f
     print("Overtime raises only the agent's share, never the customer's bill.")
 
 
-# ---------- Deposit on a large order ----------
+# ---------- Paying up front on a large order ----------
 
 @pytest.mark.asyncio
-async def test_large_order_requires_deposit(client, db_session_factory):
+async def test_large_order_pays_its_whole_estimate(client, db_session_factory):
     admin_h, agent_h, agent_id, _, market_id = await _setup(client, db_session_factory)
 
     r = await client.post("/orders", headers=admin_h, json={
@@ -229,21 +231,21 @@ async def test_large_order_requires_deposit(client, db_session_factory):
     })
     assert r.status_code == 201, r.text
     order = r.json()
-    # estimate = 78000 items + 1500 delivery + 5850 service fee (7.5%)
-    assert Decimal(order["estimated_value"]) == Decimal("85350.00")
-    assert Decimal(order["deposit_amount"]) == Decimal("23400.00")
+    # estimate = 78000 items + 1500 delivery + 5850 service fee (7.5%) + 350 stamp-duty allowance (7 x 50)
+    assert Decimal(order["estimated_value"]) == Decimal("85700.00")
+    assert Decimal(order["deposit_amount"]) == Decimal("85700.00")
     assert order["delivery_address"] == "12 Aba Road, Port Harcourt"
 
 
 @pytest.mark.asyncio
-async def test_small_order_also_needs_a_30_percent_deposit(client, db_session_factory):
+async def test_small_order_also_pays_its_whole_estimate(client, db_session_factory):
     admin_h, _, _, _, market_id = await _setup(client, db_session_factory)
     r = await client.post("/orders", headers=admin_h, json={
         "market_id": str(market_id),
         "listed_items_total": "3000.00",
         "items": [{"description": "500 naira pepper"}],
     })
-    assert Decimal(r.json()["deposit_amount"]) == Decimal("900.00")
+    assert Decimal(r.json()["deposit_amount"]) == Decimal("4725.00")
 
 
 # ---------- Refund case B: nothing found ----------
@@ -263,7 +265,7 @@ async def test_nothing_found_refunds_whole_deposit(client, db_session_factory):
     })
     oid = r.json()["id"]
     deposit = Decimal(r.json()["deposit_amount"])
-    assert deposit == Decimal("23400.00")
+    assert deposit == Decimal("85700.00")
 
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, deposit)
@@ -301,7 +303,7 @@ async def test_customer_cancel_refunds_deposit_exactly_once(client, db_session_f
     })
     oid = r.json()["id"]
     deposit = Decimal(r.json()["deposit_amount"])
-    assert deposit == Decimal("23400.00")
+    assert deposit == Decimal("85700.00")
 
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, deposit)
@@ -395,9 +397,15 @@ async def test_lapsed_balance_payment_forfeits_deposit(client, db_session_factor
     })
     oid = r.json()["id"]
     deposit = Decimal(r.json()["deposit_amount"])
-    assert deposit == Decimal("23400.00")
+    assert deposit == Decimal("85700.00")
 
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
+    # Paid N1,000 short of the bill (as after an approved price rise), so a
+    # difference is owed after shopping.
+    async with db_session_factory() as s:
+        o = (await s.execute(select(Order).where(Order.id == uuid.UUID(oid)))).scalar_one()
+        o.deposit_amount = deposit = deposit - Decimal("1000.00")
+        await s.commit()
     await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, deposit)
 
     async with db_session_factory() as s:
@@ -460,7 +468,7 @@ async def test_partial_shortfall_credits_wallet(client, db_session_factory, monk
         "items": [{"description": "bulk rice bags"}, {"description": "yams"}],
     })
     oid = r.json()["id"]
-    deposit = Decimal(r.json()["deposit_amount"])  # 23400
+    deposit = Decimal(r.json()["deposit_amount"])  # 85700, the whole estimate
 
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, deposit)
@@ -476,7 +484,7 @@ async def test_partial_shortfall_credits_wallet(client, db_session_factory, monk
 
     grand = Decimal(final["grand_total"])  # 2000 items + 150 fee + 1500 delivery = 3650
     assert grand == Decimal("3650.00")
-    expected_refund = deposit - grand  # 23400 - 3650 = 19750
+    expected_refund = deposit - grand  # 85700 - 3650 = 82050
 
     async with db_session_factory() as s:
         balance = await wallet_service.get_balance(s, cust_id)
@@ -518,8 +526,10 @@ async def test_bargained_list_shows_real_prices(client, db_session_factory, monk
     found = {i["description"]: i["found"] for i in data["items"]}
     assert found["500 naira pepper"] is True
     assert found["rare spice"] is False
-    # the 600 deposit (30% of the 2000 listed) is already paid
-    assert Decimal(data["amount_due"]) == Decimal(data["grand_total"]) - Decimal("600.00")
+    # Paid the whole estimate up front: nothing more is due, and what was
+    # paid now stands at exactly the final bill (the change went to the wallet).
+    assert Decimal(data["amount_due"]) == Decimal("0.00")
+    assert Decimal(data["deposit_paid"]) == Decimal(data["grand_total"])
 
 
 # ---------- Wallet as a payment option ----------
@@ -546,7 +556,9 @@ async def test_pay_from_wallet(client, db_session_factory, monkeypatch):
         "items": [{"description": "500 naira pepper"}],
     })
     oid = r.json()["id"]
-    await pay_deposit(client, admin_h, oid)
+    # Paid N1,000 short of the final bill (as after an approved price rise),
+    # so there's a balance to settle.
+    await pay_deposit(client, admin_h, oid, short_by="1000", db=db_session_factory)
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]
@@ -555,7 +567,7 @@ async def test_pay_from_wallet(client, db_session_factory, monkeypatch):
         "items": [{"item_id": items[0]["id"], "price": "1500.00"}]})
     r = await client.post(f"/orders/{oid}/finish-shopping", headers=agent_h)
     grand = Decimal(r.json()["grand_total"])  # 1500 + 112.50 + 1500 = 3112.50
-    deposit = Decimal(r.json()["deposit_amount"])  # 450, already paid
+    deposit = Decimal(r.json()["deposit_amount"])  # 2112.50, paid up front
 
     r = await client.post(f"/payments/orders/{oid}/pay-from-wallet", headers=admin_h)
     assert r.status_code == 200, r.text
@@ -581,7 +593,9 @@ async def test_wallet_insufficient_balance_rejected(client, db_session_factory, 
         "items": [{"description": "500 naira pepper"}],
     })
     oid = r.json()["id"]
-    await pay_deposit(client, admin_h, oid)
+    # Paid N1,000 short of the final bill (as after an approved price rise),
+    # so there's a balance to settle.
+    await pay_deposit(client, admin_h, oid, short_by="1000", db=db_session_factory)
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     items = r.json()["items"]
@@ -608,7 +622,7 @@ async def test_shopping_blocked_until_deposit_paid(client, db_session_factory):
         "items": [{"description": "bulk rice bags"}],
     })
     oid = r.json()["id"]
-    assert Decimal(r.json()["deposit_amount"]) == Decimal("23400.00")
+    assert Decimal(r.json()["deposit_amount"]) == Decimal("85700.00")
 
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
 
@@ -617,7 +631,7 @@ async def test_shopping_blocked_until_deposit_paid(client, db_session_factory):
     assert r.status_code == 402, "shopping should be blocked until deposit paid"
 
     # Pay it, then shopping is allowed
-    await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, Decimal("23400.00"))
+    await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, Decimal("85700.00"))
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     assert r.status_code == 200
 
@@ -649,7 +663,7 @@ async def test_deposit_credits_float_pool(client, db_session_factory):
 
 @pytest.mark.asyncio
 async def test_small_order_also_blocked_until_deposit_paid(client, db_session_factory):
-    """No threshold any more: even a small order shops only after its 30%."""
+    """Even a small order shops only after it's paid for."""
     admin_h, agent_h, agent_id, cust_id, market_id = await _setup(client, db_session_factory)
     r = await client.post("/orders", headers=admin_h, json={
         "market_id": str(market_id),
@@ -657,10 +671,10 @@ async def test_small_order_also_blocked_until_deposit_paid(client, db_session_fa
         "items": [{"description": "pepper"}],
     })
     oid = r.json()["id"]
-    assert Decimal(r.json()["deposit_amount"]) == Decimal("900.00")
+    assert Decimal(r.json()["deposit_amount"]) == Decimal("4725.00")
     await client.post(f"/orders/{oid}/assign-agent", headers=admin_h, json={"agent_id": str(agent_id)})
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     assert r.status_code == 402, "a small order must not shop before its deposit"
-    await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, Decimal("900.00"))
+    await _pay_deposit(client, db_session_factory, oid, cust_id, admin_h, Decimal("4725.00"))
     r = await client.post(f"/orders/{oid}/start-shopping", headers=agent_h)
     assert r.status_code == 200, r.text

@@ -55,8 +55,6 @@ SPECS: list[Spec] = [
          "decimal", fees.PER_MINUTE, 0, 5000, "₦", "new_orders"),
     Spec("delivery_fee", "Pricing", "Delivery fee", "What the customer pays for delivery. It funds the rider and the hub (see Delivery pay).",
          "decimal", fees.DELIVERY_FEE_FLAT, 0, 50000, "₦", "new_orders"),
-    Spec("deposit_percent", "Pricing", "Deposit", "Share of the goods estimate paid up front before shopping starts.",
-         "decimal", _pct(fees.DEPOSIT_RATE), 0, 100, "%", "new_orders"),
     Spec("add_item_fee", "Pricing", "Add-an-item fee", "Flat fee for adding an item to an order that's already being shopped.",
          "decimal", fees.ADD_ITEM_FEE, 0, 50000, "₦", "new_orders"),
     Spec("emtl_per_transfer", "Pricing", "Stamp duty (EMTL)", "Government stamp duty charged on a vendor transfer at or above the threshold below.",

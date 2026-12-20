@@ -100,7 +100,9 @@ async def test_payment_window_follows_the_setting(client, db_session_factory, mo
 
     h = await _owner(client, db_session_factory, "window-owner@qyka.com")
     await _set(client, h, "payment_window_minutes", "10")
-    oid, *_ = await _paid_order(client, db_session_factory, monkeypatch)
+    # Only an order whose bill came in above what was paid up front has a window.
+    from tests.test_payments import _drive_order_to_awaiting_payment
+    oid, *_ = await _drive_order_to_awaiting_payment(client, db_session_factory, monkeypatch)
     async with db_session_factory() as s:
         o = (await s.execute(select(Order).where(Order.id == uuid.UUID(oid)))).scalar_one()
     expires = o.payment_window_expires_at if o.payment_window_expires_at.tzinfo else o.payment_window_expires_at.replace(tzinfo=timezone.utc)

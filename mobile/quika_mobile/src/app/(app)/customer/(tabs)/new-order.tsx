@@ -63,7 +63,7 @@ const CAMERA = ['M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2
 const COPY: Record<FlowStepKey, { art: ImageSourcePropType; top: string; accent: string }> = {
   list: { art: require('../../../../../assets/illustrations/step-write-list.webp'), top: 'What do you need', accent: 'from the market?' },
   market: { art: require('../../../../../assets/illustrations/shopper-agent.webp'), top: 'Pick your', accent: 'market' },
-  address: { art: require('../../../../../assets/illustrations/icon-map-route.webp'), top: 'Where should we', accent: 'deliver?' },
+  address: { art: require('../../../../../assets/illustrations/location-permission.webp'), top: 'Where should we', accent: 'deliver?' },
   quote: { art: require('../../../../../assets/illustrations/grocery-basket.webp'), top: "Here's your", accent: 'estimate' },
 };
 const MARKET_TILES: { art: ImageSourcePropType; tint: string }[] = [
@@ -169,7 +169,10 @@ export default function NewOrder() {
 
   const deliveryFee = quote ? quote.fee : pricing.deliveryFee;
   const serviceFee = goodsTotal * pricing.serviceFeeRate;
-  const deposit = goodsTotal * pricing.depositRate;
+  // The most stamp duty the stall payments could attract: one charge per full threshold of goods (backend fees.emtl_allowance).
+  const stampDuty = pricing.emtlThreshold > 0 ? Math.floor(goodsTotal / pricing.emtlThreshold) * pricing.emtlPerTransfer : 0;
+  // Paid in full before shopping: goods, service fee, delivery and that allowance. Whatever isn't spent goes back to the wallet.
+  const upfront = goodsTotal + serviceFee + deliveryFee + stampDuty;
 
   const shownMarkets = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -235,7 +238,7 @@ export default function NewOrder() {
     setReceiverPhone('');
   };
 
-  // Sends the order to the server, which checks the market is open and works out the deposit. The deposit is paid on the order page.
+  // Sends the order to the server, which checks the market is open and works out what's paid upfront. That is paid on the order page.
   const place = async (signedInJustNow = false, nameOk = false) => {
     if (!market) return setStep('market');
     if (filled.length === 0) return setStep('list');
@@ -439,6 +442,7 @@ export default function NewOrder() {
                   Say your list the way you&apos;d tell someone going to the market for you:{' '}
                   <Text className="font-semibold text-ink">&quot;Two paint of garri, tomatoes for 2,000, small pepper…&quot;</Text> Your agent listens to it while shopping.
                 </Text>
+                {!note ? <Image source={require('../../../../../assets/illustrations/voice-note-list.webp')} resizeMode="contain" className="h-36 w-full" /> : null}
                 <VoiceNoteRecorder value={note} onChange={setNote} />
               </Card>
             ) : mode === 'photo' ? (
@@ -446,6 +450,7 @@ export default function NewOrder() {
                 <Text className="text-sm text-muted">
                   Got your list on paper? Take a clear photo of it. <Text className="font-semibold text-ink">Your agent reads it and writes it up before shopping.</Text>
                 </Text>
+                {listPhotos.length === 0 ? <Image source={require('../../../../../assets/illustrations/list-photo.webp')} resizeMode="contain" className="h-36 w-full" /> : null}
                 {listPhotos.length > 0 ? (
                   <View className="flex-row flex-wrap gap-3 pt-1">
                     {listPhotos.map((uri, i) => (
@@ -530,7 +535,7 @@ export default function NewOrder() {
                   if (mode === 'voice' && !note) return setProblem('Record your list first.');
                   if (mode === 'photo' && listPhotos.length === 0) return setProblem('Take a photo of your list first.');
                   if (filled.length === 0) return setProblem('Add at least one item to your list first.');
-                  if (asOne && !(Number(budget) > 0)) return setProblem('Add a rough total, so we can work out your deposit.');
+                  if (asOne && !(Number(budget) > 0)) return setProblem('Add a rough total, so we can work out what to pay.');
                   setProblem('');
                   setStep(market ? 'address' : 'market');
                 }}
@@ -656,21 +661,20 @@ export default function NewOrder() {
             <Card>
               <View className="items-center py-2">
                 <Text className="text-sm font-semibold text-muted">Estimated total</Text>
-                <Text className="text-[40px] font-extrabold leading-[46px] tracking-tight text-ink">{naira(goodsTotal + deliveryFee)}</Text>
-                <Text className="text-xs text-faint">goods + delivery, before the service fee</Text>
+                <Text className="text-[40px] font-extrabold leading-[46px] tracking-tight text-ink">{naira(upfront)}</Text>
+                <Text className="text-xs text-faint">goods, delivery and fees</Text>
               </View>
               <View className="my-1 h-px bg-line-strong" />
               <View className="flex-row justify-between"><Text className="text-muted">Goods estimate</Text><Text className="font-semibold text-ink">{naira(goodsTotal)}</Text></View>
               <View className="flex-row justify-between"><Text className="text-muted">Delivery quote</Text><Text className="font-semibold text-ink">{naira(deliveryFee)}</Text></View>
               {forSomeone ? <Text className="text-xs text-faint">Delivering to {receiverName.trim()} (+234 {receiverPhone}). We&apos;ll text them the code.</Text> : null}
               {quote?.km != null ? <Text className="text-xs text-faint">About {quote.km} km from {market?.name}. Further addresses cost a little more.</Text> : null}
-              <Text className="text-xs text-faint">
-                Plus a {+(pricing.serviceFeeRate * 100).toFixed(1)}% service fee on what&apos;s actually bought (about {naira(serviceFee)} on this estimate).
-              </Text>
-              {deposit > 0 ? (
+              <View className="flex-row justify-between"><Text className="text-muted">{`Service fee (${+(pricing.serviceFeeRate * 100).toFixed(1)}%)`}</Text><Text className="font-semibold text-ink">{naira(serviceFee)}</Text></View>
+              {stampDuty > 0 ? <View className="flex-row justify-between"><Text className="text-muted">Bank stamp duty, at most</Text><Text className="font-semibold text-ink">{naira(stampDuty)}</Text></View> : null}
+              {upfront > 0 ? (
                 <View className="rounded-2xl bg-brand-orange/[0.12] px-3 py-3">
                   <Text className="text-sm text-ink/80">
-                    {`A ${Math.round(pricing.depositRate * 100)}% deposit (${naira(deposit)}) is required before shopping can start.`}
+                    {`You pay ${naira(upfront)} before shopping starts. Your agent pays the stalls from it, and whatever isn't spent goes back to your wallet.`}
                   </Text>
                 </View>
               ) : null}

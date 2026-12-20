@@ -16,7 +16,7 @@ export const FAQS = [
   },
   {
     q: "How do I pay?",
-    a: "You deposit wallet balance or bank transfer before shopping starts. That locks the run. The final bill lands in the app with photos; float recycles through the system.",
+    a: "You pay the estimate from your wallet or by bank transfer before shopping starts. Your agent pays the stalls from it. The final bill lands in the app with photos, and anything not spent goes back to your wallet.",
   },
   {
     q: "Does the agent carry cash?",
@@ -47,8 +47,8 @@ export const HELP_TOPICS = [
     href: "/#faq",
   },
   {
-    title: "Payments & deposits",
-    body: "Wallet balance, bank transfer, deposits, and how the final bill is calculated.",
+    title: "Payments & refunds",
+    body: "Wallet balance, bank transfer, paying upfront, and how the final bill and your change are worked out.",
     href: "/#faq",
   },
   {

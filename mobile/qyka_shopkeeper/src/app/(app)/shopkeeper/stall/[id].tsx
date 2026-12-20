@@ -154,7 +154,11 @@ export default function HubStallScreen() {
           <Text className="text-center text-muted">Loading…</Text>
         ) : (
           <>
-            {stall.photo_ref ? <Image source={{ uri: stall.photo_ref }} className="h-48 w-full rounded-3xl bg-sunken" resizeMode="cover" /> : null}
+            {stall.photo_ref ? (
+              <Image source={{ uri: stall.photo_ref }} className="h-48 w-full rounded-3xl bg-sunken" resizeMode="cover" />
+            ) : (
+              <Image source={require('../../../../../assets/illustrations/stall-owner.webp')} resizeMode="contain" className="h-36 w-full" />
+            )}
             <View className="gap-1">
               <Text className="text-2xl font-extrabold tracking-tight text-ink">{stall.name}</Text>
               {stall.stall_description ? <Text className="text-sm text-muted">{stall.stall_description}</Text> : null}

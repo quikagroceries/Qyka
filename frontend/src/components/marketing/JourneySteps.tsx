@@ -9,7 +9,8 @@ import { useT } from "@/lib/locale";
 import stepWriteList from "@/assets/illustrations/landing/step-write-list.webp";
 import stepProduceCheck from "@/assets/illustrations/landing/step-produce-check.webp";
 import stepDoorstep from "@/assets/illustrations/landing/step-doorstep-handoff.webp";
-import rider from "@/assets/illustrations/landing/dispatch-rider.webp";
+// Side-on, so it reads as riding along the road. The drawing faces left, so it is mirrored to ride left to right.
+import rider from "@/assets/illustrations/landing/hero/rider-side.webp";
 import tomatoes from "@/assets/illustrations/tomatoes.webp";
 import pepper from "@/assets/illustrations/pepper.webp";
 
@@ -201,11 +202,11 @@ export default function JourneySteps() {
         </span>
       ))}
       <motion.div
-        className={"absolute z-10 -translate-x-1/2 " + (compact ? "bottom-[calc(30%+14px)] w-14" : "bottom-[calc(30%+16px)] w-20")}
+        className={"absolute z-10 -translate-x-1/2 " + (compact ? "bottom-[calc(30%+14px)] w-20" : "bottom-[calc(30%+16px)] w-28")}
         style={{ left: still ? "83.333%" : left }}
       >
         <motion.div animate={still ? undefined : { y: [0, -2, 0] }} transition={{ duration: 0.6, repeat: Infinity, ease: "easeInOut" }}>
-          <Image src={rider} alt="" aria-hidden sizes="80px" className="h-auto w-full" />
+          <Image src={rider} alt="" aria-hidden sizes="112px" className="h-auto w-full -scale-x-100" />
         </motion.div>
       </motion.div>
     </div>

@@ -316,7 +316,7 @@ function Settings({ user, onUserUpdated, onLogout, extra, roleSwitch }: any) {
               />
               <Toggle
                 label="Payment reminders"
-                hint="Deposits owed and balances due"
+                hint="Payments that are due"
                 checked={notifOn("payments")}
                 onChange={(v) => setNotif("payments", v)}
               />

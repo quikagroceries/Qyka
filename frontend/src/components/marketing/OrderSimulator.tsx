@@ -3,10 +3,10 @@
 // "Play an order": the visitor runs one Qyka order end to end, by hand, on a phone drawn like the app, with a guide
 // beside it saying what's happening and what to tap next. Nothing moves on without them: they build the list and
 // send it, answer the agent's swap-or-keep question, call the rider, and hand over their PIN at the gate. A money
-// panel follows along the way Qyka really charges (backend orders/fees.py): a 30% deposit on the estimate to start;
-// after shopping, the balance (what was actually bought, plus the 7.5% service fee and delivery, minus the deposit);
-// and if the deposit came to more than that, the difference back to the wallet. Admins can change those amounts,
-// so the demo labels its numbers as examples.
+// panel follows along the way Qyka really charges (backend orders/fees.py): the whole estimate is paid upfront (the
+// list, the 7.5% service fee, delivery and an allowance for bank stamp duty); after shopping the bill is what was actually bought plus the fee and
+// delivery, and whatever was paid beyond that goes back to the wallet (or, if the bill came to more, the difference
+// is paid). Admins can change those amounts, so the demo labels its numbers as examples.
 //
 // Prices are examples, and say so. Reduced motion: no typing delays or riding, but every choice is still theirs.
 
@@ -29,7 +29,7 @@ import yam from "@/assets/illustrations/yam.webp";
 import beans from "@/assets/illustrations/beans.webp";
 import okra from "@/assets/illustrations/okra.webp";
 import crayfish from "@/assets/illustrations/crayfish.webp";
-import marketPhoto from "@/assets/illustrations/images.jpeg";
+import marketPhoto from "@/assets/illustrations/play-order-stall.webp";
 import rider from "@/assets/illustrations/landing/dispatch-rider.webp";
 
 export type Item = { id: string; name: string; unit: string; price: number; alt: { label: string; price: number }; src: StaticImageData; aliases: string[] };
@@ -76,11 +76,15 @@ export function amountIn(query: string, item: Item): string | null {
 }
 
 const naira = (n: number) => "₦" + n.toLocaleString("en-NG");
-// The default money rules (backend orders/fees.py: DEPOSIT_RATE, SERVICE_FEE_RATE, DELIVERY_FEE_FLAT).
-const DEPOSIT_RATE = 0.3;
+// The default money rules (backend orders/fees.py: SERVICE_FEE_RATE, DELIVERY_FEE_FLAT).
 const SERVICE_FEE_RATE = 0.075;
 const DELIVERY_FEE = 1500;
-const depositFor = (estimate: number) => Math.round(estimate * DEPOSIT_RATE);
+const EMTL_PER_TRANSFER = 50;
+const EMTL_THRESHOLD = 10000;
+/** What's paid upfront when the list is sent: the whole estimate, as fees.required_deposit works it out, including the
+ *  most bank stamp duty the stall payments could attract (one charge per full threshold of goods). */
+const depositFor = (estimate: number) =>
+  estimate + Math.round(estimate * SERVICE_FEE_RATE) + DELIVERY_FEE + Math.floor(estimate / EMTL_THRESHOLD) * EMTL_PER_TRANSFER;
 
 /** Where the money stands at this moment of the order. */
 type Money = { deposit: number; bought: number; billed: boolean; fee: number; delivery: number; total: number; balance: number; paid: boolean };
@@ -342,7 +346,7 @@ function ChatScreen({
           >
             {m.photo && (
               <span className="mb-1.5 block overflow-hidden rounded-xl">
-                <Image src={marketPhoto} alt="" aria-hidden className="h-28 w-full object-cover" />
+                <Image src={marketPhoto} alt="" aria-hidden className="h-28 w-full bg-canvas-deep object-contain p-1" />
               </span>
             )}
             {m.text}
@@ -409,7 +413,7 @@ function ChatScreen({
       </div>
 
       <div className="border-t border-line bg-surface px-4 pb-4 pt-3">
-        <PhoneAction onClick={onPay} disabled={!allBought} nudge={allBought}>{s.chat.payBalance(naira(Math.max(0, balance)))}</PhoneAction>
+        <PhoneAction onClick={onPay} disabled={!allBought} nudge={allBought}>{balance > 0 ? s.chat.payBalance(naira(balance)) : s.chat.sendOn}</PhoneAction>
       </div>
     </>
   );
@@ -628,9 +632,9 @@ function DoneScreen({ lines, money, onAgain }: { lines: { name: string; price: n
             {row(s.money.total, money.total, true)}
             {row(s.money.deposit, money.deposit)}
           </div>
-          {money.balance >= 0 ? (
+          {money.balance > 0 ? (
             <p className="mt-1.5 flex justify-between rounded-lg bg-brand-green/15 px-2 py-1 font-bold text-[#3F5A27]"><span>{s.money.balancePaid}</span><span className="tabular-nums">{naira(money.balance)}</span></p>
-          ) : (
+          ) : money.balance === 0 ? null : (
             <p className="mt-1.5 flex justify-between rounded-lg bg-brand-green/15 px-2 py-1 font-bold text-[#3F5A27]"><span>{s.money.refund}</span><span className="tabular-nums">{naira(-money.balance)}</span></p>
           )}
         </div>
@@ -683,7 +687,7 @@ function GuideStory({ m, still, done }: { m: Moment; still: boolean; done: boole
   );
 }
 
-/** Your money, following along: the deposit, what's bought, then the bill and the balance. */
+/** Your money, following along: what was paid upfront, what's bought, then the bill and the change back. */
 function GuideMoney({ money, onRestart, still }: { money: Money; onRestart: () => void; still: boolean }) {
   const s = useT().how.sim;
   const line = (label: string, value: number) => (
@@ -704,8 +708,8 @@ function GuideMoney({ money, onRestart, still }: { money: Money; onRestart: () =
                 {line(s.money.fee, money.fee)}
                 {line(s.money.delivery, money.delivery)}
                 <div className="flex justify-between border-t border-line pt-1.5 font-bold text-ink"><dt>{s.money.total}</dt><dd><Rolling value={money.total} still={still} /></dd></div>
-                <div className={"flex justify-between rounded-lg px-2 py-1 font-bold " + (money.paid || money.balance < 0 ? "bg-brand-green/15 text-[#3F5A27]" : "bg-[#FBE7D5] text-ink")}>
-                  <dt>{money.balance < 0 ? s.money.refund : money.paid ? s.money.balancePaid : s.money.balance}</dt>
+                <div className={"flex justify-between rounded-lg px-2 py-1 font-bold " + (money.paid || money.balance <= 0 ? "bg-brand-green/15 text-[#3F5A27]" : "bg-[#FBE7D5] text-ink")}>
+                  <dt>{money.balance <= 0 ? s.money.refund : money.paid ? s.money.balancePaid : s.money.balance}</dt>
                   <dd><Rolling value={Math.abs(money.balance)} still={still} /></dd>
                 </div>
               </motion.div>
@@ -793,7 +797,8 @@ export default function OrderSimulator() {
     if (phase === "chat") {
       if (!choice) return { step: 1, title: s.chat.askTitle, body: s.chat.askGuide, next: s.chat.askNext };
       if (!allBought) return { step: 1, title: s.chat.buyingTitle, body: s.chat.buyingGuide };
-      return { step: 1, title: s.chat.doneTitle, body: s.chat.doneGuide(naira(Math.max(0, total - deposit))), next: s.chat.doneNext };
+      const owes = total > deposit;
+      return { step: 1, title: s.chat.doneTitle, body: s.chat.doneGuide(naira(Math.abs(total - deposit)), owes), next: s.chat.doneNext(owes) };
     }
     if (phase === "ride") return { step: 2, title: s.ride.title, body: s.ride.guide, next: s.ride.next };
     if (phase === "gate") return { step: 2, title: s.ride.gateTitle, body: s.ride.gateGuide, next: s.ride.gateNext };

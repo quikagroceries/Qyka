@@ -141,7 +141,7 @@ export const LANDING = {
       "Agent bargaining on your behalf",
       "Photo proof of every purchase",
       "Live chat during shopping",
-      "Refund of unspent deposit",
+      "Unspent money back to your wallet",
       "A check-in against your list at a market hub",
     ],
     notIncluded: [
@@ -253,7 +253,7 @@ export const LANDING = {
       {
         name: "Ordering",
         questions: [
-          { q: "How do I place an order?", a: "Write a free-text list of what you need — just like you'd text a friend. Choose a market or supermarket, set your delivery address, and pay a 30% deposit to start. Your agent picks up from there." },
+          { q: "How do I place an order?", a: "Write a free-text list of what you need — just like you'd text a friend. Choose a market or supermarket, set your delivery address, and pay the estimate to start. Your agent picks up from there." },
           { q: "Can I add items after placing my order?", a: "Yes, for a small flat add-item fee per addition, which the app shows you before you add anything. Your agent will confirm availability and price before purchasing." },
           { q: "What if something on my list isn't available?", a: "Your agent chats with you in real time. They'll suggest substitutions, send photos, and wait for your approval before buying anything different." },
         ],
@@ -261,8 +261,8 @@ export const LANDING = {
       {
         name: "Payment",
         questions: [
-          { q: "How does payment work?", a: "You deposit upfront based on your estimated list. Your agent pays vendors by bank transfer — never cash. After shopping, you pay only for what was actually bought. Unspent funds are refunded to your wallet within 24 hours." },
-          { q: "What if the price is higher than my budget?", a: "Your agent will contact you before exceeding your deposit. You can approve the extra spend, reduce quantities, or skip items — you're always in control." },
+          { q: "How does payment work?", a: "You pay the whole estimate when you order: your list, the service fee and delivery. Your agent pays vendors from it by bank transfer — never cash. Your final bill is only what was actually bought, plus the fees, and anything you paid beyond that goes straight back to your wallet." },
+          { q: "What if the price is higher than my budget?", a: "Your agent will contact you before spending more than your estimate. You can approve the extra spend, reduce quantities, or skip items — you're always in control." },
           { q: "What are the fees?", a: "Groceries at market cost (no markup), a 7.5% service fee, a ₦1,500 delivery fee, and a small flat fee only if you add items after the run starts. The app shows every amount before you pay. That's it — no hidden charges." },
         ],
       },

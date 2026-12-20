@@ -19,7 +19,7 @@ import cloud1 from "@/assets/illustrations/landing/hero/cloud-1.webp";
 import cloud3 from "@/assets/illustrations/landing/hero/cloud-3.webp";
 import LaunchSlip from "@/components/marketing/LaunchSlip";
 import { GREEN_MAP } from "@/components/marketing/craft";
-import { PerkDemoView, type PerkDemo } from "@/components/marketing/PerkDemos";
+import { PerkShot, type PerkDemo } from "@/components/marketing/PerkShots";
 import { RunPhone } from "@/components/marketing/RunScreens";
 import { WAITLIST_FORM_ID } from "@/components/marketing/sections/WaitlistSection";
 import StoreButtons from "@/components/marketing/StoreButtons";
@@ -34,7 +34,7 @@ export type EarnConfig = {
   cta: string;
   // The market street from the home page, with this job's person in it: standing in the road, or riding across it.
   hero: { character: StaticImageData; motion: "stand" | "ride" };
-  /** What's good about the job, each shown working in a little demo (see PerkDemos). */
+  /** What's good about the job, each shown with a real screenshot from the app (see PerkShots). */
   perks: { title: string; body: string; demo: PerkDemo }[];
   /** The heading over the perks ("The deal"). */
   perksTitle: string;
@@ -597,8 +597,8 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
       <main>
         <EarnHero cfg={cfg} />
 
-        {/* PERKS, as a bento: the pay (shown working, counting up) big on the left on deep market green, the other two
-            stacked on the right with their demos beside them */}
+        {/* PERKS, as a bento: the pay big on the left on deep market green, the other two stacked on the right, each
+            with a real screenshot from the app beside it */}
         <section className="border-y border-line bg-surface">
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
             <Reveal y={16}>
@@ -609,13 +609,13 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
               const featured = cfg.perks.find((p) => p.demo === "paid") ?? cfg.perks[0];
               const rest = cfg.perks.filter((p) => p !== featured);
               return (
-                <Stagger className="mt-10 grid gap-5 lg:grid-cols-[1fr_1.15fr]" stagger={0.1}>
+                <Stagger className="mt-10 grid gap-5 lg:grid-cols-[1fr_1.3fr]" stagger={0.1}>
                   <StaggerItem y={24} className="h-full">
                     <div className="flex h-full flex-col rounded-[2rem] p-6 text-[#FFF6EA] sm:p-8" style={GREEN_MAP}>
                       <h3 className="font-display text-3xl font-extrabold tracking-tight">{featured.title}</h3>
                       <p className="mt-2 max-w-md leading-relaxed text-[#FFF6EA]/75">{featured.body}</p>
                       <div className="mt-6 flex-1">
-                        <PerkDemoView demo={featured.demo} role={cfg.form.kind} dark />
+                        <PerkShot demo={featured.demo} role={cfg.form.kind} dark />
                       </div>
                       {cfg.estimator ? (
                         <a href="#your-week" className="mt-5 inline-flex items-center gap-1.5 self-start font-display font-bold text-brand-orange hover:underline">
@@ -628,10 +628,8 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
                   <div className="grid gap-5">
                     {rest.map((p) => (
                       <StaggerItem key={p.title} y={24} className="h-full">
-                        <div className="grid h-full items-center gap-5 rounded-[2rem] bg-canvas p-4 ring-1 ring-line sm:grid-cols-[1.05fr_1fr] sm:p-5">
-                          <div className="rounded-[1.25rem] bg-white p-3 shadow-[0_10px_24px_-18px_rgba(90,60,30,0.5)] ring-1 ring-line">
-                            <PerkDemoView demo={p.demo} role={cfg.form.kind} />
-                          </div>
+                        <div className="grid h-full items-center gap-5 rounded-[2rem] bg-canvas p-4 ring-1 ring-line sm:grid-cols-[1.35fr_1fr] sm:p-5">
+                          <PerkShot demo={p.demo} role={cfg.form.kind} />
                           <div className="px-1 pb-1 sm:pb-0">
                             <h3 className="font-display text-2xl font-extrabold tracking-tight text-ink">{p.title}</h3>
                             <p className="mt-2 leading-relaxed text-muted">{p.body}</p>

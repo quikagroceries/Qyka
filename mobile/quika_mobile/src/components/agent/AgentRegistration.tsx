@@ -8,6 +8,7 @@ import RegistrationDone from '@/components/agent/RegistrationDone';
 import SignStep, { validateSign } from '@/components/agent/SignStep';
 import PhoneField, { formatNgPhone } from '@/components/auth/PhoneField';
 import OrderBackdrop from '@/components/customer/OrderBackdrop';
+import { Image } from '@/components/Image';
 import StepDots from '@/components/StepDots';
 import { Text } from '@/components/Text';
 import { Button, Field, SafeAreaView } from '@/components/ui';
@@ -255,6 +256,7 @@ function AgentForm({ initial, draft, onExit, onDone }: { initial: ServerForm; dr
 
         {step === 0 ? (
           <>
+            <Image source={require('../../../assets/illustrations/agent-apply.webp')} resizeMode="contain" className="h-44 w-full" />
             <View className="gap-1">
               <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-ink">
                 Become a shopping <Text className="text-[28px] font-extrabold leading-[34px] tracking-tight text-brand-orange-dark">agent</Text>

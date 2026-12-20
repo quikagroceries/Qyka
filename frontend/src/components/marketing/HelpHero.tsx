@@ -136,7 +136,7 @@ export default function HelpHero({
                   if (e.key === "Enter" && matches[0]) pick(matches[0].id);
                   if (e.key === "Escape") box.current?.blur();
                 }}
-                placeholder="Search: deposit, delivery, riders…"
+                placeholder="Search: payment, delivery, riders…"
                 aria-label="Search help"
                 className="min-w-0 flex-1 bg-transparent py-2.5 text-lg text-ink placeholder:text-faint focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />

@@ -48,7 +48,8 @@ async def _awaiting_with_checkout(client, db_session_factory, monkeypatch):
     h = {"Authorization": f"Bearer {token}"}
     r = await client.post(f"/payments/orders/{oid}/checkout", headers=h, json={"origin": "http://localhost:5173"})
     assert r.status_code == 200, r.text
-    return oid, h, r.json()["reference"], Decimal(final["grand_total"]), market_id
+    # `total` is what the bank payment covers: the balance left after the up-front payment.
+    return oid, h, r.json()["reference"], Decimal(final["grand_total"]) - Decimal(final["deposit_amount"]), market_id
 
 
 async def _window_closed(db_session_factory, oid, minutes_ago):

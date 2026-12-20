@@ -17,11 +17,12 @@ import { DEV_TOOLS } from '@/lib/devFlags';
 const QUICK = [1000, 2000, 5000, 10000];
 const MIN_TOP_UP = 100;
 
-/** A plain-words title for a wallet entry, from the server's note ("Deposit for order 1a2b…"). */
+/** A plain-words title for a wallet entry, from the server's note ("Payment for order 1a2b…"). */
 function titleFor(e: WalletEntry): string {
   const n = e.note ?? '';
-  if (/refund/i.test(n)) return 'Deposit refunded';
-  if (/^deposit/i.test(n)) return 'Deposit paid';
+  if (/^change from/i.test(n)) return 'Change from an order';
+  if (/refund/i.test(n)) return 'Refund';
+  if (/^(deposit|up-?front)/i.test(n)) return 'Order paid';
   if (/top-?up|fund/i.test(n)) return 'Money added';
   if (/balance|order/i.test(n)) return 'Order payment';
   return n.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, (id) => `#${shortId(id)}`) || (e.direction === 'credit' ? 'Money added' : 'Payment');
@@ -108,12 +109,12 @@ export default function Wallet() {
           <View className="h-11 w-11" />
         </Animated.View>
 
-        <PageHeader top="Your" accent="wallet" subtitle="Pay deposits and balances from here." art={require('../../../../assets/illustrations/wallet.webp')} artSize={{ width: 110, height: 82 }} />
+        <PageHeader top="Your" accent="wallet" subtitle="Pay for your orders from here." art={require('../../../../assets/illustrations/wallet.webp')} artSize={{ width: 110, height: 82 }} />
 
         <Animated.View entering={FadeInDown.delay(60).duration(450)} className="gap-1 rounded-3xl bg-brand-orange/20 px-5 py-5">
           <Text className="text-sm font-semibold text-ink/70">Wallet balance</Text>
           <Text className="text-[40px] font-extrabold leading-[46px] tracking-tight text-ink">{balance === null ? '…' : naira(balance)}</Text>
-          <Text className="text-xs leading-4 text-ink/70">Used when you pay for an order. A cancelled order&apos;s deposit comes back here.</Text>
+          <Text className="text-xs leading-4 text-ink/70">Used when you pay for an order. Change from an order and refunds come back here.</Text>
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(120).duration(450)} className="gap-3 rounded-3xl border border-line bg-surface p-5 ios:shadow-sm">
@@ -146,7 +147,7 @@ export default function Wallet() {
             <View className="items-center gap-1 rounded-3xl border border-line bg-surface px-6 py-8">
               <Image source={require('../../../../assets/illustrations/history.webp')} resizeMode="contain" className="h-24 w-32" />
               <Text className="mt-1 text-base font-bold text-ink">No activity yet</Text>
-              <Text className="text-center text-sm text-muted">Top-ups, deposits and refunds show up here.</Text>
+              <Text className="text-center text-sm text-muted">Top-ups, payments and refunds show up here.</Text>
             </View>
           ) : null}
           {days.map((day, di) => (

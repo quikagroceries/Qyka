@@ -1,10 +1,12 @@
 import { Modal, Pressable, View } from 'react-native';
-import { Image } from '@/components/Image';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 
+import Svg, { Path } from 'react-native-svg';
+
 import { Text } from '@/components/Text';
+import { useColors } from '@/lib/theme';
 import { useSheetBottomPad } from '@/lib/useSheetBottomPad';
-import { Button, Float } from '@/components/ui';
+import { Button } from '@/components/ui';
 
 type Target = 'customer' | 'agent';
 
@@ -41,6 +43,7 @@ export default function SwitchViewSheet({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const colors = useColors();
   const bottomPad = useSheetBottomPad();
   const copy = COPY[to ?? 'agent'];
   return (
@@ -50,9 +53,15 @@ export default function SwitchViewSheet({
         <Animated.View entering={SlideInDown.duration(320)} style={{ paddingBottom: bottomPad }} className="gap-4 rounded-t-[32px] bg-canvas px-5 pt-3">
           <View className="h-1.5 w-10 self-center rounded-full bg-line-strong" />
           <View className="items-center gap-2">
-            <Float>
-              <Image source={require('../../assets/illustrations/settings.webp')} resizeMode="contain" style={{ width: 130, height: 96 }} />
-            </Float>
+            {/* Two arrows, swapping one view for the other: a plain line icon, quieter than a picture for a yes/no question. */}
+            <View className="mb-1 h-[72px] w-[72px] items-center justify-center rounded-full bg-brand-orange/15">
+              <Svg width={32} height={32} viewBox="0 0 24 24" fill="none" stroke={colors['brand-orange-dark']} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                <Path d="M7 4 3 8l4 4" />
+                <Path d="M3 8h14" />
+                <Path d="M17 20l4-4-4-4" />
+                <Path d="M21 16H7" />
+              </Svg>
+            </View>
             <Text className="text-center text-[26px] font-extrabold leading-[32px] tracking-tight text-ink">
               {copy.top}
               {'\n'}
