@@ -73,13 +73,13 @@ export const metadata = {
   description:
     "A remote personal shopper for groceries — Nigerian open-air markets and supermarkets alike. Free-text lists, transfer payments, rider delivery.",
   keywords: [
-    "grocery delivery Ibadan",
-    "grocery delivery Lagos",
+    "grocery delivery Abuja",
+    "foodstuff delivery Abuja",
     "market shopping agent Nigeria",
     "buy foodstuff online Nigeria",
-    "Bodija market online",
-    "Mile 12 market delivery",
-    "Balogun market shopping",
+    "Wuse market online",
+    "Wuse market delivery",
+    "Garki market shopping",
   ],
   icons: { icon: "/favicon.png" },
   openGraph: {

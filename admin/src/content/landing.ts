@@ -4,7 +4,7 @@ export const LAUNCH_MODE = "pre-launch" as const; // toggle to "live" when real 
 
 export const LANDING = {
   announcement: {
-    text: "Now live in Ibadan · Lagos Mainland coming soon",
+    text: "Launching first in Abuja, starting with Wuse Market",
     link: { label: "Join the list", href: "/#waitlist" },
   },
 
