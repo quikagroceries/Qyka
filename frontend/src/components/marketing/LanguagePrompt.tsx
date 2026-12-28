@@ -15,6 +15,9 @@ export default function LanguagePrompt() {
   const [locale, setLocale] = useLocale();
   const t = useT();
   const [show, setShow] = useState(false);
+  // Answering re-runs the effect below, which takes the scroll listener and timer away; otherwise the next scroll
+  // would bring the prompt straight back.
+  const [answered, setAnswered] = useState(false);
 
   useEffect(() => {
     let seen = false;
@@ -23,7 +26,7 @@ export default function LanguagePrompt() {
     } catch {
       /* ignore */
     }
-    if (seen || locale !== "en") return;
+    if (seen || answered || locale !== "en") return;
     const reveal = () => setShow(true);
     const timer = setTimeout(reveal, 20000);
     const onScroll = () => window.scrollY > 700 && reveal();
@@ -32,7 +35,7 @@ export default function LanguagePrompt() {
       clearTimeout(timer);
       window.removeEventListener("scroll", onScroll);
     };
-  }, [locale]);
+  }, [locale, answered]);
 
   function answer(usePidgin: boolean) {
     try {
@@ -41,6 +44,7 @@ export default function LanguagePrompt() {
       /* ignore */
     }
     if (usePidgin) setLocale("pcm");
+    setAnswered(true);
     setShow(false);
   }
 

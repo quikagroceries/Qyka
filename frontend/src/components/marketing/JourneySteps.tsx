@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import Image, { type StaticImageData } from "next/image";
-import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "framer-motion";
 
 import { useT } from "@/lib/locale";
 
@@ -15,9 +15,9 @@ import tomatoes from "@/assets/illustrations/tomatoes.webp";
 import pepper from "@/assets/illustrations/pepper.webp";
 
 /*
- * How it works, told as the order's journey: your phone, the market, your door. The section pins while you scroll
- * and a rider rides the dashed road over the steps; each step lights up when the rider reaches its pin, so the line
- * isn't decoration, it's the delivery. Under each picture sits a small piece of the real app
+ * How it works, told as the order's journey: your phone, the market, your door. On wide screens the section pins
+ * while you scroll and a rider rides the dashed road over the steps; each step lights up when the rider reaches its pin, so the line
+ * isn't decoration, it's the delivery. Phones and tablets get the same steps as a plain list. Under each picture sits a small piece of the real app
  * (the list, the agent's "approve?", the PIN at the gate) to tie the drawing to what you'll actually see.
  */
 
@@ -156,8 +156,7 @@ const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 /**
  * Where the rider is on the road (0 at pin 1, 0.5 at pin 2, 1 at pin 3) for how far you've scrolled through the
  * pinned stretch. It slows down at each pin, so every step gets its turn, but never stops: a rider standing still
- * while you keep scrolling (the page is pinned, so nothing else moves) looked like the page had frozen, on phones
- * most of all.
+ * while you keep scrolling (the page is pinned, so nothing else moves) looked like the page had frozen.
  */
 function riderAt(p: number) {
   const x = clamp01(p);
@@ -167,10 +166,29 @@ function riderAt(p: number) {
   return 0.25 * x + 0.75 * paced;
 }
 
+/** A step in the phone list: it lights up, with the road leading into it, once it's properly on screen. */
+function PhoneStep({ i, title, body, still }: { i: number; title: string; body: string; still: boolean }) {
+  const ref = useRef<HTMLLIElement>(null);
+  const seen = useInView(ref, { once: true, margin: "0px 0px -35% 0px" });
+  const reached = still || seen;
+  return (
+    <li ref={ref}>
+      {i > 0 && (
+        <div
+          aria-hidden
+          className={"mx-auto my-2 h-10 w-0 border-l-[3px] border-dashed transition-colors duration-500 " + (reached ? "border-brand-orange" : "border-line-strong")}
+        />
+      )}
+      <StepCard i={i} reached={reached} title={title} body={body} still={still} />
+    </li>
+  );
+}
+
 /**
- * The section stays on screen while you scroll (it's pinned under the header), and the scrolling drives the rider
+ * Wide screens: the section stays on screen while you scroll (it's pinned under the header), and the scrolling drives the rider
  * down the road instead: pin 1, pin 2, pin 3, each step lighting up as the rider reaches it. Then the page carries
- * on. Wide screens show all three cards; phones show the step the rider is at. Reduced motion: no pinning, all lit.
+ * on. Phones and tablets: no pinning, the three cards one under another, so every swipe moves the page (only one card
+ * fits on screen, and pinning it left long stretches where nothing seemed to happen). Reduced motion: no pinning, all lit.
  */
 export default function JourneySteps() {
   const t = useT();
@@ -192,8 +210,8 @@ export default function JourneySteps() {
   const travelled = useTransform(pos, (r) => `${r * (2 / 3) * 100}%`);
 
   const steps = t.how.steps;
-  const road = (compact: boolean) => (
-    <div role="img" aria-label={t.how.journey.road} className={"relative " + (compact ? "h-16" : "h-24")}>
+  const road = (
+    <div role="img" aria-label={t.how.journey.road} className="relative h-24">
       <div className="absolute left-[16.667%] right-[16.667%] top-[70%] border-t-[3px] border-dashed border-line-strong" />
       <motion.div className="absolute left-[16.667%] top-[70%] border-t-[3px] border-dashed border-brand-orange" style={{ width: still ? "66.667%" : travelled }} />
       {[0, 1, 2].map((i) => (
@@ -202,7 +220,7 @@ export default function JourneySteps() {
         </span>
       ))}
       <motion.div
-        className={"absolute z-10 -translate-x-1/2 " + (compact ? "bottom-[calc(30%+14px)] w-20" : "bottom-[calc(30%+16px)] w-28")}
+        className="absolute bottom-[calc(30%+16px)] z-10 w-28 -translate-x-1/2"
         style={{ left: still ? "83.333%" : left }}
       >
         <motion.div animate={still ? undefined : { y: [0, -2, 0] }} transition={{ duration: 0.6, repeat: Infinity, ease: "easeInOut" }}>
@@ -213,12 +231,12 @@ export default function JourneySteps() {
   );
 
   return (
-    // The scroll track: taller than the screen, so there's room to scroll while the stage stays pinned.
-    <div ref={track} className={"relative mt-8 sm:mt-12 " + (still ? "" : "h-[500vh] lg:h-[450vh]")}>
-      <div className={still ? "" : "sticky top-16 flex h-[calc(100svh-4rem)] flex-col justify-center sm:top-[72px] sm:h-[calc(100svh-72px)]"}>
+    // The scroll track (wide screens): taller than the screen, so there's room to scroll while the stage stays pinned.
+    <div ref={track} className={"relative mt-8 sm:mt-12 " + (still ? "" : "lg:h-[450vh]")}>
+      <div className={still ? "" : "lg:sticky lg:top-[72px] lg:flex lg:h-[calc(100svh-72px)] lg:flex-col lg:justify-center"}>
         {/* wide screens: the road over all three cards */}
         <div className="hidden lg:block">
-          <div className="mb-4">{road(false)}</div>
+          <div className="mb-4">{road}</div>
           <ol className="grid grid-cols-3 gap-6">
             {steps.map((s, i) => (
               <li key={i}>
@@ -228,31 +246,12 @@ export default function JourneySteps() {
           </ol>
         </div>
 
-        {/* phones and tablets: the road, and the step the rider is at */}
-        <div className="lg:hidden">
-          {road(true)}
-          {still ? (
-            <ol className="mt-4 grid gap-5 sm:grid-cols-2">
-              {steps.map((s, i) => (
-                <li key={i}><StepCard i={i} reached title={s.title} body={s.body} still /></li>
-              ))}
-            </ol>
-          ) : (
-            <div className="relative mx-auto mt-3 max-w-md">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={reached}
-                  initial={{ opacity: 0, x: 40 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -40 }}
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <StepCard i={reached} reached title={steps[reached].title} body={steps[reached].body} still={still} />
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          )}
-        </div>
+        {/* phones and tablets: the steps one under another */}
+        <ol className="mx-auto max-w-md lg:hidden">
+          {steps.map((s, i) => (
+            <PhoneStep key={i} i={i} title={s.title} body={s.body} still={still} />
+          ))}
+        </ol>
       </div>
     </div>
   );
