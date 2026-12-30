@@ -1,7 +1,7 @@
 "use client";
 
 import { usePricing } from "@/lib/usePricing";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion, useInView, useMotionValueEvent, useScroll, useSpring, useTransform } from "framer-motion";
 import Link from "next/link";
 import Image, { type StaticImageData } from "next/image";
@@ -20,7 +20,7 @@ import cloud3 from "@/assets/illustrations/landing/hero/cloud-3.webp";
 import LaunchSlip from "@/components/marketing/LaunchSlip";
 import { GREEN_MAP } from "@/components/marketing/craft";
 import { PerkShot, type PerkDemo } from "@/components/marketing/PerkShots";
-import { RunPhone } from "@/components/marketing/RunScreens";
+import { RunPlayer } from "@/components/marketing/RunScreens";
 import { WAITLIST_FORM_ID } from "@/components/marketing/sections/WaitlistSection";
 import StoreButtons from "@/components/marketing/StoreButtons";
 import { isLive, type Platform } from "@/lib/appLinks";
@@ -511,85 +511,6 @@ function ApplySection({ cfg }: { cfg: EarnConfig }) {
   );
 }
 
-/** One step's own phone (phones and tablets, where there's no room to pin one beside the steps): plays when it's on screen. */
-function StepPhone({ role, step }: { role: "agent" | "rider"; step: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const seen = useInView(ref, { amount: 0.55 });
-  return (
-    <div ref={ref} className="mb-5 lg:hidden">
-      <RunPhone role={role} step={step} active={seen} className="mx-auto w-[min(250px,72vw)]" />
-    </div>
-  );
-}
-
-/**
- * A run (or a delivery), start to finish, told on the phone you'd do it on: on a wide screen the phone stays pinned on
- * the left while the steps go by on the right, and switches to each step's app screen as that step reaches the
- * middle of the screen, playing its moment. On phones each step carries its own phone. On the market collage.
- */
-function DayStory({ cfg }: { cfg: EarnConfig }) {
-  const role = cfg.form.kind;
-  const [active, setActive] = useState(0);
-  const items = useRef<(HTMLLIElement | null)[]>([]);
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setActive(Number((e.target as HTMLElement).dataset.i))),
-      { rootMargin: "-45% 0px -45% 0px" },
-    );
-    items.current.forEach((el) => el && io.observe(el));
-    return () => io.disconnect();
-  }, []);
-  return (
-    <div className="mt-10 grid gap-8 lg:mt-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
-      {/* the pinned phone, and where you are in the steps */}
-      <div className="hidden lg:block">
-        <div className="sticky top-[max(6rem,calc(50vh-19rem))]">
-          <RunPhone role={role} step={active} active className="mx-auto w-[300px]" />
-          <div className="mt-5 flex justify-center gap-2" aria-hidden>
-            {cfg.day.map((_, i) => (
-              <span key={i} className={"h-2 rounded-full transition-all duration-300 " + (i === active ? "w-7 bg-brand-orange" : "w-2 bg-ink/20")} />
-            ))}
-          </div>
-        </div>
-      </div>
-      <ol className="space-y-6 lg:space-y-0">
-        {cfg.day.map((d, i) => {
-          const on = i === active;
-          return (
-            <li
-              key={d.title}
-              ref={(el) => {
-                items.current[i] = el;
-              }}
-              data-i={i}
-              className="lg:flex lg:min-h-[76vh] lg:items-center"
-            >
-              <div
-                className={
-                  "w-full rounded-[2rem] bg-surface p-5 ring-1 transition-[box-shadow,transform,opacity] duration-500 sm:p-7 " +
-                  (on ? "shadow-[0_30px_50px_-30px_rgba(90,60,30,0.55)] ring-brand-orange/40 lg:scale-100" : "shadow-sm ring-line lg:scale-[0.97] lg:opacity-70")
-                }
-              >
-                <StepPhone role={role} step={i} />
-                <div className="flex items-start gap-5">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-display text-sm font-extrabold tabular-nums tracking-[0.18em] text-brand-orange-dark">0{i + 1}</p>
-                    <h3 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]">{d.title}</h3>
-                    <p className="mt-2 leading-relaxed text-muted">{d.body}</p>
-                  </div>
-                  <div className="relative hidden h-32 w-32 shrink-0 overflow-hidden rounded-2xl bg-canvas sm:block lg:h-36 lg:w-36">
-                    <Image src={d.art} alt="" aria-hidden fill sizes="144px" className="object-contain p-2" />
-                  </div>
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
-  );
-}
-
 export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
   return (
     <div className="grain-overlay min-h-screen overflow-x-clip bg-canvas text-ink">
@@ -649,17 +570,22 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
           id="day"
           data-nav-tone="sand"
           className="relative scroll-mt-24 bg-[#EFECE4]"
-          // each page its own collage: market stalls and produce for agents, phones, pins and routes for riders
-          style={{ backgroundImage: `url(/images/${cfg.form.kind === "rider" ? "pattern-delivery" : "pattern-stalls"}.jpg)`, backgroundSize: "672px auto" }}
+          // the same delivery collage, wash and heading as "See how it works" on the help page (HelpClient)
+          style={{ backgroundImage: "url(/images/pattern-delivery.jpg)", backgroundSize: "672px auto" }}
         >
           {/* a soft beige wash over the collage, so it sits back behind the phone and the steps */}
-          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[#F3EEE4]/70" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-[#F3EEE4]/80" />
           <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
             <Reveal y={0}>
-              <Eyebrow>How it works</Eyebrow>
-              <H2>{cfg.dayTitle}</H2>
+              <p className="font-display text-sm font-extrabold uppercase tracking-[0.18em] text-brand-orange-dark">How it works</p>
+              <h2 className="mt-2 font-display text-[clamp(2rem,4vw,3rem)] font-extrabold leading-tight tracking-tight">{cfg.dayTitle}</h2>
             </Reveal>
-            <DayStory cfg={cfg} />
+            <p className="mt-3 max-w-xl text-lg text-muted">
+              {cfg.form.kind === "agent" ? "Short, silent clips recorded from the Qyka app. Tap a step to jump to that part." : "Tap a step to jump to that part."}
+            </p>
+            <div className="mt-10">
+              <RunPlayer role={cfg.form.kind} steps={cfg.day} />
+            </div>
           </div>
         </section>
 

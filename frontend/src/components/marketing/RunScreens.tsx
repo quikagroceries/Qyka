@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import Image, { type StaticImageData } from "next/image";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
 
 import { usePricing } from "@/lib/usePricing";
 import { DOOR, MAP_H, MAP_W, ROUTE, StreetMap } from "@/components/marketing/OrderSimulator";
@@ -347,7 +347,6 @@ const SCREENS: Record<Role, ((p: { active: boolean }) => React.ReactElement)[]> 
   rider: [RiderClaim, RiderCollect, RiderRide, RiderCode],
 };
 
-/** The phone, showing step `step`'s screen for `role`. */
 /*
  * Real screen recordings from the app, one per step, where we have them (public/videos, made on the simulator with
  * demo accounts and a local test order). A role listed here plays its clips in the phone instead of the drawn screens.
@@ -356,41 +355,13 @@ const CLIPS: Partial<Record<Role, string[]>> = {
   agent: ["/videos/agent-run-1", "/videos/agent-run-2", "/videos/agent-run-3", "/videos/agent-run-4"],
 };
 
-/** One step's recording: plays from the start whenever its step comes on, loops, and rests on its poster when still. */
-function Clip({ src, active }: { src: string; active: boolean }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const still = !!useReducedMotion();
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || still) return;
-    if (active) {
-      v.currentTime = 0;
-      void v.play().catch(() => {});
-    } else v.pause();
-  }, [active, still, src]);
-  return (
-    <video ref={ref} className="h-full w-full object-cover" poster={`${src}.webp`} muted playsInline loop preload="metadata" aria-hidden>
-      <source src={`${src}.webm`} type="video/webm" />
-      <source src={`${src}.mp4`} type="video/mp4" />
-    </video>
-  );
-}
+const PHONE = "rounded-[2.4rem] border-[9px] border-ink bg-ink shadow-[0_32px_64px_-24px_rgba(33,26,20,0.55)]";
 
-export function RunPhone({ role, step, active, className = "" }: { role: Role; step: number; active: boolean; className?: string }) {
-  const clips = CLIPS[role];
-  if (clips) {
-    const src = clips[Math.min(step, clips.length - 1)];
-    return (
-      <div className={"rounded-[2.4rem] border-[8px] border-ink bg-ink shadow-[0_40px_70px_-30px_rgba(33,26,20,0.6)] " + className}>
-        <div className="relative aspect-[1206/2622] overflow-hidden rounded-[1.9rem] bg-canvas">
-          <Clip key={src} src={src} active={active} />
-        </div>
-      </div>
-    );
-  }
+/** The phone with step `step`'s drawn screen, for a role that has no recordings yet. */
+function DrawnPhone({ role, step, active }: { role: Role; step: number; active: boolean }) {
   const Screen = SCREENS[role][Math.min(step, SCREENS[role].length - 1)];
   return (
-    <div className={"rounded-[2.4rem] border-[8px] border-ink bg-ink shadow-[0_40px_70px_-30px_rgba(33,26,20,0.6)] " + className}>
+    <div className={PHONE}>
       <div className="relative flex aspect-[9/18.5] flex-col overflow-hidden rounded-[1.9rem] bg-canvas">
         <div className="flex items-center justify-between bg-surface px-5 pb-1 pt-2.5 text-[0.65rem] font-bold text-ink">
           <span>09:41</span>
@@ -413,6 +384,157 @@ export function RunPhone({ role, step, active, className = "" }: { role: Role; s
           </motion.div>
         </AnimatePresence>
       </div>
+    </div>
+  );
+}
+
+/** How long a drawn screen stays up before the next step (a recording stays for as long as it runs). */
+const DRAWN_MS = 7000;
+
+export type RunStep = { title: string; body: string; art: StaticImageData };
+
+/**
+ * A run (or a delivery), start to finish, in the same player as the help page's guides (HowToGuide's GuideLibrary):
+ * the phone with a play/pause button and a bar split into the steps under it, and the steps beside it, the one playing
+ * lit up and filling as it goes; tap one to jump there. Each step has its own recording, and the next one follows on
+ * when it ends. It only runs while it's on the screen, and with reduced motion it stays on the chosen step's still.
+ */
+export function RunPlayer({ role, steps }: { role: Role; steps: RunStep[] }) {
+  const still = !!useReducedMotion();
+  const clips = CLIPS[role];
+  const root = useRef<HTMLDivElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const seen = useInView(root, { amount: 0.25 });
+  const [active, setActive] = useState(0);
+  const [part, setPart] = useState(0); // how far through this step, 0 to 1
+  const [paused, setPaused] = useState(false);
+  const running = seen && !paused && !still;
+  const src = clips?.[Math.min(active, clips.length - 1)];
+
+  const jump = (i: number) => {
+    setPart(0);
+    setActive(i);
+    setPaused(false);
+    if (i === active && video.current) video.current.currentTime = 0;
+  };
+  const next = () => {
+    setPart(0);
+    setActive((i) => (i + 1) % steps.length);
+  };
+
+  // recordings: play or hold the clip for the step on show
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    if (running) void v.play().catch(() => {});
+    else v.pause();
+  }, [running, src]);
+
+  // drawn screens: a clock moves the bar along, then on to the next step
+  useEffect(() => {
+    if (clips || !running) return;
+    const t = setInterval(() => setPart((p) => Math.min(1, p + 100 / DRAWN_MS)), 100);
+    return () => clearInterval(t);
+  }, [clips, running, active]);
+  useEffect(() => {
+    if (clips || part < 1) return;
+    setPart(0);
+    setActive((i) => (i + 1) % steps.length);
+  }, [clips, part, steps.length]);
+
+  const fill = (i: number) => (i < active ? 1 : i > active ? 0 : still ? 1 : part);
+
+  return (
+    <div ref={root} className="grid gap-10 lg:grid-cols-[minmax(0,290px)_1fr] lg:items-center lg:gap-16">
+      {/* the phone, its step-by-step progress, and play/pause */}
+      <div className="mx-auto w-full max-w-[270px] lg:mx-0 lg:max-w-none">
+        {src ? (
+          <div className={PHONE}>
+            <div className="relative aspect-[1206/2622] overflow-hidden rounded-[1.8rem] bg-canvas">
+              {still ? (
+                <Image src={`${src}.webp`} alt={steps[active].title} fill sizes="290px" className="object-cover" />
+              ) : (
+                <video
+                  key={src}
+                  ref={video}
+                  className="absolute inset-0 h-full w-full object-cover"
+                  poster={`${src}.webp`}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onTimeUpdate={(e) => setPart(e.currentTarget.duration ? e.currentTarget.currentTime / e.currentTarget.duration : 0)}
+                  onEnded={next}
+                  aria-label={`${steps[active].title}, shown in the Qyka app`}
+                >
+                  <source src={`${src}.webm`} type="video/webm" />
+                  <source src={`${src}.mp4`} type="video/mp4" />
+                </video>
+              )}
+            </div>
+          </div>
+        ) : (
+          <DrawnPhone role={role} step={active} active={seen} />
+        )}
+        <div className="mt-4 flex items-center gap-3">
+          {!still ? (
+            <button
+              type="button"
+              onClick={() => setPaused((p) => !p)}
+              aria-label={paused ? "Play" : "Pause"}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink text-white transition hover:bg-ink/85 active:scale-95"
+            >
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
+                <path d={paused ? "M8 5.5v13l10-6.5z" : "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"} />
+              </svg>
+            </button>
+          ) : null}
+          <div className="flex flex-1 gap-1" aria-hidden>
+            {steps.map((s, i) => (
+              <span key={s.title} className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/15">
+                <span className="block h-full rounded-full bg-brand-orange" style={{ width: `${fill(i) * 100}%` }} />
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* the steps */}
+      <ol className="space-y-2.5">
+        {steps.map((s, i) => {
+          const on = i === active;
+          return (
+            <li key={s.title}>
+              <button
+                type="button"
+                onClick={() => jump(i)}
+                aria-current={on ? "step" : undefined}
+                className={
+                  "relative flex w-full items-center gap-4 overflow-hidden rounded-2xl p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-orange-dark " +
+                  (on ? "bg-white shadow-[0_14px_30px_-22px_rgba(90,60,30,0.6)] ring-1 ring-brand-orange/50" : "bg-white/50 ring-1 ring-transparent hover:bg-white/80")
+                }
+              >
+                {clips ? (
+                  <span className="relative h-[92px] w-[52px] shrink-0 overflow-hidden rounded-lg border border-line bg-canvas">
+                    <Image src={`${clips[Math.min(i, clips.length - 1)]}.webp`} alt="" fill sizes="52px" className="object-cover object-top" />
+                  </span>
+                ) : (
+                  <span className="relative h-[92px] w-[72px] shrink-0 overflow-hidden rounded-lg border border-line bg-canvas">
+                    <Image src={s.art} alt="" fill sizes="72px" className="object-contain p-1" />
+                  </span>
+                )}
+                <span className="min-w-0">
+                  <span className="flex items-baseline gap-2">
+                    <span className={"font-display text-sm font-extrabold " + (on ? "text-brand-orange-dark" : "text-faint")}>{i + 1}</span>
+                    <span className="font-display text-lg font-bold text-ink">{s.title}</span>
+                  </span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted">{s.body}</span>
+                </span>
+                {on && !still ? <span aria-hidden className="absolute bottom-0 left-0 h-[3px] bg-brand-orange" style={{ width: `${part * 100}%` }} /> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

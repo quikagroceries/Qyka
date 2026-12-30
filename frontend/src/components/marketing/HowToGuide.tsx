@@ -27,15 +27,18 @@ export type Guide = {
   sub: string;
   video: string;
   poster: string;
+  /** How long the clip runs, in seconds (shown in the list of guides). */
+  secs: number;
   steps: Step[];
 };
 
 export const SEND_LIST_GUIDE: Guide = {
   id: "guide-send-list",
   title: "Write your list and send it",
-  sub: "About a minute, start to finish. This is the real app.",
+  sub: "Half a minute, start to finish. This is the real app.",
   video: "/guides/send-list.mp4",
   poster: "/guides/send-list-poster.jpg",
+  secs: 29,
   steps: [
     {
       title: "Write your list",
@@ -46,19 +49,19 @@ export const SEND_LIST_GUIDE: Guide = {
     {
       title: "Pick a market",
       body: "Choose where your agent should shop. You can change it later.",
-      at: 9.2,
+      at: 11.3,
       shot: marketShot,
     },
     {
       title: "Add your address",
       body: "Search your street, then add a landmark, like the gate colour, so your rider finds you.",
-      at: 11.0,
+      at: 14.0,
       shot: addressShot,
     },
     {
       title: "Check the estimate and place it",
       body: "You see the total before anything is charged. You pay the estimate to start, and whatever isn't spent comes back to your wallet.",
-      at: 20.1,
+      at: 21.7,
       shot: estimateShot,
     },
   ],
@@ -70,6 +73,7 @@ export const TRACK_ORDER_GUIDE: Guide = {
   sub: "See where your order is, from the market to your door.",
   video: "/guides/track-order.mp4",
   poster: "/guides/track-order-poster.jpg",
+  secs: 17,
   steps: [
     {
       title: "Open Track",
@@ -80,19 +84,19 @@ export const TRACK_ORDER_GUIDE: Guide = {
     {
       title: "See what's happening now",
       body: "Tap the order. It says what your agent is doing right now and which step comes next.",
-      at: 4.0,
+      at: 3.5,
       shot: progressShot,
     },
     {
       title: "Meet your agent",
       body: "Your agent's name is on the order. Tap Chat with agent to ask about an item or a stall.",
-      at: 8.0,
+      at: 7.4,
       shot: agentShot,
     },
     {
       title: "Watch items get bought",
       body: "Live from the market ticks each item off as your agent buys it.",
-      at: 11.7,
+      at: 12.0,
       shot: liveShot,
     },
   ],
@@ -272,7 +276,6 @@ export function GuideLibrary({ guides = GUIDES }: { guides?: Guide[] }) {
     const end = guide.steps[i + 1]?.at ?? (length || start + 1);
     return Math.min(1, Math.max(0, (time - start) / Math.max(0.1, end - start)));
   };
-  const seconds = (gd: Guide) => Math.max(10, Math.round((gd.steps[gd.steps.length - 1].at + 4) / 5) * 5);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[15rem_minmax(0,290px)_1fr] lg:items-start lg:gap-10">
@@ -298,7 +301,7 @@ export function GuideLibrary({ guides = GUIDES }: { guides?: Guide[] }) {
                   </span>
                   <span className="min-w-0">
                     <span className="block font-display text-[0.95rem] font-bold leading-snug text-ink">{gd.title}</span>
-                    <span className="mt-0.5 block text-xs font-semibold text-muted">{gd.steps.length} steps · {seconds(gd)}s</span>
+                    <span className="mt-0.5 block text-xs font-semibold text-muted">{gd.steps.length} steps · {gd.secs}s</span>
                   </span>
                 </button>
               </li>
