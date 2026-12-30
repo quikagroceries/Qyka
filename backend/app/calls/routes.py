@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, Depends
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.activity.models import ActivityEvent
@@ -12,6 +13,10 @@ from app.notifications import push
 from app.orders.service import load_order_for_participant
 
 router = APIRouter()
+
+
+class StartCallIn(BaseModel):
+    video: bool = False
 
 
 def _log(db: AsyncSession, order, user: User, kind: str, summary: str) -> None:
@@ -42,19 +47,22 @@ async def get_call_token(
 async def start_call(
     order_id: uuid.UUID,
     background: BackgroundTasks,
+    body: StartCallIn | None = None,  # older app versions send nothing: a voice call
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict:
     """Ring the other person on this order, and get the token to join the call. If they were already ringing you,
     this answers their call instead (both tapped call at once)."""
     order = await load_order_for_participant(db, order_id, user.id)
-    call, joined = await service.start(db, order=order, user=user)
+    video = body.video if body else False
+    call, joined = await service.start(db, order=order, user=user, video=video)
     if call.caller_id == user.id and call.status == "ringing" and not joined:
-        _log(db, order, user, "call.started", "Started a call")
+        _log(db, order, user, "call.started", "Started a video call" if call.video else "Started a call")
         first = (user.full_name or "").split(" ")[0] or "Qyka"
         tokens = await push.tokens_for(db, call.callee_id)
         background.add_task(
-            push.send_now, tokens, title=f"{first} is calling", body="Tap to answer the call on Qyka.",
+            push.send_now, tokens,
+            title=f"{first} is video calling" if call.video else f"{first} is calling", body="Tap to answer the call on Qyka.",
             data={"kind": "call", "call_id": str(call.id), "order_id": str(order.id)}, channel="calls_ring", category="call",
         )
     return {"call": await service.describe(db, call, user), **service.create_room_token(order_id=order.id, user=user)}

@@ -1,6 +1,6 @@
-"""Voice calls between an order's customer and its agent.
+"""Voice and video calls between an order's customer and its agent.
 
-The sound goes through LiveKit: the room is the order id, so both people always land in the same room. Tokens are
+The sound and picture go through LiveKit: the room is the order id, so both people always land in the same room. Tokens are
 made here, locally (an HMAC-signed JWT via LiveKit's server SDK), with no network call to LiveKit.
 
 The `calls` table is how the two phones agree on what's happening: the caller starts a call (it rings: an instant push,
@@ -64,7 +64,8 @@ async def _miss(db: AsyncSession, call: Call, caller: User | None = None) -> Non
     if caller is None:
         caller = await db.get(User, call.caller_id)
     who = (caller.full_name or "").split(" ")[0] if caller and caller.full_name else "your agent"
-    await notifications.send(db, user_id=call.callee_id, kind="call_missed", message=f"Missed call from {who}.", order_id=call.order_id)
+    what = "Missed video call" if call.video else "Missed call"
+    await notifications.send(db, user_id=call.callee_id, kind="call_missed", message=f"{what} from {who}.", order_id=call.order_id)
 
 
 async def settle(db: AsyncSession, call: Call) -> Call:
@@ -84,7 +85,7 @@ async def live_call_on(db: AsyncSession, order_id: uuid.UUID) -> Call | None:
     return next((c for c in rows if c.status in LIVE), None)
 
 
-async def start(db: AsyncSession, *, order, user: User) -> tuple[Call, bool]:
+async def start(db: AsyncSession, *, order, user: User, video: bool = False) -> tuple[Call, bool]:
     """Ring the other person on the order. If a call is already ringing or live on this order, it's that call:
     returned with joined=True when it was the other person ringing you, so the app answers it instead."""
     if not configured():
@@ -99,7 +100,7 @@ async def start(db: AsyncSession, *, order, user: User) -> tuple[Call, bool]:
             await db.flush()
             return existing, True
         return existing, False
-    call = Call(order_id=order.id, caller_id=user.id, callee_id=other, status="ringing", created_at=_now())
+    call = Call(order_id=order.id, caller_id=user.id, callee_id=other, status="ringing", video=video, created_at=_now())
     db.add(call)
     await db.flush()
     return call, False
@@ -154,6 +155,7 @@ async def describe(db: AsyncSession, call: Call, viewer: User) -> dict:
         "id": str(call.id),
         "order_id": str(call.order_id),
         "status": call.status,
+        "video": call.video,
         "outgoing": viewer.id == call.caller_id,
         "created_at": _aware(call.created_at).isoformat() if call.created_at else None,
         "answered_at": _aware(call.answered_at).isoformat() if call.answered_at else None,

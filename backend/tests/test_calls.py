@@ -220,3 +220,28 @@ async def test_outsider_cannot_start_or_see_a_call(client, db_session_factory, m
     assert (await client.post(f"/calls/{order_id}/start", headers=outsider)).status_code == 403
     assert (await client.get(f"/calls/{call_id}", headers=outsider)).status_code == 404
     assert (await client.post(f"/calls/{call_id}/answer", headers=outsider)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_video_call_tells_the_other_phone(client, db_session_factory, monkeypatch):
+    _livekit(monkeypatch)
+    sent = _no_push(monkeypatch)
+    order_id, cust, agent = await _setup_order(client, db_session_factory)
+
+    r = await client.post(f"/calls/{order_id}/start", headers=cust, json={"video": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["call"]["video"] is True
+    assert "video calling" in sent[0]["title"]
+    assert (await client.get("/calls/incoming", headers=agent)).json()["call"]["video"] is True
+
+    # The caller gives up: the agent is told it was a video call.
+    call_id = r.json()["call"]["id"]
+    await client.post(f"/calls/{call_id}/end", headers=cust)
+    notes = (await client.get("/notifications", headers=agent)).json()
+    items = notes["items"] if isinstance(notes, dict) else notes
+    assert any("Missed video call" in n["message"] for n in items)
+
+    # Older apps send nothing extra: still a voice call.
+    r = await client.post(f"/calls/{order_id}/start", headers=cust)
+    assert r.json()["call"]["video"] is False
+    assert "video" not in sent[1]["title"]
