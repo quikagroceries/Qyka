@@ -4,17 +4,17 @@ import { CONTACT_EMAIL, mailto } from "@/lib/contact";
 import { useState } from "react";
 import Link from "next/link";
 import Image, { type StaticImageData } from "next/image";
-import { AGENT_FAQ, RIDER_FAQ } from "@/content/earnFaq";
+import { AGENT_FAQ /* RIDERS OFF: , RIDER_FAQ */ } from "@/content/earnFaq";
 import routeArt from "@/assets/illustrations/delivery-map-route.webp";
 import walletArt from "@/assets/illustrations/wallet.webp";
 import agentArt from "@/assets/illustrations/landing/shopper-agent.webp";
-import riderArt from "@/assets/illustrations/landing/dispatch-rider.webp";
+// RIDERS OFF: import riderArt from "@/assets/illustrations/landing/dispatch-rider.webp";
 import trustArt from "@/assets/illustrations/handshake.webp";
 import chatArt from "@/assets/illustrations/landing/icon-chat.webp";
 import listArt from "@/assets/illustrations/landing/step-write-list.webp";
 import HelpAnswers, { type AnswerGroup } from "@/components/marketing/HelpAnswers";
 import HelpContact from "@/components/marketing/HelpContact";
-import { GREEN_MAP } from "@/components/marketing/craft";
+// RIDERS OFF: import { GREEN_MAP } from "@/components/marketing/craft";
 
 // each topic's picture and tint at the head of its answers
 const GROUP_LOOK: Record<string, { art: StaticImageData; tint: string }> = {
@@ -23,14 +23,14 @@ const GROUP_LOOK: Record<string, { art: StaticImageData; tint: string }> = {
   Delivery: { art: routeArt, tint: "#FBE7D5" },
   Safety: { art: trustArt, tint: "#E4ECDC" },
   "For agents": { art: agentArt, tint: "#FBE7D5" },
-  "For riders": { art: riderArt, tint: "#E4ECDC" },
+  // RIDERS OFF: "For riders": { art: riderArt, tint: "#E4ECDC" },
 };
 
 // Every answer on the page: the shoppers' questions, then the agents' and riders' (shared with their own pages).
 const GROUPS: { name: string; questions: { q: string; a: string }[] }[] = [
   ...LANDING.faq.groups.map((g) => ({ name: g.name, questions: [...g.questions] })),
   { name: "For agents", questions: AGENT_FAQ },
-  { name: "For riders", questions: RIDER_FAQ },
+  // RIDERS OFF: { name: "For riders", questions: RIDER_FAQ },
 ];
 const groupId = (name: string) => "topic-" + name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -40,7 +40,7 @@ const TOPICS: Topic[] = [
   { title: "Orders & tracking", body: "Sending your list, what each step means, and where your order is.", groups: ["Ordering", "Delivery"], art: routeArt, tint: "#FBE7D5" },
   { title: "Payments & refunds", body: "Paying upfront, the final bill, fees and your change.", groups: ["Payment"], art: walletArt, tint: "#F6EBD0" },
   { title: "Become an agent", body: "What you need, how runs work and how you're paid.", groups: ["For agents"], art: agentArt, tint: "#FBE7D5", more: { label: "The agent page", href: "/for-agents" } },
-  { title: "Become a rider", body: "Claiming deliveries, pickup codes and how riders are paid.", groups: ["For riders"], art: riderArt, tint: "#E4ECDC", more: { label: "The rider page", href: "/for-riders" } },
+  // RIDERS OFF: { title: "Become a rider", body: "Claiming deliveries, pickup codes and how riders are paid.", groups: ["For riders"], art: riderArt, tint: "#E4ECDC", more: { label: "The rider page", href: "/for-riders" } },
   { title: "Trust & safety", body: "How agents are vetted and every naira is accounted for.", groups: ["Safety"], art: trustArt, tint: "#E4ECDC", more: { label: "Trust & safety", href: "/trust-and-safety" } },
   { title: "Something else", body: "Can't find it here? Write to us and a real person will reply.", groups: [], art: chatArt, tint: "#F1ECE2" },
 ];
@@ -108,7 +108,7 @@ export default function HelpClient() {
                   </span>
                 </button>
               );
-              const [orders, payments, agents, riders, trust, other] = TOPICS;
+              const [orders, payments, agents, /* RIDERS OFF: riders, */ trust, other] = TOPICS;
               const top = GROUPS.find((g) => g.name === "Ordering")!.questions.slice(0, 3);
               return (
                 <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:grid-rows-[15rem_15rem]">
@@ -138,8 +138,9 @@ export default function HelpClient() {
                   </div>
                   <Tile t={payments} cls="bg-[#F6E6BE] text-ink" />
                   <Tile t={agents} cls="bg-brand-orange text-[#1A1A1A]" />
-                  <Tile t={trust} cls="bg-[#DDE8D3] text-ink" />
-                  <Tile t={riders} cls="text-[#FFF6EA]" style={GREEN_MAP} dark />
+                  {/* RIDERS OFF: sm:col-span-2 fills the rider tile's space; take it off when that tile is back */}
+                  <Tile t={trust} cls="bg-[#DDE8D3] text-ink sm:col-span-2" />
+                  {/* RIDERS OFF: <Tile t={riders} cls="text-[#FFF6EA]" style={GREEN_MAP} dark /> */}
                   {/* not here: a person */}
                   <div className="relative flex flex-col items-start gap-4 overflow-hidden rounded-[2rem] bg-ink p-6 text-[#FFF6EA] sm:col-span-2 sm:flex-row sm:items-center lg:col-span-4">
                     <span className="relative h-16 w-16 shrink-0">

@@ -15,7 +15,7 @@ import { HandInput, ListSlip, SLIP_ROW, SLIP_TITLE } from "@/components/marketin
  * so it lands sorted).
  */
 
-const TOPICS = ["My order", "Paying or a refund", "Becoming an agent", "Becoming a rider", "A safety concern", "Something else"];
+const TOPICS = ["My order", "Paying or a refund", "Becoming an agent", /* RIDERS OFF: "Becoming a rider", */ "A safety concern", "Something else"];
 const NEEDS_ORDER = new Set(["My order", "Paying or a refund", "A safety concern"]);
 
 /** The "About:" choice on the note: the topic in handwriting with a little arrow, opening a paper list of the topics

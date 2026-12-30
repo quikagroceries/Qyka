@@ -33,7 +33,7 @@ const BELIEFS = [
   },
   {
     title: "Pre-pilot honesty",
-    body: "We're opening carefully. Waitlist for customers, applications for agents and riders, live app when you have access.",
+    body: "We're opening carefully. Waitlist for customers, applications for agents, live app when you have access.",
     bar: "bg-brand-orange-dark",
   },
 ];
@@ -277,7 +277,7 @@ export default function AboutUs() {
                 Come along for the pilot.
               </SplitReveal>
               <p className="mt-3 max-w-md text-ink/70">
-                Join the waitlist as a customer, apply as an agent or rider, or open the live app
+                Join the waitlist as a customer, apply as an agent, or open the live app
                 if you already have access.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -294,12 +294,14 @@ export default function AboutUs() {
                 >
                   Agent
                 </Link>
+                {/* RIDERS OFF:
                 <Link
                   href="/for-riders"
                   className="inline-flex min-h-[48px] items-center rounded-full border-2 border-ink/15 px-6 text-sm font-bold text-ink transition hover:bg-ink/5"
                 >
                   Rider
                 </Link>
+                */}
               </div>
             </div>
             <ClipReveal direction="right" className="overflow-hidden rounded-[1.75rem]">

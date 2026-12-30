@@ -6,7 +6,7 @@ import hubDropoff from "@/assets/illustrations/hub-dropoff.webp";
 import agentWaiting from "@/assets/illustrations/agent-waiting.webp";
 import payStall from "@/assets/illustrations/pay-stall.webp";
 import earnPayoutMoment from "@/assets/illustrations/earn-payout-moment.webp";
-import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
+// RIDERS OFF: import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
 
 const CFG: EarnConfig = {
   eyebrow: "For agents",
@@ -32,8 +32,8 @@ const CFG: EarnConfig = {
     {
       title: "You know the market",
       body: "Stalls, seasons and who sells what, not a warehouse aisle.",
-      ifNot: "Agents shop a market they already know well: that's what customers are paying for. If you'd rather be on the move, delivering could suit you better.",
-      elsewhere: { label: "Deliver with Qyka", href: "/for-riders" },
+      ifNot: "Agents shop a market they already know well: that's what customers are paying for.",
+      // RIDERS OFF: elsewhere: { label: "Deliver with Qyka", href: "/for-riders" },
     },
     {
       title: "You're phone-fluent",
@@ -71,12 +71,13 @@ const CFG: EarnConfig = {
     art: earnPayoutMoment,
   },
   estimator: { pay: "agent", unit: "Orders", min: 5, max: 30, start: 15, footnote: "That's the base pay for a normal shop; long shops pay a little more. Actual earnings depend on the runs you complete." },
-  other: {
-    label: "Got wheels instead? Deliver with Qyka",
-    href: "/for-riders",
-    art: dispatchRider,
-    blurb: "Collect orders from a market hub and ride them to the customer's door.",
-  },
+  // RIDERS OFF:
+  // other: {
+  //   label: "Got wheels instead? Deliver with Qyka",
+  //   href: "/for-riders",
+  //   art: dispatchRider,
+  //   blurb: "Collect orders from a market hub and ride them to the customer's door.",
+  // },
 };
 
 export default function ForAgents() {

@@ -58,7 +58,7 @@ export type EarnConfig = {
   // Applying happens in the Qyka app (the full registration, saved as you go); the website only takes waitlist sign-ups.
   // `steps`: what the sign-up in the app asks for, ticked off on the apply slip; `done`: the line under the stamp.
   app: { body: string; steps: string[]; done: string; webTitle: string; webBody: string };
-  other: { label: string; href: string; art: StaticImageData; blurb: string };
+  other?: { label: string; href: string; art: StaticImageData; blurb: string };
 };
 
 function Eyebrow({ children }: { children: string }) {
@@ -641,6 +641,7 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
         <ApplySection cfg={cfg} />
 
         {/* CROSS-LINK */}
+        {cfg.other ? (
         <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
           <Reveal>
             <Link
@@ -658,6 +659,7 @@ export default function EarnPage({ cfg }: { cfg: EarnConfig }) {
             </Link>
           </Reveal>
         </section>
+        ) : null}
       </main>
       <MarketingFooter />
       <HelpWidget />

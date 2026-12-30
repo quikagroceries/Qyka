@@ -27,12 +27,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.8,
     },
-    {
-      url: `${baseUrl}/for-riders`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
+    // RIDERS OFF:
+    // {
+    //   url: `${baseUrl}/for-riders`,
+    //   lastModified: new Date(),
+    //   changeFrequency: "weekly",
+    //   priority: 0.8,
+    // },
     {
       url: `${baseUrl}/help`,
       lastModified: new Date(),

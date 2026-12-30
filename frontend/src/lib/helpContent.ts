@@ -27,8 +27,8 @@ export const FAQS = [
     a: `We’re opening carefully with ${PILOT}. Join the waitlist and we’ll tell you when shopping opens in your area.`,
   },
   {
-    q: "Can I become a Qyka agent or rider?",
-    a: "Yes. Agents apply on the Agent page if they already know a market's stalls and prices; riders apply on the Rider page to carry orders from a market hub to the customer's door. Both earn on completed runs. Hubs are set up by Qyka directly - to host one in your market, get in touch.",
+    q: "Can I become a Qyka agent?",
+    a: "Yes. Agents apply on the Agent page if they already know a market's stalls and prices, and earn on completed runs. Hubs are set up by Qyka directly - to host one in your market, get in touch.",
   },
   {
     q: "How does my order get from the market to me?",
@@ -56,11 +56,12 @@ export const HELP_TOPICS = [
     body: "Requirements, how runs are assigned, and how payouts work.",
     href: "/for-agents",
   },
-  {
-    title: "Become a Rider",
-    body: "Claiming deliveries, collecting from market hubs with your code, and how rider earnings are paid out.",
-    href: "/for-riders",
-  },
+  // RIDERS OFF:
+  // {
+  //   title: "Become a Rider",
+  //   body: "Claiming deliveries, collecting from market hubs with your code, and how rider earnings are paid out.",
+  //   href: "/for-riders",
+  // },
   {
     title: "Trust & safety",
     body: "How Qyka keeps cash off the street and every purchase accountable.",

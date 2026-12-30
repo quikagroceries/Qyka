@@ -9,7 +9,7 @@ import footerStrip from "@/assets/illustrations/footer.webp";
 
 const COLUMNS = [
   { key: "qyka", links: [["how", "/#how-it-works"], ["help", "/help"]] },
-  { key: "earn", links: [["agent", "/for-agents"], ["rider", "/for-riders"]] },
+  { key: "earn", links: [["agent", "/for-agents"] /* RIDERS OFF: , ["rider", "/for-riders"] */] },
   { key: "company", links: [["about", "/about"], ["trust", "/trust-and-safety"]] },
 ] as const;
 

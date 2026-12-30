@@ -114,7 +114,7 @@ export default function HelpHero({
         </h1>
         <Reveal y={16} delay={0.3}>
           <p className="mx-auto mt-6 max-w-2xl text-balance text-lg leading-relaxed text-ink/70 sm:text-xl">
-            Orders, payments, agents and riders, answered. And when you&apos;d rather ask, a real person replies.
+            Orders, payments and agents, answered. And when you&apos;d rather ask, a real person replies.
           </p>
         </Reveal>
 
@@ -136,7 +136,7 @@ export default function HelpHero({
                   if (e.key === "Enter" && matches[0]) pick(matches[0].id);
                   if (e.key === "Escape") box.current?.blur();
                 }}
-                placeholder="Search: payment, delivery, riders…"
+                placeholder="Search: payment, delivery, agents…"
                 aria-label="Search help"
                 className="min-w-0 flex-1 bg-transparent py-2.5 text-lg text-ink placeholder:text-faint focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />

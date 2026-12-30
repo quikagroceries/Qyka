@@ -179,8 +179,8 @@ export default function WaitlistSection() {
     const guess = guessPlatform();
     // Coming from For agents / For riders (?role=agent): start with that role picked.
     const asked = new URLSearchParams(window.location.search).get("role");
-    const role = asked === "agent" || asked === "rider" ? (asked as Role) : null;
-    setDraft({ ...EMPTY, platform: guess ?? "", ...(saved || {}), ...(role ? { role } : {}) });
+    const role = asked === "agent" /* RIDERS OFF: || asked === "rider" */ ? (asked as Role) : null;
+    setDraft({ ...EMPTY, platform: guess ?? "", ...(saved || {}), ...(saved?.role === "rider" ? { role: "" } : {}) /* RIDERS OFF: drop a rider pick saved earlier */, ...(role ? { role } : {}) });
     setJoined(readJson(JOINED_KEY));
   }, []);
 
@@ -397,8 +397,8 @@ export default function WaitlistSection() {
 
                   <fieldset>
                     <legend className={labelClass}>{w.role}</legend>
-                    <div id="wl-role" tabIndex={-1} className="mb-2 grid grid-cols-3 gap-2">
-                      {(["customer", "agent", "rider"] as const).map((r) => (
+                    <div id="wl-role" tabIndex={-1} className="mb-2 grid grid-cols-2 gap-2">{/* RIDERS OFF: grid-cols-3 with riders */}
+                      {(["customer", "agent" /* RIDERS OFF: , "rider" */] as const).map((r) => (
                         <RoleCard key={r} on={draft.role === r} label={w.roles[r]} art={ROLE_ART[r]} onPress={() => update("role", r)} />
                       ))}
                     </div>

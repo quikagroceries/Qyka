@@ -10,7 +10,7 @@ import SectionHead from "@/components/marketing/SectionHead";
 import { GREEN_MAP } from "@/components/marketing/craft";
 
 import shopperAgent from "@/assets/illustrations/landing/shopper-agent.webp";
-import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
+// RIDERS OFF: import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
 
 
 /*
@@ -142,9 +142,10 @@ export default function EarnSection(_props: { caption: string }) {
   return (
     <section className="relative mx-auto max-w-6xl px-4 pb-20 pt-16 sm:px-6 sm:pb-24 sm:pt-24">
       <SectionHead eyebrow={t.earn.eyebrow} title={t.earn.title} sub={t.earn.sub} />
-      <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-10">
+      {/* RIDERS OFF: with two badges this was "mt-6 grid gap-8 md:grid-cols-2 md:gap-10" */}
+      <div className="mx-auto mt-6 max-w-xl">
         <Badge kind="agent" n="01" art={shopperAgent} href="/for-agents" delay={0} />
-        <Badge kind="rider" n="02" art={dispatchRider} href="/for-riders" delay={0.12} />
+        {/* RIDERS OFF: <Badge kind="rider" n="02" art={dispatchRider} href="/for-riders" delay={0.12} /> */}
       </div>
     </section>
   );

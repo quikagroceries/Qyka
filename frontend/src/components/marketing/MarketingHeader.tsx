@@ -14,7 +14,7 @@ import { scrollToSection } from "@/lib/scrollToSection";
 import { GREEN_MAP } from "@/components/marketing/craft";
 
 import shopperAgent from "@/assets/illustrations/landing/shopper-agent.webp";
-import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
+// RIDERS OFF: import dispatchRider from "@/assets/illustrations/landing/dispatch-rider.webp";
 
 /*
  * The site header, kept to what someone deciding about Qyka needs: how it works, whether their market is on it, how
@@ -170,7 +170,7 @@ export default function MarketingHeader({ overlay = false }: { overlay?: boolean
 
   const earn: EarnItem[] = [
     { href: "/for-agents", art: shopperAgent, title: t.earn.agent.cta, sub: t.earn.agent.body },
-    { href: "/for-riders", art: dispatchRider, title: t.earn.rider.cta, sub: t.earn.rider.body },
+    // RIDERS OFF: { href: "/for-riders", art: dispatchRider, title: t.earn.rider.cta, sub: t.earn.rider.body },
   ];
   const earning = earn.some((e) => path === e.href);
   const links = [
