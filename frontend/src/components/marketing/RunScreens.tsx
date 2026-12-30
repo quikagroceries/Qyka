@@ -82,7 +82,7 @@ const Btn = ({ on, children, tone = "ink" }: { on?: boolean; children: React.Rea
 function AgentAccept({ active }: { active: boolean }) {
   const pay = usePricing().agentBasePay;
   const b = useBeats(active, 2, 1100);
-  const items = ["Tomatoes · 2 paint", "Garri · 2 cups", "Eggs · 1 crate", "Pepper · 1 bag", "Onions · 5", "Plantain · 1 bunch"];
+  const items = ["Tomatoes · 2 pints", "Garri · 2 cups", "Eggs · 1 crate", "Pepper · 1 bag", "Onions · 5", "Plantain · 1 bunch"];
   return (
     <>
       <Bar title="New run" sub="Your market · just now" />
@@ -129,7 +129,7 @@ function AgentChat({ active }: { active: boolean }) {
           <span className="relative mb-1 block h-20 overflow-hidden rounded-xl bg-white/60">
             <Image src={tomatoes} alt="" fill sizes="160px" className="object-contain p-1" />
           </span>
-          Tomatoes look fresh. 2 paint for ₦3,200.
+          Tomatoes look fresh. 2 pints for ₦3,200.
         </Pop>
         <Pop show={b >= 2} className="max-w-[70%] self-start rounded-2xl rounded-bl-md bg-white px-3 py-2 text-ink ring-1 ring-line">
           Perfect, go ahead 👍

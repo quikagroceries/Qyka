@@ -19,6 +19,7 @@ import { isLive } from "@/lib/appLinks";
 import { SHOW_COUNT_FROM, goToWaitlist } from "@/components/marketing/sections/WaitlistSection";
 import { Reveal } from "@/components/marketing/motion";
 import { WordReveal } from "@/components/marketing/anim";
+import { onSite } from "@/lib/markets";
 import { SKIES, SKY_GRADIENT, STARS, SUN, lagosClock, timeLeft, useSky, type Sky } from "@/components/marketing/heroSky";
 import { CLOSE_HOUR, OPEN_HOUR, clock } from "@/lib/marketHours";
 
@@ -119,11 +120,10 @@ function Pop({ still, delay, className, children }: { still: boolean; delay: num
  * Abuja markets, so the board keeps changing even while only one market is live.
  */
 const ABUJA_MARKETS = ["Wuse Market", "Garki Market", "Utako Market", "Kado Fish Market", "Kubwa Village Market", "Nyanya Market"];
-const isAbuja = (m: { city?: string | null; state?: string | null }) => /abuja|fct/i.test(`${m.city ?? ""} ${m.state ?? ""}`);
 
 /** The names for the gate: live Abuja markets, then the well-known ones, each once. */
 export function gateMarkets(live: { name: string; city?: string | null; state?: string | null }[]): string[] {
-  return [...new Set([...live.filter(isAbuja).map((m) => m.name), ...ABUJA_MARKETS])];
+  return [...new Set([...live.filter(onSite).map((m) => m.name), ...ABUJA_MARKETS])];
 }
 
 /** The name on the gate's board, taking turns through the Abuja markets. */
@@ -304,21 +304,13 @@ export default function Hero({ markets = [] }: { markets?: string[] }) {
             }
           >
             <MarketClock sky={sky} />
-            <span className="font-display font-extrabold">{status.label}</span>
+            <span className="font-display font-extrabold">{status.label}</span>{" "}
             <span aria-hidden className={"h-3.5 w-px " + (dark ? "bg-white/25" : "bg-ink/15")} />
             <span className={"font-semibold " + (dark ? "text-[#FFF6EA]/70" : "text-ink/60")}>{status.detail}</span>
           </p>
           <h1 className={"font-display text-[clamp(2.9rem,min(7.4vw,10.5svh),6rem)] font-extrabold leading-[0.95] tracking-[-0.04em] transition-colors duration-1000 " + (dark ? "text-[#FFF6EA]" : "text-ink")}>
             <span className="block"><WordReveal key={t.hero.titleA} text={t.hero.titleA} /></span>
-            {(() => {
-              const w = t.hero.titleB.split(" ");
-              return (
-                <span className="block">
-                  <span className={dark ? "text-brand-orange" : "text-brand-orange-dark"}><WordReveal key={w[0]} text={w[0]} delay={0.25} /></span>
-                  {w.length > 1 && <>{" "}<WordReveal key={w.slice(1).join(" ")} text={w.slice(1).join(" ")} delay={0.35} /></>}
-                </span>
-              );
-            })()}
+            <span className={"block " + (dark ? "text-brand-orange" : "text-brand-orange-dark")}><WordReveal key={t.hero.titleB} text={t.hero.titleB} delay={0.3} /></span>
           </h1>
           <Reveal y={16} delay={0.35}>
             <p className={"mx-auto mt-4 max-w-xl text-balance text-lg leading-relaxed transition-colors duration-1000 sm:text-xl " + (dark ? "text-[#FFF6EA]/75" : "text-ink/70")}>{t.hero.short}</p>

@@ -21,16 +21,16 @@ export const PRIVACY: LegalDoc = {
   title: "Your data, in",
   accent: "plain words",
   lede: "What we collect when you shop or earn with Qyka, why we need it, who else sees it, and how long we keep it.",
-  updated: "17 December 2026",
+  updated: "30 December 2026",
   sections: [
     {
       id: "who-we-are",
       title: "Who is responsible for your data",
-      short: "Qyka Technologies Ltd decides how your data is used, and answers for it.",
+      short: "Qyka Groceries Limited decides how your data is used, and answers for it.",
       body: (
         <>
           <p>
-            <strong>Qyka Technologies Ltd</strong>, Abuja, Nigeria, is the data controller for the personal data described
+            <strong>Qyka Groceries Limited</strong>, Abuja, Nigeria, is the data controller for the personal data described
             here. {/* LEGAL-CHECK: RC number and registered address. */} You can reach us, including our data protection
             contact, at <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
           </p>
@@ -52,7 +52,7 @@ export const PRIVACY: LegalDoc = {
             <li>Your name, phone number and email, and your Google account name and email if you sign in with Google.</li>
             <li>Delivery addresses, landmarks and the map pin you drop.</li>
             <li>Your orders: shopping lists, voice notes you record, budgets, substitutions you approve, and delivery confirmations.</li>
-            <li>Messages, photos and in-app calls between you and your agent or rider. We don&rsquo;t record calls.</li>
+            <li>Messages, photos and in-app voice and video calls between you and your agent or rider. We don&rsquo;t record calls, sound or picture.</li>
             <li>Payments and wallet activity, such as amounts, dates and payment references. Your card details stay with our payment partner.</li>
             <li>Ratings and reports you send about an order.</li>
           </ul>
@@ -79,8 +79,9 @@ export const PRIVACY: LegalDoc = {
           <h3>From your device</h3>
           <ul>
             <li>
-              A push-notification token, so we can send order updates. The microphone and camera are used only when you tap
-              to record a voice note or take a photo.
+              A push-notification token, so we can send order updates. The microphone and camera are used only when you
+              record a voice note, take a photo, or are on a call. A voice call never uses your camera, and you can turn it off
+              at any time during a video call.
             </li>
             <li>Basic records of how you use the app (for example, sign-ins and order steps), and error reports if the app crashes.</li>
           </ul>
@@ -124,7 +125,7 @@ export const PRIVACY: LegalDoc = {
         <>
           <h3>People on your order</h3>
           <ul>
-            <li>Your agent sees your list, voice note, budget and chat, and can call you in the app.</li>
+            <li>Your agent sees your list, voice note, budget and chat, and can voice or video call you in the app. On a video call you see each other, unless one of you turns the camera off.</li>
             <li>
               The hub shopkeeper sees what was bought, to check it against your list. Your rider sees your name, phone number
               and delivery address, to bring your order.
@@ -138,7 +139,7 @@ export const PRIVACY: LegalDoc = {
             <li><strong>Termii</strong>: sign-in codes by text message. <strong>Resend</strong>: emails.</li>
             <li><strong>Google</strong>: &ldquo;Sign in with Google&rdquo;, and maps for addresses and routes.</li>
             <li><strong>Expo and Firebase</strong>: push notifications.</li>
-            <li><strong>LiveKit</strong>: in-app voice calls.</li>
+            <li><strong>LiveKit</strong>: in-app voice and video calls. The sound and picture pass through its servers while you talk.</li>
             <li><strong>Cloudinary</strong>: storing photos and voice notes. Identity documents are kept in private storage.</li>
             <li><strong>Render</strong>: hosting our servers and database. <strong>Sentry</strong>: crash and error reports.</li>
           </ul>

@@ -20,7 +20,7 @@ export type QuickItem = { label: string; add: string; src: StaticImageData };
 // market. Tapping one drops it straight into the list box above.
 export const QUICK_ITEMS: QuickItem[] = [
   { label: "Tomatoes", add: "Tomatoes, 1 basket", src: tomatoes },
-  { label: "Pepper", add: "Fresh pepper, 1 paint", src: pepper },
+  { label: "Pepper", add: "Fresh pepper, 1 pint", src: pepper },
   { label: "Onions", add: "Onions, 1 bag", src: onion },
   { label: "Garri", add: "Garri, 2 cups", src: garri },
   { label: "Rice", add: "Rice, 1 bag", src: riceBag },

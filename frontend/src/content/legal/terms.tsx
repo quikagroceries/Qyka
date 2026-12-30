@@ -16,16 +16,16 @@ export const TERMS: LegalDoc = {
   title: "The rules of",
   accent: "a market run",
   lede: "What you agree to when you use Qyka to shop, or to earn as an agent, rider or shopkeeper. Each part starts with a short version in plain words.",
-  updated: "17 December 2026",
+  updated: "30 December 2026",
   sections: [
     {
       id: "who-we-are",
       title: "Who we are",
-      short: "Qyka is run by Qyka Technologies Ltd in Abuja. Using the app or website means you accept these terms.",
+      short: "Qyka is run by Qyka Groceries Limited in Abuja. Using the app or website means you accept these terms.",
       body: (
         <>
           <p>
-            Qyka (&ldquo;Qyka&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) is operated by <strong>Qyka Technologies Ltd</strong>, a
+            Qyka (&ldquo;Qyka&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;) is operated by <strong>Qyka Groceries Limited</strong>, a
             company in Nigeria based in Abuja. {/* LEGAL-CHECK: add RC number and registered address. */}
             These terms cover the Qyka app, the Qyka Rider app and this website.
           </p>

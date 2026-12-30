@@ -29,8 +29,8 @@ export const en = {
   },
   hero: {
     eyebrow: "Your personal shopper at the market",
-    titleA: "The market,",
-    titleB: "shopped for you.",
+    titleA: "Your market runs",
+    titleB: "made easy.",
     sub: "Send your list in plain words. A real person shops it fresh, bargains stall prices, sends live photos in chat, and it lands at your door.",
     // The four pieces of an order around the headline (Hero).
     rider: (m: number) => `Your rider · ${m} min away`,
@@ -65,7 +65,7 @@ export const en = {
     opening: "Opening…",
     fine: "No sign-up to start · Pay only for what's bought",
     tapToAdd: "Tap to add",
-    placeholders: ["Tomatoes, 1 basket", "Garri, 2 cups", "Palm oil, 2 litres", "Fresh pepper, 1 paint", "Eggs, 1 crate"],
+    placeholders: ["Tomatoes, 1 basket", "Garri, 2 cups", "Palm oil, 2 litres", "Fresh pepper, 1 pint", "Eggs, 1 crate"],
     pickedFresh: "Picked fresh",
     liveUpdates: "Live updates",
     webDivider: "Or jot your list down now, and send it from the app",
@@ -101,7 +101,7 @@ export const en = {
         refund: "Back to your wallet",
       },
       list: {
-        market: "Mile 12 Market",
+        market: "Wuse Market",
         search: "Type an item, e.g. garri 2 cups",
         add: "Add",
         yourList: "Your list",
@@ -119,7 +119,7 @@ export const en = {
         next: "Type a few items, then send your list.",
       },
       chat: {
-        meta: "Your agent · Mile 12 Market",
+        meta: "Your agent · Wuse Market",
         title: "Amaka is shopping",
         guide: "A real person at the stalls. She sends photos and prices before she buys anything.",
         next: "Watch the chat.",
@@ -166,7 +166,7 @@ export const en = {
       listA: "Tomatoes",
       listAQty: "1 basket",
       listB: "Fresh pepper",
-      listBQty: "1 paint",
+      listBQty: "1 pint",
       agent: "Amaka · your agent",
       agentSays: "Fresh tatashe, ₦3,500. Approve?",
       approved: "Approved",
@@ -189,7 +189,7 @@ export const en = {
       needItems: "Add something to your list first, then watch your agent shop it.",
       backToList: "Back to step 1",
       agentName: "Amaka",
-      agentMeta: "Mile 12 Market · 4.9 rated",
+      agentMeta: "Wuse Market · 4.9 rated",
       online: "Online",
       hi: (names: string) => `Hi, I'm Amaka. Got your list: ${names}. Heading into the market now.`,
       photo: (name: string, price: string) => `${name}, fresh this morning. ${price} for this one.`,
@@ -215,7 +215,7 @@ export const en = {
   markets: {
     eyebrow: "Markets",
     title: "Pick your market.",
-    sub: (n: number) => `${n} open now, more opening soon. Tap one to see what it sells and when it opens.`,
+    sub: (n: number) => `${n} open now, more opening soon. Tap ${n === 1 ? "it" : "one"} to see what it sells and when it opens.`,
     subClosed: (n: number, opens: string) =>
       n === 1
         ? `1 market on Qyka, closed right now. It opens ${opens}. Tap it to see what it sells.`
@@ -423,8 +423,8 @@ export const pcm: Dict = {
   },
   hero: {
     eyebrow: "Person wey go shop market for you",
-    titleA: "Market dey",
-    titleB: "come meet you.",
+    titleA: "Your market runs",
+    titleB: "don easy.",
     sub: "Send your list. Person wey sabi market go shop am fresh, you go dey chat with am, and e go reach your door.",
     rider: (m: number) => `Your rider · ${m} min remain`,
     shoppingIn: "We dey shop for",
@@ -457,7 +457,7 @@ export const pcm: Dict = {
     opening: "E dey open…",
     fine: "No need to sign up to start · Pay only for wetin dem buy",
     tapToAdd: "Tap to add",
-    placeholders: ["Tomatoes, 1 basket", "Garri, 2 cups", "Palm oil, 2 litres", "Fresh pepper, 1 paint", "Eggs, 1 crate"],
+    placeholders: ["Tomatoes, 1 basket", "Garri, 2 cups", "Palm oil, 2 litres", "Fresh pepper, 1 pint", "Eggs, 1 crate"],
     pickedFresh: "Fresh from market",
     liveUpdates: "Live update",
     webDivider: "Or write your list now, send am from the app",
@@ -492,7 +492,7 @@ export const pcm: Dict = {
         refund: "E go return your wallet",
       },
       list: {
-        market: "Mile 12 Market",
+        market: "Wuse Market",
         search: "Type wetin you need, e.g. garri 2 cups",
         add: "Add",
         yourList: "Your list",
@@ -510,7 +510,7 @@ export const pcm: Dict = {
         next: "Type some things, then send your list.",
       },
       chat: {
-        meta: "Your agent · Mile 12 Market",
+        meta: "Your agent · Wuse Market",
         title: "Amaka dey shop",
         guide: "Real person wey dey market. She go send picture and price before she buy anything.",
         next: "Watch the chat.",
@@ -556,7 +556,7 @@ export const pcm: Dict = {
       listA: "Tomatoes",
       listAQty: "1 basket",
       listB: "Fresh pepper",
-      listBQty: "1 paint",
+      listBQty: "1 pint",
       agent: "Amaka · your agent",
       agentSays: "Fresh tatashe, ₦3,500. You gree?",
       approved: "I gree",
@@ -579,7 +579,7 @@ export const pcm: Dict = {
       needItems: "Add something to your list first, then see how your agent go shop am.",
       backToList: "Go back to step 1",
       agentName: "Amaka",
-      agentMeta: "Mile 12 Market · 4.9 rating",
+      agentMeta: "Wuse Market · 4.9 rating",
       online: "E dey online",
       hi: (names: string) => `Hello, na Amaka. I don see your list: ${names}. I dey enter market now.`,
       photo: (name: string, price: string) => `${name}, fresh this morning. ${price} for this one.`,
@@ -605,7 +605,7 @@ export const pcm: Dict = {
   markets: {
     eyebrow: "Markets",
     title: "Pick your market.",
-    sub: (n: number) => `${n} don open, more dey come soon. Tap one make you see wetin dem sell and when e dey open.`,
+    sub: (n: number) => `${n} don open, more dey come soon. Tap ${n === 1 ? "am" : "one"} make you see wetin dem sell and when e dey open.`,
     subClosed: (n: number, opens: string) =>
       n === 1
         ? `1 market dey Qyka, e don close for now. E go open ${opens}. Tap am make you see wetin dem sell.`

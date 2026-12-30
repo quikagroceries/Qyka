@@ -8,7 +8,7 @@ import { AnimatePresence, motion } from "framer-motion";
 
 import Brand from "@/components/ui/Brand";
 import LanguageSwitcher from "@/components/marketing/LanguageSwitcher";
-import { useT } from "@/lib/locale";
+import { useLocale, useT } from "@/lib/locale";
 import { isLive } from "@/lib/appLinks";
 import { scrollToSection } from "@/lib/scrollToSection";
 import { GREEN_MAP } from "@/components/marketing/craft";
@@ -106,7 +106,7 @@ function EarnMenu({ items, label, active, dark }: { items: EarnItem[]; label: st
         aria-expanded={open}
         aria-haspopup="true"
         className={
-          "inline-flex items-center gap-1 rounded-full px-3 py-2 text-[0.95rem] font-medium transition-colors duration-300 " +
+          "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] font-medium transition-colors duration-300 " +
           (active ? (dark ? "text-brand-orange" : "text-brand-orange-dark") : dark ? "text-[#FFF6EA]/75 hover:text-[#FFF6EA]" : "text-ink/70 hover:text-ink")
         }
       >
@@ -150,6 +150,9 @@ export default function MarketingHeader({ overlay = false }: { overlay?: boolean
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const t = useT();
+  const [locale] = useLocale();
+  // The Pidgin links are longer, so the bar is wider for them.
+  const width = locale === "pcm" ? { snug: "max-w-[63rem]", wide: "max-w-[66rem]" } : { snug: "max-w-[54rem]", wide: "max-w-[60rem]" };
   const live = isLive("qyka");
   const path = usePathname();
   const sectionTone = useNavTone();
@@ -192,7 +195,7 @@ export default function MarketingHeader({ overlay = false }: { overlay?: boolean
   };
 
   const linkClass = (href: string) =>
-    "rounded-full px-3 py-2 text-[0.95rem] font-medium transition-colors duration-300 " +
+    "whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] font-medium transition-colors duration-300 " +
     (path === href ? (dark ? "text-brand-orange" : "text-brand-orange-dark") : dark ? "text-[#FFF6EA]/75 hover:text-[#FFF6EA]" : "text-ink/70 hover:text-ink");
 
   const row = "flex min-h-[52px] items-center justify-between font-display text-lg font-bold";
@@ -214,7 +217,7 @@ export default function MarketingHeader({ overlay = false }: { overlay?: boolean
         className={
           "mx-auto rounded-[1.4rem] border transition-[max-width,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] " +
           (barOn ? tone.bar + " shadow-[0_14px_34px_-18px_rgba(40,25,10,0.45)] " : "border-transparent bg-transparent shadow-none ") +
-          (scrolled && !open ? "max-w-[54rem]" : "max-w-[60rem]")
+          (scrolled && !open ? width.snug : width.wide)
         }
       >
         <div className="flex h-14 items-center justify-between gap-3 pl-3 pr-2 sm:h-[60px] sm:pl-4">
@@ -234,7 +237,7 @@ export default function MarketingHeader({ overlay = false }: { overlay?: boolean
             <LanguageSwitcher dark={dark} className="hidden lg:inline-flex" />
             <Link
               href={live ? "/#get-app" : "/#waitlist-form"}
-              className="inline-flex min-h-[44px] items-center rounded-full bg-brand-orange px-5 font-display text-[0.95rem] font-bold text-[#1A1A1A] transition hover:bg-brand-orange-dark active:scale-[0.98]"
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full bg-brand-orange px-5 font-display text-[0.95rem] font-bold text-[#1A1A1A] transition hover:bg-brand-orange-dark active:scale-[0.98]"
             >
               {live ? t.nav.getApp : t.waitlist.heroButton}
             </Link>

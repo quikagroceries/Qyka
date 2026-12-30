@@ -56,7 +56,7 @@ export default function DeviceMockup() {
                   </svg>
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-sm font-semibold text-muted line-through">Fresh pepper &middot; paint</span>
+                  <span className="text-sm font-semibold text-muted line-through">Fresh pepper &middot; pint</span>
                 </div>
               </div>
               <span className="text-sm font-bold text-muted line-through">₦500</span>

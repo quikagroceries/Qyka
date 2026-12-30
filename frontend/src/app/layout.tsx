@@ -5,6 +5,7 @@ import LocaleSync from "@/components/marketing/LocaleSync";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import ContentBoot from "@/components/marketing/ContentBoot";
 import { fetchOverrides } from "@/lib/content";
+import { SITE_URL } from "@/lib/site";
 
 // Logo wordmark only ("Qyka" / "Groceries" beside the mark in the expanded
 // sidebar) - a decorative display face, never used for real UI text.
@@ -65,9 +66,9 @@ const caveat = Caveat({
 });
 
 export const metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://qykagroceries.com"),
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Qyka Groceries — Real groceries, shopped for you",
+    default: "Qyka Groceries — Your market runs made easy",
     template: "%s | Qyka Groceries",
   },
   description:
@@ -83,7 +84,7 @@ export const metadata = {
   ],
   icons: { icon: "/favicon.png" },
   openGraph: {
-    title: "Qyka Groceries — Real groceries, shopped for you",
+    title: "Qyka Groceries — Your market runs made easy",
     description:
       "Real groceries, shopped for you — from open-air markets to supermarkets. Built for how Nigerian shopping actually works.",
     url: "https://qykagroceries.com",
@@ -93,7 +94,7 @@ export const metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Qyka Groceries — Real groceries, shopped for you",
+    title: "Qyka Groceries — Your market runs made easy",
     description:
       "A remote personal shopper for groceries — Nigerian open-air markets and supermarkets alike.",
   },
@@ -103,7 +104,7 @@ export const metadata = {
 const ORGANIZATION_JSON_LD = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "Qyka Technologies Ltd",
+  name: "Qyka Groceries Limited",
   url: "https://qykagroceries.com",
   logo: "https://qykagroceries.com/favicon.png",
   sameAs: [

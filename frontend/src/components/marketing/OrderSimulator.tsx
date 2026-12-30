@@ -37,14 +37,14 @@ export type Item = { id: string; name: string; unit: string; price: number; alt:
 // The few market items the demo knows, with the names people actually type for them. Prices are examples.
 export const ITEMS: Item[] = [
   { id: "tomatoes", name: "Tomatoes", unit: "1 basket", price: 2500, alt: { label: "a smaller basket", price: 1800 }, src: tomatoes, aliases: ["tomato", "tomatoes", "tomatos"] },
-  { id: "pepper", name: "Fresh pepper", unit: "1 paint", price: 1800, alt: { label: "half a paint", price: 1000 }, src: pepper, aliases: ["pepper", "rodo", "tatashe", "ata", "shombo", "scotch bonnet"] },
+  { id: "pepper", name: "Fresh pepper", unit: "1 pint", price: 1800, alt: { label: "half a pint", price: 1000 }, src: pepper, aliases: ["pepper", "rodo", "tatashe", "ata", "shombo", "scotch bonnet"] },
   { id: "onions", name: "Onions", unit: "1 bag", price: 3000, alt: { label: "half a bag", price: 1700 }, src: onion, aliases: ["onion", "onions", "alubosa"] },
   { id: "garri", name: "Garri", unit: "2 cups", price: 1200, alt: { label: "1 cup", price: 700 }, src: garri, aliases: ["garri", "gari", "eba"] },
   { id: "eggs", name: "Eggs", unit: "1 crate", price: 4200, alt: { label: "half a crate", price: 2300 }, src: eggs, aliases: ["egg", "eggs", "eyin"] },
   { id: "bananas", name: "Bananas", unit: "1 bunch", price: 1000, alt: { label: "a smaller bunch", price: 600 }, src: bananas, aliases: ["banana", "bananas", "ogede"] },
-  { id: "rice", name: "Rice", unit: "1 paint", price: 4500, alt: { label: "half a paint", price: 2400 }, src: rice, aliases: ["rice", "ofada", "iresi"] },
+  { id: "rice", name: "Rice", unit: "1 pint", price: 4500, alt: { label: "half a pint", price: 2400 }, src: rice, aliases: ["rice", "ofada", "iresi"] },
   { id: "yam", name: "Yam", unit: "2 tubers", price: 3600, alt: { label: "1 tuber", price: 1800 }, src: yam, aliases: ["yam", "yams", "isu"] },
-  { id: "beans", name: "Beans", unit: "1 paint", price: 3800, alt: { label: "half a paint", price: 2000 }, src: beans, aliases: ["beans", "bean", "ewa", "oloyin", "honey beans"] },
+  { id: "beans", name: "Beans", unit: "1 pint", price: 3800, alt: { label: "half a pint", price: 2000 }, src: beans, aliases: ["beans", "bean", "ewa", "oloyin", "honey beans"] },
   { id: "okra", name: "Okra", unit: "1 heap", price: 800, alt: { label: "a small heap", price: 500 }, src: okra, aliases: ["okra", "okro", "ila"] },
   { id: "crayfish", name: "Crayfish", unit: "1 cup", price: 1500, alt: { label: "half a cup", price: 800 }, src: crayfish, aliases: ["crayfish", "cray fish", "ede"] },
 ];
@@ -56,7 +56,7 @@ const norm = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").t
  * The search: an item matches when one of its names starts with any word typed (or the whole phrase), so "tat",
  * "garri 2 cups" and "a crate of eggs" all find something. Anything else isn't in the demo, and isn't added.
  */
-const FILLER = new Set(["and", "the", "some", "with", "for", "one", "two", "small", "big", "half", "fresh", "cup", "cups", "bag", "bags", "paint", "basket", "bunch", "heap", "crate", "tubers"]);
+const FILLER = new Set(["and", "the", "some", "with", "for", "one", "two", "small", "big", "half", "fresh", "cup", "cups", "bag", "bags", "paint", "pint", "pints", "basket", "bunch", "heap", "crate", "tubers"]);
 
 export function search(query: string): Item[] {
   const q = norm(query);
@@ -72,7 +72,7 @@ export function amountIn(query: string, item: Item): string | null {
   let rest = " " + norm(query) + " ";
   for (const a of [...item.aliases].sort((x, y) => y.length - x.length)) rest = rest.replace(new RegExp(` ${a} `, "g"), " ");
   rest = rest.replace(/ of /g, " ").replace(/\s+/g, " ").trim();
-  return rest && /\d|half|small|big|crate|paint|bag|cup|basket|bunch|heap|tuber/.test(rest) ? rest : null;
+  return rest && /\d|half|small|big|crate|paint|pint|bag|cup|basket|bunch|heap|tuber/.test(rest) ? rest : null;
 }
 
 const naira = (n: number) => "₦" + n.toLocaleString("en-NG");

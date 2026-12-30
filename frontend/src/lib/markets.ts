@@ -47,6 +47,14 @@ export function isOrderable(m: { status?: string | null; is_active?: boolean }) 
 }
 
 /**
+ * We launch in Abuja, so the website only shows Abuja markets. The others stay in the backend, untouched.
+ * To show them again, make this return true.
+ */
+export function onSite(m: { city?: string | null; state?: string | null }) {
+  return /abuja|fct/i.test(`${m.city ?? ""} ${m.state ?? ""}`);
+}
+
+/**
  * The one "is this market card open/closed/soon" calculation - shared by
  * every place a market shows up as a card (Home's teaser row, the full
  * Markets directory) so they can't drift onto different rules.
@@ -84,7 +92,7 @@ export function coverImageForMarket(m: { image_url?: string | null; venue_type?:
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
 const REVALIDATE_SECONDS = 300;
 
-/** All public markets, or [] if the API can't be reached (never breaks a build).
+/** The markets the website shows (see onSite), or [] if the API can't be reached (never breaks a build).
  * Markets without a slug are dropped: an older backend (e.g. mid-deploy, when
  * Vercel builds before Render has finished) returns rows with no slug, and
  * every page/link here is keyed on it. */
@@ -94,7 +102,7 @@ export async function fetchMarkets(): Promise<Market[]> {
     const res = await fetch(`${API_BASE}/markets`, { next: { revalidate: REVALIDATE_SECONDS }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) return [];
     const list = await res.json();
-    return Array.isArray(list) ? list.filter((m) => typeof m?.slug === "string" && m.slug) : [];
+    return Array.isArray(list) ? list.filter((m) => typeof m?.slug === "string" && m.slug && onSite(m)) : [];
   } catch {
     return [];
   }
@@ -132,5 +140,6 @@ export async function fetchMarketBySlug(slug: string): Promise<Market | null> {
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Market API returned ${res.status}`);
-  return res.json();
+  const market: Market = await res.json();
+  return onSite(market) ? market : null;
 }
