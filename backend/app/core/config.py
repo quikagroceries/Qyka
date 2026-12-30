@@ -36,10 +36,20 @@ class Settings(BaseSettings):
     @classmethod
     def _async_driver(cls, v: str) -> str:
         """Hosts like Render hand out plain postgres:// / postgresql:// URLs;
-        the app (and alembic) need the asyncpg driver spelled out."""
+        the app (and alembic) need the asyncpg driver spelled out. Neon's
+        URLs also end in ?sslmode=require&channel_binding=require: asyncpg calls
+        the first one `ssl` and doesn't know the second."""
         for prefix in ("postgres://", "postgresql://"):
             if v.startswith(prefix):
-                return "postgresql+asyncpg://" + v[len(prefix):]
+                v = "postgresql+asyncpg://" + v[len(prefix):]
+        if v.startswith("postgresql+asyncpg://") and "?" in v:
+            base, query = v.split("?", 1)
+            params = [
+                "ssl=" + p.split("=", 1)[1] if p.startswith("sslmode=") else p
+                for p in query.split("&")
+                if p and not p.startswith("channel_binding=")
+            ]
+            v = base + ("?" + "&".join(params) if params else "")
         return v
 
     # Auth

@@ -97,6 +97,27 @@ async def test_an_unreachable_database_means_not_ready(client):
     assert "db down" not in r.text                                              # nothing about the failure leaks
 
 
+@pytest.mark.asyncio
+async def test_a_database_too_slow_to_answer_means_not_ready_and_the_session_is_cleared(client, monkeypatch):
+    import asyncio
+    cleared = []
+
+    class Slow:
+        async def execute(self, *a, **k):
+            await asyncio.sleep(5)
+
+        async def rollback(self):
+            cleared.append(True)
+
+    async def slow_db():
+        yield Slow()
+    monkeypatch.setattr(health, "_DB_TIMEOUT_SECONDS", 0.05)
+    app.dependency_overrides[get_db] = slow_db
+    r = await client.get("/health/ready")
+    assert r.status_code == 503 and r.json() == {"status": "unavailable", "reason": "database"}
+    assert cleared == [True]
+
+
 def test_there_is_exactly_one_migration_head():
     """Two heads would make `alembic upgrade head` refuse to run - and fail every deploy."""
     from alembic.config import Config

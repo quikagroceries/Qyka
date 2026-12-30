@@ -76,6 +76,20 @@ def test_a_complete_production_configuration_starts():
     assert s.is_production and s.is_deployed and s.deployment_problems() == []
 
 
+@pytest.mark.parametrize(
+    "given, used",
+    [
+        ("postgres://u:p@h/d", "postgresql+asyncpg://u:p@h/d"),
+        ("postgresql://u:p@h/d?sslmode=require&channel_binding=require", "postgresql+asyncpg://u:p@h/d?ssl=require"),
+        ("postgresql://u:p@h/d?channel_binding=require", "postgresql+asyncpg://u:p@h/d"),
+        ("postgresql+asyncpg://u:p@h/d?ssl=require", "postgresql+asyncpg://u:p@h/d?ssl=require"),
+        ("sqlite+aiosqlite:///:memory:", "sqlite+aiosqlite:///:memory:"),
+    ],
+)
+def test_database_urls_are_put_in_the_form_the_driver_understands(given, used):
+    assert Settings(_env_file=None, database_url=given).database_url == used
+
+
 def test_settings_refuses_default_secret_in_production():
     with pytest.raises(RuntimeError, match="JWT_SECRET"):
         _deployed(jwt_secret="change-me-in-production")
