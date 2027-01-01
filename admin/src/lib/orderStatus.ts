@@ -110,7 +110,7 @@ export function summarizeOrderStatus(order): string {
     case "packed":
       return "Packed, waiting for pickup";
     case "out_for_delivery":
-      return "Out for delivery";
+      return order.courier_name ? `Out for delivery with ${order.courier_name}` : "Out for delivery";
     case "delivered":
     case "closed":
       return "Delivered";

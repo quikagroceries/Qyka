@@ -45,3 +45,7 @@ export const CHART_CRITICAL_VS_ORANGE = "#991B1B";
 // recharts' generic slate defaults, so the charts read as part of THIS app.
 export const CHART_GRID = "#ebe7e0";
 export const CHART_AXIS_TEXT = "#8a8178";
+
+// Orders ready at a hub with nobody carrying them yet: someone here has to book a courier.
+export const needsCourier = (orders: any[]): number =>
+  orders.filter((o) => o.status === "ready_for_pickup" && !o.rider_id).length;

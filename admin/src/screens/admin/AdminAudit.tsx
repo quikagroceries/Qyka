@@ -40,6 +40,7 @@ const LABELS: Record<string, string> = {
   "order.cancel": "Cancelled an order and refunded",
   "order.raise_cap": "Raised an order's spending cap",
   "order.assign_agent": "Assigned an agent",
+  "order.send_courier": "Sent an order with a courier",
   "order.release_rider": "Released a rider's claim",
   "vendor_transfer.acknowledge": "Acknowledged a failed vendor payout",
   "rider.set_status": "Suspended or reactivated a rider",

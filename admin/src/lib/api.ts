@@ -394,6 +394,9 @@ export const api = {
     request(`/admin/orders/${orderId}/reassign-agent`, { method: "POST", body: { agent_id: agentId, note } }),
   setHubStage: (orderId: string, stage: string, note: string) =>
     request(`/admin/orders/${orderId}/set-hub-stage`, { method: "POST", body: { stage, note } }),
+  getOrderCourier: (orderId: string) => request(`/admin/orders/${orderId}/courier`),
+  sendWithCourier: (orderId: string, courier: { name: string; phone: string; cost: string }) =>
+    request(`/admin/orders/${orderId}/courier`, { method: "POST", body: courier }),
   adminConfirmDelivery: (orderId: string, note: string) =>
     request(`/admin/orders/${orderId}/confirm-delivery`, { method: "POST", body: { note } }),
   moveAgentMarket: (userId: string, marketId: string) =>

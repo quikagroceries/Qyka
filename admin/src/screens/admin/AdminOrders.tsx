@@ -15,7 +15,8 @@ import { CardSkeleton } from "@/components/ui/Skeleton";
 import Input from "@/components/ui/Input";
 import OrderInterventions from "@/components/admin/OrderInterventions";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { formatAge } from "@/lib/adminUtils";
+import CourierCard from "@/components/admin/CourierCard";
+import { formatAge, needsCourier } from "@/lib/adminUtils";
 import { marketTone, TONE_COVER } from "@/lib/vendorVisuals";
 import { coverImageForMarket } from "@/lib/markets";
 import { summarizeOrderStatus } from "@/lib/orderStatus";
@@ -327,6 +328,8 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
             </Card>
           )}
 
+          <CourierCard order={order} onDone={() => { refresh(); onAssigned?.(); }} />
+
           <OrderInterventions
             order={order}
             agents={agents}
@@ -451,11 +454,11 @@ function AdminOrders() {
   const shoppingCount = all.filter((o) => o.status === "shopping").length;
   const HUB_STATUSES = ["dropped_at_hub", "received_by_hub", "ready_for_pickup"];
   const atHub = all.filter((o) => HUB_STATUSES.includes(o.status)).length;
-  // RIDERS OFF: const needsRider = all.filter((o) => o.status === "ready_for_pickup" && !o.rider_id).length;
+  const waitingForCourier = needsCourier(all);
   const visible = all.filter((o) => {
     if (filter === "unassigned" && o.agent_id) return false;
     if (filter === "at_hub" && !HUB_STATUSES.includes(o.status)) return false;
-    if (filter === "needs_rider" && !(o.status === "ready_for_pickup" && !o.rider_id)) return false;
+    if (filter === "needs_courier" && !(o.status === "ready_for_pickup" && !o.rider_id)) return false;
     if (filter === "stuck" && !o.stuck) return false;
     if (!search) return true;
     return [o.status, marketName(o.market_id), o.agent_id, o.customer_id, o.id].some((v) =>
@@ -466,11 +469,11 @@ function AdminOrders() {
   return (
     <div>
       <AdminPageHeader icon="basket" section="Operations" title="Orders" description="Every order still in flight — not yet delivered, closed, or cancelled.">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <StatTile label="In flight" value={all.length} />
           <StatTile label="Being shopped" value={shoppingCount} />
           <StatTile label="At a hub" value={atHub} />
-          {/* RIDERS OFF: <StatTile label="Needs a rider" value={needsRider} /> */}
+          <StatTile label="Needs a courier" value={waitingForCourier} />
           <StatTile label="Stuck" value={stuckCount} />
         </div>
       </AdminPageHeader>
@@ -481,7 +484,7 @@ function AdminOrders() {
             { key: "all", label: `All (${all.length})` },
             { key: "unassigned", label: `Unassigned (${unassigned})` },
             { key: "at_hub", label: `At a hub (${atHub})` },
-            // RIDERS OFF: { key: "needs_rider", label: `Needs a rider (${needsRider})` },
+            { key: "needs_courier", label: `Needs a courier (${waitingForCourier})` },
             { key: "stuck", label: `Stuck (${stuckCount})` },
           ]}
           value={filter}

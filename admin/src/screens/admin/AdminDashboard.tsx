@@ -12,7 +12,7 @@ import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import ChartTooltip from "@/components/ui/ChartTooltip";
 import { CardSkeleton } from "@/components/ui/Skeleton";
-import { LOW_FLOAT_BALANCE, CHART_CRITICAL_VS_ORANGE, CHART_GRID, CHART_AXIS_TEXT } from "@/lib/adminUtils";
+import { LOW_FLOAT_BALANCE, CHART_CRITICAL_VS_ORANGE, CHART_GRID, CHART_AXIS_TEXT, needsCourier } from "@/lib/adminUtils";
 import { usePolling } from "@/lib/usePolling";
 
 const ORANGE = "#EE9A5A";
@@ -169,9 +169,12 @@ function AdminDashboard() {
                 <Icon name="basket" className="h-4 w-4" /> In-flight orders
               </div>
               <div className="text-3xl font-extrabold text-ink">{inFlight.count}</div>
-              <div className="mt-2 flex gap-3 text-sm">
+              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm">
                 <span className={inFlight.unassigned > 0 ? "font-bold text-amber-700" : "text-faint"}>
                   {inFlight.unassigned} unassigned
+                </span>
+                <span className={needsCourier(inFlight.orders) > 0 ? "font-bold text-amber-700" : "text-faint"}>
+                  {needsCourier(inFlight.orders)} need{needsCourier(inFlight.orders) === 1 ? "s" : ""} a courier
                 </span>
                 <span className={inFlight.stuck > 0 ? "font-bold text-red-600" : "text-faint"}>
                   {inFlight.stuck} stuck
