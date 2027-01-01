@@ -129,6 +129,7 @@ closed, clearing old sign-in codes and sessions) are done by a separate worker
 process, not the API:
 ```
 python -m app.jobs.worker            # locally, with the same .env
+# or JOBS_IN_API=1 on the API: it runs the jobs itself, no separate worker (app/jobs/in_api.py)
 docker compose run --rm api python -m app.jobs.worker
 ```
 It runs the jobs in `app/jobs/registry.py` when each is due, records every run

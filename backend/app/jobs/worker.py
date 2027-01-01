@@ -68,7 +68,11 @@ async def main() -> None:
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
+    await run_loop(stop)
 
+
+async def run_loop(stop: asyncio.Event) -> None:
+    """Run the jobs until told to stop. (Also used by in_api.py.)"""
     logger.info("worker started with %d jobs", len(JOBS))
     next_due: dict[str, float] = {}
     last_beat = 0.0

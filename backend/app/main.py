@@ -29,6 +29,7 @@ from app.dev.routes import router as dev_router
 from app.float.routes import router as float_router
 from app.hubs.routes import router as hubs_router
 from app.investors.routes import router as investors_router
+from app.jobs.in_api import jobs_running
 from app.jit.routes import router as jit_router
 from app.locations.routes import router as locations_router
 from app.markets.routes import router as markets_router
@@ -56,7 +57,8 @@ async def lifespan(app: FastAPI):
         await admin_service.bootstrap_admin(
             session, settings.bootstrap_admin_email, settings.bootstrap_admin_password
         )
-    yield
+    async with jobs_running():
+        yield
 
 
 API_DESCRIPTION = """

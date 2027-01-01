@@ -22,5 +22,6 @@ ENTRYPOINT ["sh", "entrypoint.sh"]
 # WEB_CONCURRENCY = worker processes (each holds its own DB pool: see db_pool_size in
 # core/config.py before raising it). --proxy-headers because Render terminates TLS in
 # front of us; --no-access-log because our own request logger replaces it (and never
-# prints query strings).
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]
+# prints query strings). `exec`, so the host's "please stop" reaches uvicorn rather than the
+# shell, and requests and jobs in progress finish instead of being killed.
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]
