@@ -145,6 +145,12 @@ class HubStageIn(BaseModel):
     note: str = Field(..., min_length=3, max_length=300)
 
 
+class CourierIn(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    phone: str = Field(..., max_length=30)
+    cost: Decimal = Field(..., ge=0, le=100000, decimal_places=2)
+
+
 class NoteIn(BaseModel):
     note: str = Field(..., min_length=3, max_length=300)
 

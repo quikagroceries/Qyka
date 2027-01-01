@@ -17,6 +17,7 @@ from app.admin import audit, ops, two_factor
 from app.content.models import SiteContent
 from app.investors.models import InvestorLink
 from app.investors.routes import hash_token, link_is_live
+from app.delivery import courier
 from app.metrics import service as metrics
 from app.platform_settings import service as platform
 from app.admin import service as admin_service
@@ -27,6 +28,7 @@ from app.admin.schemas import (
     AdminCreateIn,
     AdminLevelIn,
     ContentIn,
+    CourierIn,
     AdminLoginIn,
     AdminLoginOut,
     AdminVerifyIn,
@@ -1117,6 +1119,30 @@ async def reassign_agent(
     order = await ops.reassign_agent(db, order_id=order_id, agent_user_id=body.agent_id, note=body.note)
     audit.note(request, note=body.note, agent_id=str(body.agent_id))
     return {"id": str(order.id), "status": order.status.value, "agent_id": str(order.agent_id)}
+
+
+@router.get("/orders/{order_id}/courier")
+async def order_courier(
+    order_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin()),
+) -> dict:
+    """The outside courier on an order, with what they charge (which the order itself never shows)."""
+    return await courier.details(db, order_id)
+
+
+@router.post("/orders/{order_id}/courier")
+async def send_with_courier(
+    order_id: uuid.UUID,
+    body: CourierIn,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: User = Depends(require_admin("order.send_courier")),
+) -> dict:
+    """Send a ready order out with an outside courier, or correct the courier's details once it's out."""
+    out = await ops.send_with_courier(db, order_id=order_id, name=body.name, phone=body.phone, cost=body.cost)
+    audit.note(request, courier=out["courier_name"], phone=out["courier_phone"], cost=out["courier_cost"])
+    return out
 
 
 @router.post("/orders/{order_id}/set-hub-stage")

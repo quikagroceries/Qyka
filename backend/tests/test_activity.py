@@ -32,7 +32,7 @@ async def test_an_orders_whole_story_is_logged_with_who_did_it(client, db_sessio
     events = await _feed(client, support, order_id=oid)
     story = [(e["kind"], e["summary"]) for e in reversed(events)]
     for expected in [("order.status", "Dropped at the hub"), ("order.status", "Checked in at the hub"),
-                     ("order.status", "Ready for a rider"), ("job.claimed", "Rider claimed the delivery"),
+                     ("order.status", "Ready to go out"), ("job.claimed", "Rider claimed the delivery"),
                      ("job.released", "Rider gave the delivery back")]:
         assert expected in story, (expected, story)
     claim = next(e for e in events if e["kind"] == "job.claimed")

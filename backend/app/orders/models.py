@@ -188,6 +188,11 @@ class Order(Base):
     # sets it any more (riders claim jobs in-app); kept so past orders still
     # show theirs.
     courier_reference: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # The outside courier carrying this order (delivery/courier.py): who, their number, and what they charge Qyka.
+    # courier_cost is ours to know - never send it to the customer (orders/schemas.py leaves it out on purpose).
+    courier_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    courier_phone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    courier_cost: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     # Short PIN shown to the customer and given to the rider at drop-off; the
     # rider app checks it (riders/service.py::deliver). Generated when the
     # shopkeeper releases the goods to the rider.

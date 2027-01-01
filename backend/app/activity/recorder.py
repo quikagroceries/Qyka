@@ -31,7 +31,7 @@ STATUS_TEXT = {
     "paid": "Balance paid",
     "dropped_at_hub": "Dropped at the hub",
     "received_by_hub": "Checked in at the hub",
-    "ready_for_pickup": "Ready for a rider",
+    "ready_for_pickup": "Ready to go out",
     "packed": "Packed",
     "out_for_delivery": "Out for delivery",
     "delivered": "Delivered",

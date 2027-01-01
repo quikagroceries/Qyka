@@ -6,6 +6,7 @@ refuses states where it would corrupt money or custody, and says why.
 import re
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -15,7 +16,7 @@ from app.auth.models import User
 from app.core import roles
 from app.core.enums import OrderStatus, RiderStatus, UserRole, UserStatus
 from app.core.phone import normalize_phone
-from app.delivery import service as delivery_service
+from app.delivery import courier, service as delivery_service
 from app.hubs.models import Hub
 from app.markets.models import Agent, Market
 from app.notifications import service as notif_service
@@ -227,6 +228,14 @@ async def set_hub_stage(
     order.status = stage
     await db.flush()
     return order
+
+
+async def send_with_courier(db: AsyncSession, *, order_id: uuid.UUID, name: str, phone: str, cost: Decimal) -> dict:
+    """Send a ready order out with an outside courier, or correct who has it."""
+    name = " ".join(name.split())
+    if len(name) < 2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter the courier's name")
+    return await courier.send(db, order_id=order_id, name=name, phone=_phone(phone), cost=cost)
 
 
 async def confirm_delivery_for_customer(db: AsyncSession, *, order_id: uuid.UUID, note: str) -> dict:

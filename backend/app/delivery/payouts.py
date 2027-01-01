@@ -21,16 +21,20 @@ def compute_split(order: Order) -> dict[str, str]:
     - agent_payout   : the agent's fee
     - rider_payout   : the rider's fee (snapshotted on the order)
     - hub_payout     : the hub shopkeeper's fee (snapshotted on the order)
-    - courier_cost   : LEGACY - the whole delivery fee, for orders that went
-                       out before riders existed (no rider on the order)
+    - courier_cost   : what the outside courier charged, as the admin recorded
+                       it (delivery/courier.py). LEGACY - the whole delivery fee,
+                       for old orders with no rider and no recorded cost
     - company_retained: service-fee margin, plus whatever the delivery fee
-                       leaves after the rider and hub are paid (negative if
+                       leaves after the rider, courier and hub are paid (negative if
                        they're paid more than the customer's delivery fee)
     """
     agent_payout = order.agent_share
     rider_payout = order.rider_fee if order.rider_id is not None else Decimal("0.00")
     hub_payout = order.hub_fee if order.hub_id is not None else Decimal("0.00")
-    courier_cost = order.delivery_fee if order.rider_id is None else Decimal("0.00")
+    if order.courier_cost is not None:
+        courier_cost = Decimal(order.courier_cost).quantize(Decimal("0.01"))
+    else:
+        courier_cost = order.delivery_fee if order.rider_id is None else Decimal("0.00")
     company_retained = (
         order.company_share + order.delivery_fee - rider_payout - hub_payout - courier_cost
     )

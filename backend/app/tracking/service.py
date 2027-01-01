@@ -56,7 +56,10 @@ def _off_route(rider: tuple[float, float], polyline: str | None) -> bool:
 
 
 def _live(order: Order) -> bool:
-    return order.status is OrderStatus.OUT_FOR_DELIVERY and order.rider_delivered_at is None
+    # An outside courier sends no position, so there's nothing to follow.
+    return (
+        order.status is OrderStatus.OUT_FOR_DELIVERY and order.rider_delivered_at is None and order.courier_name is None
+    )
 
 
 async def record_position(
@@ -163,7 +166,8 @@ async def live_for_admin(db: AsyncSession, *, market_id: uuid.UUID | None = None
         .outerjoin(Market, Market.id == Order.market_id)
         .outerjoin(rider_u, rider_u.id == Order.rider_id)
         .outerjoin(customer_u, customer_u.id == Order.customer_id)
-        .where(Order.status == OrderStatus.OUT_FOR_DELIVERY, Order.rider_delivered_at.is_(None))
+        .where(Order.status == OrderStatus.OUT_FOR_DELIVERY, Order.rider_delivered_at.is_(None),
+               Order.courier_name.is_(None))
         .order_by(Order.dispatched_at.asc().nulls_last())
     )
     if market_id is not None:

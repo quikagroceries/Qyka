@@ -14,6 +14,7 @@ A user's Settings toggles silence non-critical kinds entirely; critical kinds
 ignore them - you can mute offers and chatter, never "your payment is due".
 """
 
+import asyncio
 import uuid
 
 from sqlalchemy import select
@@ -49,8 +50,11 @@ async def send(
     return note
 
 
-async def notify_admins(db: AsyncSession, *, kind: str, message: str, order_id: uuid.UUID | None = None) -> int:
-    """The same notification to every active admin (in the app, and pushed to their phone). Returns how many."""
+async def notify_admins(
+    db: AsyncSession, *, kind: str, message: str, order_id: uuid.UUID | None = None, email: bool = False
+) -> int:
+    """The same notification to every active admin (in the app, and pushed to their phone). Returns how many.
+    `email` also emails them: the admin website has no bell, so anything that can't wait needs it."""
     from app.auth.models import RoleGrant
     from app.core.enums import GrantStatus, UserRole
 
@@ -59,4 +63,9 @@ async def notify_admins(db: AsyncSession, *, kind: str, message: str, order_id: 
     )).scalars().all()
     for admin_id in set(admin_ids):
         await send(db, user_id=admin_id, kind=kind, message=message, order_id=order_id)
+    if email:
+        addresses = (await db.execute(
+            select(User.email).where(User.id.in_(set(admin_ids)), User.email.is_not(None))
+        )).scalars().all()
+        await asyncio.gather(*(delivery.send_email(a, kind, message) for a in addresses))
     return len(set(admin_ids))

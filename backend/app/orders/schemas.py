@@ -198,6 +198,8 @@ class OrderOut(BaseModel):
     dispatched_at: datetime | None
     delivered_at: datetime | None
     courier_reference: str | None
+    courier_name: str | None = None
+    courier_phone: str | None = None
     handover_code: str | None
     packing_photos: list[str] | None
     delivery_landmark: str | None = None

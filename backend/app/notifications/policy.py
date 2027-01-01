@@ -35,6 +35,8 @@ KIND_CATEGORY = {
     "call_missed": AGENT_MESSAGES,       # a call from the other person on the order that nobody answered
     "order_assigned": ORDER_UPDATES,     # an agent got a new order to shop
     "pickup_ready": ORDER_UPDATES,       # riders: an order is waiting at a hub
+    "courier_needed": ORDER_UPDATES,     # admins: an order is ready at a hub and needs a courier booked
+    "courier_coming": ORDER_UPDATES,     # Hub shopkeeper: who is collecting an order
     "agent_found": ORDER_UPDATES,        # a free agent was found for a waiting order
     "offer": OFFERS,
     "market_change": ORDER_UPDATES,

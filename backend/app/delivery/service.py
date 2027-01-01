@@ -106,8 +106,8 @@ async def confirm_delivery(
 
     The agent, rider and hub fees are debited OUT of the float pool to them;
     the company retains item-cost recovery + service charge + whatever the
-    delivery fee leaves. Orders that went out before riders existed (no rider
-    on them) keep the old behaviour: the whole delivery fee as courier cost.
+    delivery fee leaves. An outside courier's recorded cost is paid out too;
+    old orders with no rider and no recorded cost count the whole delivery fee.
     The split is recorded on the order's transaction for audit.
     """
     order = await _load(db, order_id)

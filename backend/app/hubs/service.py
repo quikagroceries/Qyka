@@ -104,7 +104,8 @@ async def _out(db: AsyncSession, order: Order) -> dict:
         "id": order.id,
         "status": order.status,
         "agent_name": agent.full_name if agent is not None else None,
-        "rider_name": rider.full_name if rider is not None else None,
+        # An outside courier shows in the same place, so the Hub app says who took it.
+        "rider_name": rider.full_name if rider is not None else order.courier_name,
         "rider_waiting": rider is not None and order.status is OrderStatus.READY_FOR_PICKUP,
         "items": [
             {"id": i.id, "description": i.description, "quantity": i.quantity,
@@ -211,14 +212,24 @@ async def receive(
 
 
 async def mark_ready(db: AsyncSession, *, user: User, order_id: uuid.UUID) -> dict:
-    """Shopkeeper has the goods bagged and ready for a rider to claim."""
+    """Shopkeeper has the goods bagged and ready to go out. Admins are told,
+    so one of them can book a courier (delivery/courier.py)."""
     hub = await hub_for_shopkeeper(db, user)
     order = await _hub_order(db, hub, order_id)
     _transition(order, OrderStatus.READY_FOR_PICKUP)
     order.packed_at = datetime.now(timezone.utc)
     await db.flush()
     await _notify_riders(db, order)
+    await _ask_for_a_courier(db, order)
     return await _out(db, order)
+
+
+async def _ask_for_a_courier(db: AsyncSession, order: Order) -> None:
+    market = (await db.execute(select(Market.name).where(Market.id == order.market_id))).scalar_one_or_none()
+    await notif_service.notify_admins(
+        db, kind="courier_needed", order_id=order.id, email=True,
+        message=f"Order #{str(order.id)[:8]} is ready at {market or 'the hub'} and needs a courier.",
+    )
 
 
 async def _notify_riders(db: AsyncSession, order: Order) -> None:

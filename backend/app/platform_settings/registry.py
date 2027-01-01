@@ -119,7 +119,7 @@ SPECS: list[Spec] = [
          "int", 20, 5, 1440, "min"),
     Spec("stuck_received_minutes", "Stuck-order alerts", "Checked in, not ready", "Flag if a checked-in order isn't marked ready within this long.",
          "int", 20, 5, 1440, "min"),
-    Spec("stuck_ready_minutes", "Stuck-order alerts", "Ready, no rider collected it", "Flag if no rider has collected a ready order within this long (unclaimed or claimed but never came).",
+    Spec("stuck_ready_minutes", "Stuck-order alerts", "Ready, not sent out", "Flag if a ready order hasn't left the hub within this long.",
          "int", 30, 5, 1440, "min"),
     Spec("stuck_delivery_minutes", "Stuck-order alerts", "Out for delivery", "Flag if an order has been out for delivery this long without the customer confirming.",
          "int", 120, 10, 2880, "min"),
