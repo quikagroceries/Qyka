@@ -49,12 +49,12 @@ export default function AdminLaunchList() {
         title="Waitlist"
         description="Everyone who joined the waitlist on the website, with their name, city and what they want to do. Owners also get a daily email of new sign-ups. Message them on launch day."
       >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile label="Qyka" value={data ? data.counts.qyka : "—"} />
           <StatTile label="Qyka Hub" value={data ? data.counts.hub : "—"} />
           <StatTile label="Shoppers" value={data ? byRole("customer") : "—"} />
           <StatTile label="Agents" value={data ? byRole("agent") : "—"} />
-          <StatTile label="Riders" value={data ? byRole("rider") : "—"} />
+          {/* RIDERS OFF: <StatTile label="Riders" value={data ? byRole("rider") : "—"} /> */}
         </div>
       </AdminPageHeader>
 
@@ -73,7 +73,7 @@ export default function AdminLaunchList() {
           </button>
         ))}
         <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        {(["all", "customer", "agent", "rider"] as const).map((k) => (
+        {(["all", "customer", "agent" /* RIDERS OFF: , "rider" */] as const).map((k) => (
           <button
             key={k}
             type="button"

@@ -86,7 +86,7 @@ function AdminAnalytics() {
         </Card>
 
         <Card>
-          <p className="mb-3 font-bold text-ink">Revenue <span className="text-sm font-normal text-faint">(kept after paying agents, riders and hubs; counted when delivered)</span></p>
+          <p className="mb-3 font-bold text-ink">Revenue <span className="text-sm font-normal text-faint">(kept after paying agents and hubs; counted when delivered)</span></p>
           {revenue.length === 0 ? (
             <p className="py-8 text-center text-sm text-faint">No completed orders in the last 30 days.</p>
           ) : (

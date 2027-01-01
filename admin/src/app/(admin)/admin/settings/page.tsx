@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Settings from "@/screens/shared/Settings";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
@@ -18,16 +18,35 @@ function SystemStatusCard() {
   const [status, setStatus] = useState<"checking" | "ok" | "down">("checking");
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
 
-  function check() {
+  const run = useRef(0); // only the newest check may set the status
+
+  // One dropped request isn't an outage (a weak connection, a server just waking up): try three times before saying so.
+  const check = useCallback(async () => {
+    const mine = ++run.current;
     setStatus("checking");
-    api.getHealth()
-      .then(() => { setStatus("ok"); setCheckedAt(new Date()); })
-      .catch(() => { setStatus("down"); setCheckedAt(new Date()); });
-  }
+    let ok = false;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, 2000));
+      if (run.current !== mine) return;
+      ok = await api.getHealth().then(() => true, () => false);
+    }
+    if (run.current !== mine) return;
+    setStatus(ok ? "ok" : "down");
+    setCheckedAt(new Date());
+  }, []);
 
   useEffect(() => {
+    const latest = run;
     check();
-  }, []);
+    return () => { latest.current++; }; // leaving the page: drop the check in progress
+  }, [check]);
+
+  // While it's down keep looking, so the card clears by itself once the server answers.
+  useEffect(() => {
+    if (status !== "down") return;
+    const t = setTimeout(check, 15000);
+    return () => clearTimeout(t);
+  }, [status, check]);
 
   const tone =
     status === "ok" ? "bg-brand-green/10 text-brand-green"

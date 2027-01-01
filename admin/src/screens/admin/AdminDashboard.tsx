@@ -25,7 +25,7 @@ const NAV_HREF = {
   orders: "/admin/orders",
   users: "/admin/users",
   agents: "/admin/agents",
-  riders: "/admin/riders",
+  // RIDERS OFF: riders: "/admin/riders",
 };
 
 // The operational heartbeat - the screen an admin actually watches. Float
@@ -163,7 +163,7 @@ function AdminDashboard() {
             </>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{/* RIDERS OFF: was xl:grid-cols-4 */}
             <Card interactive onClick={() => onNavigate("orders")}>
               <div className="mb-1 flex items-center gap-2 text-muted">
                 <Icon name="basket" className="h-4 w-4" /> In-flight orders
@@ -188,7 +188,7 @@ function AdminDashboard() {
               </div>
             </Card>
 
-            {([["agents", "agent", "user", "Pending agent applications"], ["riders", "rider", "bike", "Pending rider applications"]] as const).map(([nav, kind, icon, label]) => {
+            {([["agents", "agent", "user", "Pending agent applications"] /* RIDERS OFF: , ["riders", "rider", "bike", "Pending rider applications"] */] as const).map(([nav, kind, icon, label]) => {
               const count = pendingApps.filter((a) => a.kind === kind).length;
               return (
                 <Card key={kind} interactive onClick={() => onNavigate(nav)}>

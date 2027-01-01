@@ -30,7 +30,7 @@ function MarginNote({ deliveryFee, rider, hub }: { deliveryFee: number; rider: n
 }
 
 function FeeEditor({ initial, deliveryFee, busy, saveLabel, onSave, onCancel }: any) {
-  const [rider, setRider] = useState(String(Number(initial.rider_fee)));
+  const [rider /* RIDERS OFF: , setRider */] = useState(String(Number(initial.rider_fee)));
   const [hub, setHub] = useState(String(Number(initial.hub_fee)));
   const r = money(rider);
   const h = money(hub);
@@ -38,16 +38,17 @@ function FeeEditor({ initial, deliveryFee, busy, saveLabel, onSave, onCancel }: 
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
+        {/* RIDERS OFF: the saved rider amount is kept as it is, just not shown.
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-ink/70">Rider earns (₦)</span>
           <Input inputMode="decimal" value={rider} onChange={(e) => setRider(e.target.value)} />
-        </label>
+        </label> */}
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-ink/70">Hub earns (₦)</span>
           <Input inputMode="decimal" value={hub} onChange={(e) => setHub(e.target.value)} />
         </label>
       </div>
-      <MarginNote deliveryFee={deliveryFee} rider={r} hub={h} />
+      {/* RIDERS OFF: <MarginNote deliveryFee={deliveryFee} rider={r} hub={h} /> */}
       <div className="flex gap-2">
         {onCancel && (
           <Button variant="neutral" className="text-sm" onClick={onCancel} disabled={busy}>
@@ -110,12 +111,12 @@ export default function AdminDeliveryPay() {
         icon="send"
         section="Money"
         title="Delivery pay"
-        description="What a rider and a hub earn for each delivered order. Fixed amounts, paid once the customer confirms they received it."
+        description="What a hub earns for each delivered order. A fixed amount, paid once the customer confirms they received it."
       >
         {data && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <StatTile label="Customer pays for delivery" value={naira(deliveryFee)} />
-            <StatTile label="Rider earns (default)" value={naira(data.default.rider_fee)} />
+            {/* RIDERS OFF: <StatTile label="Rider earns (default)" value={naira(data.default.rider_fee)} /> */}
             <StatTile label="Hub earns (default)" value={naira(data.default.hub_fee)} />
             <StatTile label="Market overrides" value={data.markets.length} />
           </div>
@@ -161,7 +162,7 @@ export default function AdminDeliveryPay() {
                     <div className="min-w-0">
                       <p className="font-semibold text-ink">{m.name}</p>
                       <p className="text-sm text-muted">
-                        Rider {naira(eff.rider_fee)} · Hub {naira(eff.hub_fee)}
+                        {/* RIDERS OFF: Rider {naira(eff.rider_fee)} · */}Hub {naira(eff.hub_fee)}
                         {o ? (
                           <span className="ml-2 rounded-full bg-brand-orange/15 px-2 py-0.5 text-xs font-bold text-brand-orange-dark">Custom</span>
                         ) : (

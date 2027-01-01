@@ -104,9 +104,9 @@ export function summarizeOrderStatus(order): string {
     case "dropped_at_hub":
       return "At the market hub — waiting to be checked in";
     case "received_by_hub":
-      return "Checked in at the hub — being got ready for a rider";
+      return "Checked in at the hub — being got ready";
     case "ready_for_pickup":
-      return "Ready at the hub — waiting for a rider";
+      return "Ready at the hub — waiting to go out";
     case "packed":
       return "Packed, waiting for pickup";
     case "out_for_delivery":

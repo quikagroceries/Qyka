@@ -338,7 +338,7 @@ export default function AdminHubs() {
         icon="pin"
         section="People"
         title="Hubs"
-        description="A hub is a stall in a market where agents leave bought goods and the shopkeeper hands them to a rider. Shopkeepers apply in the Qyka Hub app; approving one creates their hub."
+        description="A hub is a stall in a market where agents leave bought goods and the shopkeeper checks them and gets them ready to go out. Shopkeepers apply in the Qyka Hub app; approving one creates their hub."
       >
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile label="Pending applications" value={applications?.length ?? "—"} />

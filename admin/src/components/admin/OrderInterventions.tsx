@@ -14,7 +14,7 @@ type Tool = null | "agent" | "stage" | "confirm";
 const HUB_STAGES = [
   { key: "dropped_at_hub", label: "Dropped at the hub (not yet checked in)" },
   { key: "received_by_hub", label: "Checked in (not yet ready)" },
-  { key: "ready_for_pickup", label: "Ready for a rider" },
+  { key: "ready_for_pickup", label: "Ready to go out" /* RIDERS OFF: "Ready for a rider" */ },
 ];
 
 // For when an order has gone off the rails and someone has to step in. Every
@@ -85,7 +85,7 @@ export default function OrderInterventions({ order, agents, onDone }: { order: a
           )}
           {tool === "stage" && (
             <>
-              <p className="text-sm text-muted">Put the order at the right step of the hub&apos;s chain. A rider&apos;s claim is cancelled if you move it back.</p>
+              <p className="text-sm text-muted">Put the order at the right step of the hub&apos;s chain.</p>
               <select value={stage} onChange={(e) => setStage(e.target.value)}
                 className="w-full min-h-[44px] rounded-xl border border-line-strong bg-surface px-4 text-base text-ink">
                 <option value="">Choose a step…</option>
@@ -95,7 +95,7 @@ export default function OrderInterventions({ order, agents, onDone }: { order: a
           )}
           {tool === "confirm" && (
             <p className="text-sm text-muted">
-              Use this when the goods arrived but the customer can&apos;t confirm. It releases the agent, rider and hub payouts exactly as their own tap would.
+              Use this when the goods arrived but the customer can&apos;t confirm. It releases the agent and hub payouts exactly as their own tap would.
             </p>
           )}
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why? (required, kept in the audit log)" />

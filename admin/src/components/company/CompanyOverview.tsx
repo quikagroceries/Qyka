@@ -122,7 +122,7 @@ function WeeklyTable({ rows, financials }: { rows: any[]; financials: boolean })
 const DEFINITIONS: [string, string][] = [
   ["Completed order", "An order that was delivered and confirmed, counted on the day it was delivered. Every figure on this page uses completed orders, because that's when the money is settled and everyone is paid."],
   ["Goods sold", "The value of what customers' orders actually bought in the markets. It is the volume moving through Qyka, not Qyka's income."],
-  ["Revenue", "What Qyka keeps from a completed order after paying the agent, the rider and the hub: the service-fee margin plus whatever the delivery fee leaves."],
+  ["Revenue", "What Qyka keeps from a completed order after paying the agent and the hub: the service-fee margin plus whatever the delivery fee leaves."],
   ["Take rate", "Revenue as a share of goods sold."],
   ["Repeat customers", "Of the customers served in the period, the share who have completed two or more orders with Qyka."],
   ["Delivery time", "The median time from an order being placed to it being delivered."],
@@ -185,7 +185,7 @@ export default function CompanyOverview({
         <div className="mb-8 grid gap-3 lg:grid-cols-2">
           <WeeklyChart title="Goods sold" subtitle="Value of completed orders, per week" rows={data.weekly} field="goods_sold" money />
           <WeeklyChart title="Orders completed" subtitle="Delivered and confirmed, per week" rows={data.weekly} field="orders" money={false} />
-          {fin && <WeeklyChart title="Revenue" subtitle="What Qyka keeps after paying agents, riders and hubs" rows={data.weekly} field="revenue" money />}
+          {fin && <WeeklyChart title="Revenue" subtitle="What Qyka keeps after paying agents and hubs" rows={data.weekly} field="revenue" money />}
         </div>
       )}
 
@@ -218,9 +218,9 @@ export default function CompanyOverview({
       </Card>
 
       <SectionHeader icon="user" title="The network" subtitle="The people and places that make deliveries happen." className="mb-3" />
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatTile label="Agents" value={`${data.supply.agents_active_30d} active of ${data.supply.agents}`} />
-        <StatTile label="Riders" value={`${data.supply.riders_active_30d} active of ${data.supply.riders}`} />
+        {/* RIDERS OFF: <StatTile label="Riders" value={`${data.supply.riders_active_30d} active of ${data.supply.riders}`} /> */}
         <StatTile label="Market hubs" value={data.supply.hubs} />
         <StatTile label="Markets open" value={data.supply.markets_live} />
       </div>

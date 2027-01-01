@@ -68,7 +68,7 @@ export default function AdminApplications() {
       <AdminPageHeader
         section="Operations"
         title="Applications"
-        description="People applying to work as agents or riders, or to run a hub from their stall. Open an application to see everything they sent, then decide."
+        description="People applying to work as agents, or to run a hub from their stall. Open an application to see everything they sent, then decide."
       />
 
       {error && <div className="mb-4"><Notice>{error}</Notice></div>}
@@ -77,7 +77,7 @@ export default function AdminApplications() {
         <div className="flex flex-wrap items-center justify-between gap-3 px-2 pr-5">
           <Tabs<Status> options={STATUSES.map((s) => ({ ...s, count: count(s.key) }))} value={status} onChange={setStatus} />
           <div className="flex items-center gap-1 py-2" role="group" aria-label="Application type">
-            {(["all", "agent", "rider", "shopkeeper"] as Kind[]).map((k) => (
+            {(["all", "agent", /* RIDERS OFF: "rider", */ "shopkeeper"] as Kind[]).map((k) => (
               <button
                 key={k}
                 type="button"

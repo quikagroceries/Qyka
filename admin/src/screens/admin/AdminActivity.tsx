@@ -7,7 +7,7 @@ import ActivityTimeline from "@/components/admin/activity/ActivityTimeline";
 const KINDS: [string, string][] = [
   ["", "Everything"],
   ["order.", "Orders"],
-  ["job.", "Rider jobs"],
+  // RIDERS OFF: ["job.", "Rider jobs"],
   ["chat.", "Chats"],
   ["call.", "Calls"],
   ["agent.", "Agent duty"],
@@ -39,7 +39,7 @@ export default function AdminActivity() {
       <AdminPageHeader
         section="Operations"
         title="Activity"
-        description="Everything agents, riders, hubs and customers do, as it happens. Kept for 12 months. Chats and routes are on each order's page (owners only)."
+        description="Everything agents, hubs and customers do, as it happens. Kept for 12 months. Chats and routes are on each order's page (owners only)."
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {KINDS.map(([k, label]) => (

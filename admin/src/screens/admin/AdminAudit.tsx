@@ -22,7 +22,7 @@ const GROUPS = [
   { key: "fees.", label: "Delivery pay" },
   { key: "settings.", label: "Platform settings" },
   { key: "admins.", label: "Admins" },
-  { key: "hub.", label: "Hubs & riders" },
+  { key: "hub.", label: "Hubs" /* RIDERS OFF: "Hubs & riders" */ },
 ];
 
 // What each action means, in words a non-developer reads at a glance.

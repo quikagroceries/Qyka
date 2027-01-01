@@ -273,7 +273,7 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
 
           {order.hub_id && (
             <Card className={releasing ? "border-2 border-amber-400" : ""}>
-              <p className="mb-2 font-bold text-ink">Hub &amp; rider</p>
+              <p className="mb-2 font-bold text-ink">{order.rider_id ? "Hub & rider" : "Hub"}</p>
               <div className="space-y-1 text-sm text-ink/80">
                 <div className="flex justify-between gap-3"><span>Hub</span><span className="text-right font-semibold">{hub?.name || order.hub_id.slice(0, 8) + "…"}</span></div>
                 {hub?.shopkeeper_phone && (
@@ -285,7 +285,8 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
                 {order.dropped_at_hub_at && <div className="flex justify-between gap-3"><span>Dropped</span><span className="font-semibold">{new Date(order.dropped_at_hub_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>}
                 {order.hub_received_at && <div className="flex justify-between gap-3"><span>Checked in</span><span className="font-semibold">{new Date(order.hub_received_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>}
                 {order.packed_at && <div className="flex justify-between gap-3"><span>Ready</span><span className="font-semibold">{new Date(order.packed_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>}
-                <div className="flex justify-between gap-3">
+                {/* RIDERS OFF: only shown on an order that already has a rider. To show it always, drop the check here. */}
+                {order.rider_id && <div className="flex justify-between gap-3">
                   <span>Rider</span>
                   {order.rider_id ? (
                     rider?.phone ? (
@@ -296,11 +297,11 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
                   ) : (
                     <span className="font-semibold text-muted">{order.status === "ready_for_pickup" ? "Not claimed yet" : "—"}</span>
                   )}
-                </div>
+                </div>}
                 {order.rider_claimed_at && <div className="flex justify-between gap-3"><span>Claimed</span><span className="font-semibold">{new Date(order.rider_claimed_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span></div>}
               </div>
 
-              {order.status === "out_for_delivery" && (
+              {/* RIDERS OFF: the live map is off */ false && order.status === "out_for_delivery" && (
                 <a href={`/admin/live?order=${order.id}`} className="mt-3 flex min-h-[44px] items-center justify-center rounded-xl bg-brand-green px-3 text-sm font-semibold text-white hover:opacity-90">
                   Follow the rider on the live map
                 </a>
@@ -333,7 +334,7 @@ export function OrderDetailPanel({ orderId, markets, agents, onBack, onAssigned 
           />
 
           {isOwnerOrAbove(me) && <OrderChat orderId={orderId} />}
-          {isOwnerOrAbove(me) && <RouteTrail orderId={orderId} title="Agent and rider route" />}
+          {isOwnerOrAbove(me) && <RouteTrail orderId={orderId} title="Agent route" />}
 
           {order.status === "shopping" && (
             <Card>
@@ -450,7 +451,7 @@ function AdminOrders() {
   const shoppingCount = all.filter((o) => o.status === "shopping").length;
   const HUB_STATUSES = ["dropped_at_hub", "received_by_hub", "ready_for_pickup"];
   const atHub = all.filter((o) => HUB_STATUSES.includes(o.status)).length;
-  const needsRider = all.filter((o) => o.status === "ready_for_pickup" && !o.rider_id).length;
+  // RIDERS OFF: const needsRider = all.filter((o) => o.status === "ready_for_pickup" && !o.rider_id).length;
   const visible = all.filter((o) => {
     if (filter === "unassigned" && o.agent_id) return false;
     if (filter === "at_hub" && !HUB_STATUSES.includes(o.status)) return false;
@@ -465,11 +466,11 @@ function AdminOrders() {
   return (
     <div>
       <AdminPageHeader icon="basket" section="Operations" title="Orders" description="Every order still in flight — not yet delivered, closed, or cancelled.">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile label="In flight" value={all.length} />
           <StatTile label="Being shopped" value={shoppingCount} />
           <StatTile label="At a hub" value={atHub} />
-          <StatTile label="Needs a rider" value={needsRider} />
+          {/* RIDERS OFF: <StatTile label="Needs a rider" value={needsRider} /> */}
           <StatTile label="Stuck" value={stuckCount} />
         </div>
       </AdminPageHeader>
@@ -480,7 +481,7 @@ function AdminOrders() {
             { key: "all", label: `All (${all.length})` },
             { key: "unassigned", label: `Unassigned (${unassigned})` },
             { key: "at_hub", label: `At a hub (${atHub})` },
-            { key: "needs_rider", label: `Needs a rider (${needsRider})` },
+            // RIDERS OFF: { key: "needs_rider", label: `Needs a rider (${needsRider})` },
             { key: "stuck", label: `Stuck (${stuckCount})` },
           ]}
           value={filter}
