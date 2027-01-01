@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { errMsg } from "@/lib/hubUtils";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import PasswordInput from "@/components/ui/PasswordInput";
 
 type Step =
   | { kind: "password" }
@@ -168,8 +169,7 @@ function AdminLogin({ onLoggedIn }: any) {
         onChange={(e: any) => setEmail(e.target.value)}
         required
       />
-      <Input
-        type="password"
+      <PasswordInput
         placeholder="Password"
         autoComplete="current-password"
         value={password}

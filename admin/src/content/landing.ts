@@ -345,7 +345,7 @@ export const LANDING = {
       },
     },
     legal: {
-      businessName: "Qyka Technologies Ltd",
+      businessName: "Qyka Groceries Limited",
       address: "Abuja, Nigeria",
       links: [
         { label: "Terms", href: "/legal/terms" },

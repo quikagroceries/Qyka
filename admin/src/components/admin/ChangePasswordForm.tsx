@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import Button from "@/components/ui/Button";
-import Input from "@/components/ui/Input";
+import PasswordInput from "@/components/ui/PasswordInput";
 
 // Mirrors backend/app/admin/schemas.py::_MIN_PASSWORD.
 const MIN_PASSWORD = 8;
@@ -42,11 +42,11 @@ export default function ChangePasswordForm({ onChanged, submitLabel = "Change pa
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <Input type="password" placeholder="Current password" autoComplete="current-password"
+      <PasswordInput placeholder="Current password" autoComplete="current-password"
         value={current} onChange={(e: any) => setCurrent(e.target.value)} required />
-      <Input type="password" placeholder={`New password (${MIN_PASSWORD}+ characters)`} autoComplete="new-password"
+      <PasswordInput placeholder={`New password (${MIN_PASSWORD}+ characters)`} autoComplete="new-password"
         value={next} onChange={(e: any) => setNext(e.target.value)} required />
-      <Input type="password" placeholder="Confirm new password" autoComplete="new-password"
+      <PasswordInput placeholder="Confirm new password" autoComplete="new-password"
         value={confirm} onChange={(e: any) => setConfirm(e.target.value)} required />
       {error && <p className="text-sm text-red-600">{error}</p>}
       {done && <p className="text-sm text-brand-green">Password changed.</p>}

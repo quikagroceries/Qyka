@@ -160,7 +160,7 @@ function SplitPanel() {
       <Image src={raspberries} alt="" aria-hidden className="pointer-events-none absolute bottom-[4%] right-[8%] w-14 opacity-50" />
 
       <h2 className="relative font-display text-3xl font-extrabold leading-[1.1] tracking-tight text-ink xl:text-4xl">
-        The market, <span className="text-brand-orange-dark">shopped for you.</span>
+        Your market runs <span className="text-brand-orange-dark">made easy.</span>
       </h2>
       <p className="relative mt-4 max-w-md text-lg leading-relaxed text-ink/70">
         Send your list in plain words. A real person shops it fresh, bargains stall prices, and sends live photos in chat.
